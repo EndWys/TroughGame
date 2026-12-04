@@ -95,17 +95,36 @@ function Invoke-Pipeline {
     if ($code -eq 0 -and (Get-Prop $envelope 'success') -ne $true) { $code = 6 }
     $script:commandRecords.Add([pscustomobject][ordered]@{ command = $Name; exit_code = $code; stdout = $out })
     $payload = Get-Prop (Get-Prop $envelope 'data') 'result'
-    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; Envelope = $envelope }
+    $errorCode = $null
+    $errors = @(Get-Prop $envelope 'errors')
+    if ($errors.Count -gt 0 -and $null -ne $errors[0]) { $errorCode = [string](Get-Prop $errors[0] 'code') }
+    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; Envelope = $envelope; ErrorCode = $errorCode }
 }
 
+# Polls the Pipeline command editor_status until the Editor is reachable and neither compiling nor
+# reloading. Not `unity status`: CLI 1.0.1 sends it to Pipeline 0.7.0-exp.1 as the unknown command
+# 'editor status', which logs a console error and would fail the console gate.
 function Wait-EditorReady {
+    param([int]$Seconds = 180)
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
-    $out = Join-Path $logDirectory "$seq-status-until-ready.txt"
-    $text = & $script:cli status --project-path $projectRoot --until-ready --no-banner 2>&1
-    $code = $LASTEXITCODE
-    Set-Content -LiteralPath $out -Value ($text | Out-String) -Encoding utf8
-    $script:commandRecords.Add([pscustomobject][ordered]@{ command = 'status --until-ready'; exit_code = $code; stdout = $out })
-    return $code -eq 0
+    $out = Join-Path $logDirectory "$seq-wait-ready.txt"
+    $log = New-Object System.Collections.Generic.List[string]
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    $ready = $false
+    do {
+        $text = & $script:cli command editor_status --project-path $projectRoot --caller plugin --skill unity-agent-playtest --format json --no-banner --no-pager 2>$null
+        $r = $null
+        try { $r = Get-Prop (Get-Prop (($text | Out-String) | ConvertFrom-Json) 'data') 'result' } catch { }
+        if ($null -eq $r) { $log.Add("$(Get-Date -Format o) unreachable") }
+        else {
+            $log.Add("$(Get-Date -Format o) status=$(Get-Prop $r 'status') compiling=$(Get-Prop $r 'compiling') reload=$(Get-Prop $r 'domainReloadInProgress') playMode=$(Get-Prop $r 'playMode')")
+            if ((Get-Prop $r 'compiling') -ne $true -and (Get-Prop $r 'domainReloadInProgress') -ne $true) { $ready = $true; break }
+        }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $deadline)
+    Set-Content -LiteralPath $out -Value ($log -join "`n") -Encoding utf8
+    $script:commandRecords.Add([pscustomobject][ordered]@{ command = 'wait editor_status ready'; exit_code = $(if ($ready) { 0 } else { 6 }); stdout = $out })
+    return $ready
 }
 
 function Get-PlayMode {
@@ -149,9 +168,19 @@ $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Repla
 $combinedPath = Join-Path $runDirectory 'playtest-run.cs'
 Set-Content -LiteralPath $combinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
 
-$compile = Invoke-Pipeline -Name 'run_script' -Arguments @('--file', $combinedPath, '--dry_run', 'true')
+# run_script has two limits: the CLI wait (--timeout, seconds) and the Editor-side wait (--timeout_ms,
+# default 30000). The first in-memory compile after an Editor start can exceed 30 s, so give it room
+# and retry a timeout once; a timeout is not a compile error.
+$compileArgs = @('--file', $combinedPath, '--dry_run', 'true', '--timeout_ms', '120000', '--timeout', '150')
+$compile = Invoke-Pipeline -Name 'run_script' -Arguments $compileArgs
+if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+    $compile = Invoke-Pipeline -Name 'run_script' -Arguments $compileArgs
+}
 if ($compile.ExitCode -ne 0) {
-    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'Scenario does not compile.' -Scenario (Get-Prop $compile.Payload 'diagnostics')
+    if ($compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
+    }
+    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile ($($compile.ErrorCode))." -Scenario (Get-Prop $compile.Payload 'diagnostics')
 }
 
 [void](Invoke-Pipeline -Name 'clear_console' -Arguments @())
@@ -173,9 +202,11 @@ try {
 
     $evidence = $runDirectory -replace '\\', '/'
     $argsJson = ConvertTo-Json -Compress -InputObject @($evidence, $Scene, [double]$TimeoutSeconds)
+    # TimeoutSeconds bounds each wait inside the scenario; the whole scenario gets twice that.
+    $runBudgetSeconds = 2 * $TimeoutSeconds
     # Windows PowerShell 5.1 drops embedded double quotes when passing arguments to native programs.
     if ($PSVersionTable.PSVersion.Major -lt 7) { $argsJson = $argsJson -replace '"', '\"' }
-    $run = Invoke-Pipeline -Name 'run_script' -Arguments @('--file', $combinedPath, '--entry', 'PlaytestEntry.Run', '--args', $argsJson, '--timeout', [string]($TimeoutSeconds + 30))
+    $run = Invoke-Pipeline -Name 'run_script' -Arguments @('--file', $combinedPath, '--entry', 'PlaytestEntry.Run', '--args', $argsJson, '--timeout_ms', [string]($runBudgetSeconds * 1000), '--timeout', [string]($runBudgetSeconds + 30))
     $raw = Get-Prop $run.Payload 'result'
     if ($raw -is [string] -and $raw) { $scenarioResult = $raw | ConvertFrom-Json }
     if ($null -eq $scenarioResult) { $message = 'run_script returned no scenario result.' }

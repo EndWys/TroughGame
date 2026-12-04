@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## Playtest Dry Run Fixes — 2026-12-04
+
+- `Invoke-Playtest.ps1`: the compile check passes `--timeout_ms`/`--timeout` and retries one
+  `EDITOR_TIMEOUT` (reported as a timeout, not a compile error); the scenario run gets an Editor-side
+  budget of twice `-TimeoutSeconds` instead of the 30 s default.
+- `Invoke-Playtest.ps1` and `validate-unity.ps1` poll the Pipeline `editor_status` instead of
+  `unity status`: CLI 1.0.1 sends it to Pipeline 0.7.0-exp.1 as an unknown `editor status` command,
+  which logged console errors and failed the playtest console gate.
+- `settings.json` allows `Invoke-Playtest.ps1`, `Validate-WorkflowState.mjs` and `Run-Report.mjs`.
+- Verified: `unity-playtester` ran the smoke scenario end to end (7/7 checks, clean console,
+  project unchanged, no permission prompts).
+
 ## Run Card — 2026-12-04
 
 - New `templates/run-card.md`: task, class and mode, executors with actual models, review and
