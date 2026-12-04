@@ -1,0 +1,371 @@
+// Structural and consistency checks for .ai/features/<feature>/state.yaml (schema 2).
+// Includes a small YAML-subset parser for the compact state format: block mappings and lists,
+// flow {a: b} / [a, b], quoted and plain scalars, | and > block scalars. No YAML dependency.
+
+// ---------- YAML subset ----------
+
+function stripComment(line) {
+  let q = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") { q = c; continue; }
+    if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+  }
+  return line;
+}
+
+function scalar(raw) {
+  const v = raw.trim();
+  if (v === '' || v === '~' || v === 'null') return null;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^-?\d+$/.test(v)) return Number(v);
+  if (v.startsWith("'")) {
+    if (!/'$/.test(v) || v.length < 2) throw new Error(`unterminated quote: ${v}`);
+    return v.slice(1, -1).replace(/''/g, "'");
+  }
+  if (v.startsWith('"')) {
+    if (!/"$/.test(v) || v.length < 2) throw new Error(`unterminated quote: ${v}`);
+    return JSON.parse(v);
+  }
+  if (v.startsWith('{') || v.startsWith('[')) return flow(v);
+  return v;
+}
+
+function flow(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  const atom = (stops) => {
+    ws();
+    if (text[i] === '{' || text[i] === '[') return value();
+    let q = null; const start = i;
+    while (i < text.length) {
+      const c = text[i];
+      if (q) { if (c === q) q = null; i++; continue; }
+      if (c === '"' || c === "'") { q = c; i++; continue; }
+      if (stops.includes(c)) break;
+      i++;
+    }
+    return scalar(text.slice(start, i));
+  };
+  const value = () => {
+    ws();
+    if (text[i] === '[') {
+      i++; const arr = []; ws();
+      if (text[i] === ']') { i++; return arr; }
+      for (;;) {
+        arr.push(atom(',]')); ws();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === ']') { i++; return arr; }
+        throw new Error(`bad flow list: ${text}`);
+      }
+    }
+    if (text[i] === '{') {
+      i++; const obj = {}; ws();
+      if (text[i] === '}') { i++; return obj; }
+      for (;;) {
+        ws(); const ks = i;
+        while (i < text.length && text[i] !== ':' && text[i] !== '}') i++;
+        if (text[i] !== ':') throw new Error(`bad flow mapping: ${text}`);
+        const key = String(scalar(text.slice(ks, i))); i++;
+        obj[key] = atom(',}'); ws();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === '}') { i++; return obj; }
+        throw new Error(`bad flow mapping: ${text}`);
+      }
+    }
+    return atom(',]}');
+  };
+  const out = value(); ws();
+  if (i !== text.length) throw new Error(`trailing text in flow value: ${text}`);
+  return out;
+}
+
+export function parseYaml(text) {
+  const raw = String(text).replace(/^﻿/, '').split(/\r?\n/);
+  const lines = [];
+  for (let n = 0; n < raw.length; n++) {
+    if (/\t/.test(raw[n].match(/^\s*/)[0])) throw new Error(`line ${n + 1}: tab indentation`);
+    const body = stripComment(raw[n]).replace(/\s+$/, '');
+    lines.push({ n: n + 1, indent: raw[n].match(/^ */)[0].length, body, rawLine: raw[n] });
+  }
+  let pos = 0;
+  const skip = () => { while (pos < lines.length && lines[pos].body.trim() === '') pos++; };
+
+  function blockScalar(parentIndent, folded) {
+    const parts = []; let ind = null;
+    while (pos < lines.length) {
+      const l = lines[pos];
+      if (l.rawLine.trim() === '') { parts.push(''); pos++; continue; }
+      if (l.indent <= parentIndent) break;
+      if (ind === null) ind = l.indent;
+      parts.push(l.rawLine.slice(ind)); pos++;
+    }
+    while (parts.length && parts[parts.length - 1] === '') parts.pop();
+    return folded ? parts.join(' ') : parts.join('\n');
+  }
+
+  function valueAfter(rest, indent) {
+    const v = rest.trim();
+    if (v === '|' || v === '>' || v === '|-' || v === '>-') return blockScalar(indent, v.startsWith('>'));
+    if (v !== '') return scalar(v);
+    skip();
+    if (pos < lines.length && lines[pos].indent > indent) return node(lines[pos].indent);
+    if (pos < lines.length && lines[pos].indent === indent && lines[pos].body.trim().startsWith('- ')) return node(indent);
+    return null;
+  }
+
+  function node(indent) {
+    skip();
+    const first = lines[pos];
+    if (first.body.trim().startsWith('-')) {
+      const arr = [];
+      while (pos < lines.length) {
+        skip(); if (pos >= lines.length) break;
+        const l = lines[pos];
+        if (l.indent !== indent || !/^\s*-(\s|$)/.test(l.body)) break;
+        const rest = l.body.trim().slice(1);
+        const m = rest.match(/^\s*([^\s'"{\[][^:]*?):(\s+.*|)$/);
+        if (m) {
+          // "- key: value" starts a mapping item whose other keys are indented further.
+          const itemIndent = l.indent + 1 + rest.match(/^\s*/)[0].length;
+          lines[pos] = { ...l, indent: itemIndent, body: ' '.repeat(itemIndent) + rest.trim() };
+          arr.push(node(itemIndent));
+        } else {
+          pos++;
+          arr.push(valueAfter(rest, indent));
+        }
+      }
+      return arr;
+    }
+    const obj = {};
+    while (pos < lines.length) {
+      skip(); if (pos >= lines.length) break;
+      const l = lines[pos];
+      if (l.indent < indent) break;
+      if (l.indent > indent) throw new Error(`line ${l.n}: unexpected indentation`);
+      const m = l.body.trim().match(/^([^\s'"{\[][^:]*?|'[^']*'|"[^"]*"):(\s+.*|)$/);
+      if (!m) throw new Error(`line ${l.n}: expected "key: value"`);
+      const key = String(scalar(m[1]));
+      if (Object.prototype.hasOwnProperty.call(obj, key)) throw new Error(`line ${l.n}: duplicate key ${key}`);
+      pos++;
+      try { obj[key] = valueAfter(m[2], indent); }
+      catch (e) { throw new Error(/^line \d+/.test(e.message) ? e.message : `line ${l.n}: ${e.message}`); }
+    }
+    return obj;
+  }
+
+  skip();
+  if (pos >= lines.length) return {};
+  const out = node(lines[pos].indent);
+  skip();
+  if (pos < lines.length) throw new Error(`line ${lines[pos].n}: unexpected content`);
+  return out;
+}
+
+// ---------- rules ----------
+
+export const STAGES = ['requirements', 'planning', 'architecture', 'implementation', 'review',
+  'verification', 'manual_check', 'acceptance', 'notion_finalization', 'retrospective', 'complete'];
+const SUBTASK_STAGES = ['architecture', 'implementation', 'review', 'verification'];
+const OVERALL = ['in_progress', 'waiting_for_approval', 'blocked', 'complete'];
+const RESULT = ['pending', 'in_progress', 'waiting_for_approval', 'blocked', 'complete',
+  'agent_passed', 'agent_failed', 'pending_developer', 'accepted', 'not_applicable'];
+const DONE = ['accepted', 'agent_passed', 'complete', 'not_applicable'];
+const CASE = ['pending', 'pending_developer', 'agent_passed', 'agent_failed', 'inconclusive', 'passed', 'failed'];
+const CHECK = ['passed', 'failed', 'not_run', 'unavailable'];
+const SEVERITY = ['P0', 'P1', 'P2', 'P3'];
+const DECISION = ['pending', 'fix', 'reject', 'defer'];
+const FINDING = ['open', 'fixed', 'rejected', 'deferred'];
+const REMARK_CLASS = ['defect', 'misread', 'new'];
+const REMARK_STATUS = ['open', 'fixed', 'confirmed', 'split'];
+const INPUT = ['I1', 'I2', 'I3'];
+const FEAT = /^FEAT-\d{2,}$/;
+
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const empty = (v) => v === null || v === undefined || String(v).trim() === '';
+
+/** Returns { errors: string[], warnings: string[], schema } for parsed state. */
+export function validateState(s, { folder } = {}) {
+  const errors = []; const warnings = [];
+  const err = (m) => errors.push(m); const warn = (m) => warnings.push(m);
+  if (!isMap(s)) return { errors: ['state is not a mapping'], warnings, schema: null };
+  const schema = Number(s.schema_version);
+  const oneOf = (where, v, list) => { if (!list.includes(v)) err(`${where}: "${v}" is not one of ${list.join(' | ')}`); };
+
+  if (s.workflow !== 'unity-feature-development-v2') err(`workflow: expected unity-feature-development-v2, got "${s.workflow}"`);
+  if (empty(s.feature)) err('feature: missing feature ID');
+  else if (folder && String(s.feature) !== folder) err(`feature: "${s.feature}" does not match folder "${folder}"`);
+  oneOf('stage', s.stage, STAGES);
+  oneOf('status', s.status, OVERALL);
+
+  if (schema === 1) {
+    warn('schema_version 1: legacy state; ask mode and class on resume and upgrade to schema 2 (nothing is migrated silently)');
+    return { errors, warnings, schema };
+  }
+  if (schema !== 2) { err(`schema_version: expected 2 (or legacy 1), got "${s.schema_version}"`); return { errors, warnings, schema }; }
+
+  oneOf('mode', s.mode, ['manual', 'automatic']);
+  oneOf('task_class', s.task_class, ['S', 'M', 'L', 'XL']);
+  if (empty(s.mode_authorization)) err('mode_authorization: missing the developer quote or message reference for mode and class');
+  if (s.checkpoints !== undefined && !Array.isArray(s.checkpoints)) err('checkpoints: must be a list');
+
+  // next action
+  const na = s.next_action;
+  if (!isMap(na)) err('next_action: missing mapping with owner and description');
+  else {
+    oneOf('next_action.owner', na.owner, ['agent', 'developer']);
+    if (empty(na.description)) err('next_action.description: empty');
+    if (s.status === 'waiting_for_approval' && na.owner !== 'developer') err('next_action.owner: must be developer while status is waiting_for_approval');
+  }
+  if (s.status === 'blocked' && empty(s.blocker)) err('blocker: status is blocked but no blocker reason is recorded');
+
+  // feature-level results
+  const results = isMap(s.results) ? s.results : (err('results: missing mapping'), {});
+  for (const [k, r] of Object.entries(results)) {
+    if (!['requirements', 'planning', 'manual_check', 'acceptance', 'notion_finalization', 'retrospective'].includes(k)) {
+      err(`results.${k}: unknown result key`); continue;
+    }
+    checkResult(`results.${k}`, r);
+  }
+  function checkResult(where, r) {
+    if (!isMap(r)) { err(`${where}: must be a mapping with status`); return; }
+    oneOf(`${where}.status`, r.status, RESULT);
+    if (r.status === 'accepted' && empty(r.source)) err(`${where}: accepted without source (the developer's acceptance basis)`);
+    if (r.status === 'not_applicable' && empty(r.source) && empty(r.summary)) err(`${where}: not_applicable without a recorded basis`);
+    if (r.status === 'agent_passed' && s.mode === 'manual' && !/review|verification|checks/.test(where)) {
+      warn(`${where}: agent_passed in manual mode; manual documents need developer acceptance`);
+    }
+  }
+  const rs = (k) => (isMap(results[k]) ? results[k].status : undefined);
+  const mc = rs('manual_check');
+  if (s.mode === 'manual' && mc && !['not_applicable', 'pending'].includes(mc)) err(`results.manual_check: "${mc}" in manual mode; expected not_applicable`);
+  if (s.mode === 'automatic' && mc === 'not_applicable') err('results.manual_check: not_applicable in automatic mode');
+
+  // stage order
+  const stageIdx = STAGES.indexOf(s.stage);
+  const needDone = (k, upto) => {
+    if (stageIdx > STAGES.indexOf(upto) && !DONE.includes(rs(k))) err(`stage ${s.stage}: results.${k} is "${rs(k) ?? 'missing'}", expected accepted or agent_passed first`);
+  };
+  needDone('requirements', 'requirements');
+  needDone('planning', 'planning');
+  if (s.mode === 'automatic') needDone('manual_check', 'manual_check');
+  needDone('acceptance', 'acceptance');
+  needDone('notion_finalization', 'notion_finalization');
+  needDone('retrospective', 'retrospective');
+  if (s.mode === 'manual' && s.stage === 'manual_check') err('stage manual_check: only automatic mode has this stage');
+  if (s.task_class === 'L' || s.task_class === 'XL') {
+    if (DONE.includes(rs('requirements')) && rs('requirements') !== 'accepted') err(`results.requirements: class ${s.task_class} requires developer acceptance, got "${rs('requirements')}"`);
+  }
+  if (s.stage === 'complete' && s.status !== 'complete') err('status: stage is complete but status is not');
+
+  // subtasks
+  const subtasks = s.subtasks ?? {};
+  if (!isMap(subtasks)) err('subtasks: must be a mapping of FEAT-* IDs');
+  const ids = isMap(subtasks) ? Object.keys(subtasks) : [];
+  if (s.task_class === 'S' && ids.length > 1) warn(`subtasks: class S plans one subtask, found ${ids.length}`);
+  if (stageIdx > STAGES.indexOf('planning') && ids.length === 0) err(`subtasks: stage ${s.stage} but no planned subtasks are recorded`);
+  const cur = s.current_subtask;
+  if (SUBTASK_STAGES.includes(s.stage)) {
+    if (empty(cur)) err(`current_subtask: required at stage ${s.stage}`);
+    else if (!ids.includes(String(cur))) err(`current_subtask: "${cur}" is not in subtasks`);
+  }
+  for (const id of ids) {
+    const t = subtasks[id]; const at = `subtasks.${id}`;
+    if (!FEAT.test(id)) err(`${at}: ID must look like FEAT-01`);
+    if (!isMap(t)) { err(`${at}: must be a mapping`); continue; }
+    for (const st of SUBTASK_STAGES) {
+      if (t[st] === undefined) { err(`${at}.${st}: missing`); continue; }
+      checkResult(`${at}.${st}`, t[st]);
+    }
+    // order inside a subtask: a later stage cannot be done before an earlier one
+    for (let i = 1; i < SUBTASK_STAGES.length; i++) {
+      const prev = t[SUBTASK_STAGES[i - 1]]?.status; const now = t[SUBTASK_STAGES[i]]?.status;
+      if (DONE.includes(now) && now !== 'not_applicable' && !DONE.includes(prev)) err(`${at}.${SUBTASK_STAGES[i]}: "${now}" while ${SUBTASK_STAGES[i - 1]} is "${prev}"`);
+    }
+    if (String(cur) === id && SUBTASK_STAGES.includes(s.stage)) {
+      const before = SUBTASK_STAGES.slice(0, SUBTASK_STAGES.indexOf(s.stage));
+      for (const st of before) if (!DONE.includes(t[st]?.status)) err(`stage ${s.stage}: ${at}.${st} is "${t[st]?.status}", expected done first`);
+    }
+    if (t.checks !== undefined) {
+      if (!Array.isArray(t.checks)) err(`${at}.checks: must be a list`);
+      else t.checks.forEach((c, i) => {
+        if (!isMap(c) || empty(c.name)) { err(`${at}.checks[${i}]: needs name and status`); return; }
+        oneOf(`${at}.checks[${c.name}].status`, c.status, CHECK);
+      });
+    }
+    const review = t.review;
+    if (isMap(review)) {
+      if (review.round !== undefined && !(Number.isInteger(review.round) && review.round >= 0)) err(`${at}.review.round: must be a non-negative integer`);
+      if (s.mode === 'automatic' && review.round > 2) err(`${at}.review.round: ${review.round} rounds; automatic allows at most 2 (mandatory stop)`);
+      const findings = review.findings ?? {};
+      if (!isMap(findings)) err(`${at}.review.findings: must be a mapping`);
+      else for (const [fid, f] of Object.entries(findings)) {
+        const fa = `${at}.review.findings.${fid}`;
+        if (!fid.startsWith(`${id}-REV-`)) err(`${fa}: ID must start with ${id}-REV-`);
+        if (!isMap(f)) { err(`${fa}: must be a mapping`); continue; }
+        oneOf(`${fa}.severity`, f.severity, SEVERITY);
+        if (f.decision !== undefined) oneOf(`${fa}.decision`, f.decision, DECISION);
+        oneOf(`${fa}.status`, f.status, FINDING);
+        if (DONE.includes(review.status) && f.status === 'open' && ['P0', 'P1', 'P2'].includes(f.severity)) {
+          err(`${fa}: open ${f.severity} while review is "${review.status}"`);
+        }
+      }
+    }
+    const ver = t.verification;
+    if (isMap(ver) && ver.cases !== undefined) {
+      if (!isMap(ver.cases)) err(`${at}.verification.cases: must be a mapping`);
+      else for (const [cid, c] of Object.entries(ver.cases)) {
+        const ca = `${at}.verification.cases.${cid}`;
+        if (!/^CASE-\d{2,}$/.test(cid)) err(`${ca}: ID must look like CASE-01`);
+        if (!isMap(c)) { err(`${ca}: must be a mapping`); continue; }
+        oneOf(`${ca}.status`, c.status, CASE);
+        if (c.status === 'agent_passed') {
+          if (!INPUT.includes(c.input_level)) err(`${ca}: agent_passed needs input_level I1 | I2 | I3`);
+          if (empty(c.evidence)) err(`${ca}: agent_passed needs an evidence path`);
+        }
+        if (['agent_failed', 'inconclusive'].includes(c.status) && empty(c.evidence)) err(`${ca}: ${c.status} needs an evidence path`);
+        if (['passed', 'failed'].includes(c.status) && empty(c.source)) err(`${ca}: ${c.status} needs the developer's result as source`);
+      }
+      if (ver.status === 'accepted' && isMap(ver.cases)) {
+        const open = Object.entries(ver.cases).filter(([, c]) => isMap(c) && c.status !== 'passed').map(([k]) => k);
+        if (open.length) err(`${at}.verification: accepted while cases are not passed by the developer: ${open.join(', ')}`);
+      }
+    }
+  }
+
+  // rework
+  if (s.rework !== undefined) {
+    if (!isMap(s.rework)) err('rework: must be a mapping');
+    else {
+      const round = s.rework.round ?? 0;
+      if (!(Number.isInteger(round) && round >= 0)) err('rework.round: must be a non-negative integer');
+      if (round >= 3) warn(`rework.round ${round}: the third round returns to requirements (escalation)`);
+      const remarks = s.rework.remarks ?? {};
+      if (!isMap(remarks)) err('rework.remarks: must be a mapping');
+      else {
+        let misread = 0;
+        for (const [rid, r] of Object.entries(remarks)) {
+          const ra = `rework.remarks.${rid}`;
+          if (!/^RW-\d{2,}$/.test(rid)) err(`${ra}: ID must look like RW-01`);
+          if (!isMap(r)) { err(`${ra}: must be a mapping`); continue; }
+          if (empty(r.quote)) err(`${ra}: quote (verbatim remark) is empty`);
+          oneOf(`${ra}.class`, r.class, REMARK_CLASS);
+          oneOf(`${ra}.status`, r.status, REMARK_STATUS);
+          if (r.class === 'misread') misread++;
+        }
+        if (misread >= 2) warn(`rework: ${misread} misread remarks; the second misread returns to requirements (escalation)`);
+      }
+    }
+  }
+  return { errors, warnings, schema };
+}
+
+/** Parses and validates state text. */
+export function checkStateText(text, opts) {
+  let parsed;
+  try { parsed = parseYaml(text); }
+  catch (e) { return { errors: [`YAML: ${e.message}`], warnings: [], schema: null }; }
+  return validateState(parsed, opts);
+}

@@ -1,5 +1,14 @@
 # Workflow Version History
 
+## Workflow State Validator — 2026-12-04
+
+- `Tools/AI/Validate-WorkflowState.mjs` (logic in `.claude/hooks/lib/state-validate.mjs`) checks
+  schema 2 state: required fields and enums, stage order against results, current subtask,
+  subtask stage order, open P0–P2 after review, case evidence (`input_level`, evidence, developer
+  source), review rounds in Automatic, rework IDs and escalation warnings. Schema 1 only warns.
+- New PostToolUse hook `state-check` returns validation errors after every `state.yaml` edit;
+  `session-start` flags an invalid state. 29 new test cases.
+
 ## Shorter Stage Instructions — 2026-12-04
 
 - Removed the completed `CLAUDE_MIGRATION_PLAN.md`, `bugfix-reference.md` (it restated

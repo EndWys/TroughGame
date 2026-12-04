@@ -186,6 +186,9 @@ workflow CHANGELOG records workflow changes, not feature progress.
 ## State and Decisions
 
 Follow the compact format and field rules in the [state template](templates/state.yaml).
+The `state-check` hook validates every edit of `state.yaml`; fix reported errors in the
+record, never by changing accepted results. Before presenting a stage result or a
+`manual_check` list, run `node ./Tools/AI/Validate-WorkflowState.mjs <feature>`.
 Keep stage/subtask, accepted outcomes, brief check results and next action current.
 Add only planned subtasks; preserve their IDs. Store review dispositions and developer
 playtest observations when needed to resume and establish final coverage. For
