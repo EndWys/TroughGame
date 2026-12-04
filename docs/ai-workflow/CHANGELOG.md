@@ -1,5 +1,11 @@
 # Workflow Version History
 
+## Asset Guard Shell Edits — 2026-12-04
+
+- `asset-guard` now asks (not only denies) for in-place shell edits (`sed -i`, `perl -i`,
+  `tee`, redirects, `Set-Content`/`Add-Content`/`Out-File`) of `ProjectSettings/`,
+  `Packages/` and serialized assets, matching `Edit`/`Write`. A deny still wins.
+
 ## Notion MCP Connection — 2026-12-04
 
 - The inline `mcpServers` entry in `notion-requirements` / `notion-finalizer` did not give

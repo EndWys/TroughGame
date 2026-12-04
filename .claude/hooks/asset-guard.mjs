@@ -28,10 +28,13 @@ const INPLACE = (name, args) => (name === 'sed' && args.some((a) => /^-[a-z]*i/.
   || (name === 'perl' && args.some((a) => /^-[a-z]*i/.test(a)));
 const PS_WRITE = new Set(['set-content', 'sc', 'add-content', 'ac', 'out-file', 'clear-content', 'clc']);
 
+// A deny anywhere wins; otherwise the first ask (ProjectSettings/, Packages/, serialized assets).
 function shellDecision(cmd, cwd) {
+  let askFound = null;
   for (const t of redirectTargets(cmd)) {
     const d = fileDecision(resolveFrom(cwd, t));
     if (d?.deny) return d;
+    if (d?.ask && !askFound) askFound = d;
   }
   let found = null;
   walkCommand(cmd, cwd, (tok, dir) => {
@@ -40,10 +43,11 @@ function shellDecision(cmd, cwd) {
     for (const a of args.filter((x) => !x.startsWith('-'))) {
       const d = fileDecision(resolveFrom(dir, a));
       if (d?.deny) { found = d; return 'stop'; }
+      if (d?.ask && !askFound) askFound = d;
     }
     return null;
   });
-  return found;
+  return found || askFound;
 }
 
 readStdin((input) => {
