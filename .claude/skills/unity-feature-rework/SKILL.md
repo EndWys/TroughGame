@@ -27,8 +27,9 @@ Rework never starts a new workflow and never changes accepted scope by itself.
      scope extension; do nothing until the developer decides.
    Ask one AskUserQuestion round only for remarks whose class is unclear.
 3. After corrections, repeat only the affected checks: the relevant automated checks,
-   an independent re-review of the changed code, and the affected `CASE-*` items, which
-   return to the developer as `pending_developer`. Make one scoped local commit per
+   an independent re-review of the changed code, an agent playtest of the affected
+   `CASE-*` items by `unity-playtester` (re-running their existing scenarios), and those
+   items, which return to the developer as `pending_developer`. Make one scoped local commit per
    rework round under the active mode's commit rule.
 4. Increment `rework.round` once per developer feedback round.
 

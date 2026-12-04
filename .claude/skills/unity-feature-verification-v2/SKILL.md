@@ -1,6 +1,6 @@
 ---
 name: unity-feature-verification-v2
-description: Prepare observable Play Mode scenarios for the developer to accept one reviewed TroughGame subtask. Run only when explicitly dispatched at the new workflow's verification stage or directly requested. Do not execute tests, fix code or start another stage.
+description: Prepare observable Play Mode scenarios for one reviewed TroughGame subtask, have the independent unity-playtester run them as an agent playtest, and obtain the developer's playtest result. Run only when explicitly dispatched at the new workflow's verification stage or directly requested. Do not fix code or start another stage.
 disable-model-invocation: true
 ---
 
@@ -27,7 +27,9 @@ technical checks from implementation or diff review.
    valid: name exactly what should appear and where to look. Do not claim such output
    exists without checking. If no observation is available, report that gap to the
    coordinator instead of inventing instrumentation or declaring the case testable.
-3. Present the cases and wait for the developer's result. A confirmation that all
+3. Before presenting, run the agent playtest (below) when it applies; it is
+   evidence for the developer, not their result. Present the cases with the
+   agent's status per case and wait for the developer's result. A confirmation that all
    cases behave as described is acceptance. For a mismatch, identify the case and
    expected versus reported actual behavior; ask only for missing information needed
    to understand that mismatch. Return issues to the coordinator without diagnosing
@@ -42,6 +44,9 @@ Use the developer's language. Provide the scenarios as a list; each case contain
 - **Actions:** short ordered steps the developer can follow.
 - **Expected result:** concrete visible behavior for the important steps/outcome;
   for debug/log-based cases, the exact observable signal and its location.
+- **Agent playtest:** the agent status with input level and evidence link, and what
+  the run did not verify (for example feel, visuals, keyboard/mouse bindings).
+  Ask the developer to focus on unverified and failed parts.
 
 End with one request: confirm that all cases match the described behavior, or name
 the failing case IDs and describe what happened instead. Do not require a full test
@@ -57,10 +62,44 @@ corrections. Missing results or failing cases keep acceptance pending; silence a
 earlier diff acceptance are not a playtest result. No extra approval is needed after
 the developer explicitly confirms that all cases match.
 
-In Manual mode, no test/build runs or Editor control; in both modes, no code/asset edits, instrumentation, MD reports,
+Editor control only through the `unity-playtester` subagent and
+`Tools/AI/Playtest/Invoke-Playtest.ps1`; in both modes, no code/asset edits, instrumentation, MD reports,
 state edits, Notion calls, subagents or Git mutations belong here. Do not invoke
 `unity-bugfix` or start another stage. This acceptance concerns only the selected
 subtask, not completion of the whole feature.
+
+## Agent Playtest
+
+The coordinator dispatches the independent `unity-playtester` subagent with this skill's
+path, the feature/subtask IDs, class, requirements, the subtask's `architecture.md`,
+the `CASE-*` list and the comparison base. It never runs in the implementer's context.
+
+- **Scope by class.** S: smoke (P0), plus a scenario when the behavior is observable.
+  M: P0 and one scenario (P1) per `CASE-*`. L/XL: as M, plus the PlayMode regression
+  tests (P2) for key `AC-*` that the architecture planned and implementation added.
+  Network cases need the network test tooling; until it exists they are
+  `inconclusive` with that reason.
+- **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
+  defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
+  and `Scenarios/Smoke-TechnicalPrototype.cs`). Write it from the expected result
+  before the first run; every claim is a `pt.Check(...)`. Start through the player's path
+  (`pt.StartSinglePlayer()`) or note the shortcut.
+- **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3 direct
+  gameplay API. An AC about controls needs I1; keyboard and mouse need Game view focus
+  and stay with the developer. Name the level for every case.
+- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`.
+  Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
+  (report `unavailable`, never start an Editor); 6 not completed; 7 project changed:
+  stop and report, this is a mandatory stop.
+- **Flaky result.** Re-run a failure once; differing outcomes are `inconclusive` with
+  both evidence paths.
+- **Never verified by the agent:** feel (responsiveness, weight, readability), animation
+  and camera quality, audio, balance. Such aspects stay `pending_developer` even when
+  the mechanics are `agent_passed`.
+
+Case statuses recorded by the coordinator: `agent_passed` (with input level),
+`agent_failed`, `inconclusive`, `pending_developer`, and `passed`/`failed` only from the
+developer's result.
 
 ## Automatic Mode
 
@@ -68,9 +107,11 @@ Manual mode follows the sections above unchanged. With `mode: automatic` the
 coordinator does not stop here:
 
 - Derive the same `CASE-*` list and record each case as `pending_developer`.
-- Run the available automated checks (EditMode/PlayMode tests, connected-Editor
-  validation through `./Tools/AI/validate-unity.ps1`) and record actual statuses,
-  including `unavailable`. A passing automated check may mark a case `agent_passed`
-  only when it actually exercises that case's expected behavior.
+- Run the agent playtest above and the available automated checks (EditMode/PlayMode
+  tests through `./Tools/AI/validate-unity.ps1`); record actual statuses, including
+  `unavailable`. A passing check marks a case `agent_passed` only when it actually
+  exercises that case's expected behavior. `agent_failed` is a failed check: the
+  coordinator returns the subtask to implementation (at most 2 attempts, then a
+  mandatory stop).
 - Never present automated results as the developer playtest; every case still goes
   to the `manual_check` list. Code and test edits remain out of scope here.

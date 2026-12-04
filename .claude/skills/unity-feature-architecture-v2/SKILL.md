@@ -41,7 +41,8 @@ the plan. The coordinator owns task selection and workflow state.
    do not start its prototype/implementation phases or create separate documents.
 5. State how to verify the proposed behavior and its affected boundaries. Identify
    relevant automated checks and runtime/manual scenarios, with expected outcomes.
-   Resolve unknowns that affect behavior, ownership or integration before requesting
+   Name the observable state an agent playtest can check (accessor, component field,
+   event) and, for class L/XL, the PlayMode regression tests for key `AC-*`. Resolve unknowns that affect behavior, ownership or integration before requesting
    acceptance; report the precise question instead of presenting assumptions as facts.
 6. Prepare `.ai/features/<feature>/subtasks/<subtask>/architecture.md` using the
    [architecture template](templates/architecture.md). Present the solution in chat

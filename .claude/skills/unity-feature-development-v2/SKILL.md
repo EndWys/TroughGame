@@ -69,7 +69,7 @@ Never migrate silently.
 | `architecture` | `unity-feature-architecture-v2` | Technical solution for the current subtask |
 | `implementation` | `unity-feature-implementation-v2` | Implemented subtask and actual technical check results |
 | `review` | `unity-feature-review-v2` (via `unity-code-reviewer`) | Findings resolved; diff accepted (Manual) or no open P0–P2 (Automatic) |
-| `verification` | `unity-feature-verification-v2` | Manual: playtest accepted. Automatic: cases collected, available checks run |
+| `verification` | `unity-feature-verification-v2` (agent playtest via `unity-playtester`) | Manual: playtest accepted. Automatic: cases collected, agent playtest and available checks run |
 | `manual_check` | this skill (Automatic only) | Developer manual check of the whole feature |
 | `acceptance` | `unity-feature-acceptance-v2` | Whole-feature coverage and developer readiness acceptance |
 | `notion_finalization` | `notion-feature-finalization` (via `notion-finalizer`) | Verified synchronization or not applicable |
@@ -88,7 +88,7 @@ developer decision; do not add a plan-update stage.
 | planning, architecture | developer accepts the document | write it (L/XL: `unity-planner`), self-check RQ/AC coverage, set `agent_passed`, continue; XL: the first architecture of each milestone stops |
 | implementation | permission to enter | implement and run all technical checks |
 | review | developer decides each finding | independent reviewer; fix P0–P2, record P3; at most 2 rounds; then local commit |
-| verification | developer playtests the subtask | run EditMode/PlayMode and available Editor checks; collect `CASE-*` as `pending_developer` |
+| verification | agent playtest first, then the developer playtests the subtask | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation; collect `CASE-*` as `pending_developer` |
 | manual_check | — | **stop**: all pending cases, what was not verified, list of commits |
 | acceptance | developer acceptance | independent coverage summary + developer decision after manual check |
 | notion_finalization | permission to enter | only after acceptance and a separate explicit "yes" |
@@ -104,6 +104,7 @@ Stop, record the blocker and ask the developer when any of these occurs:
 - deleting assets this feature did not create; mass scene or prefab changes;
 - the Editor is unavailable for a required operation (finish independent code work first);
 - checks still fail after 2 fix attempts, or P0/P1 remain after 2 review rounds;
+- an agent playtest reports `project_changed` (exit 7);
 - UI without a design source;
 - push, PR, merge, release or any Notion write;
 - a developer checkpoint from `checkpoints`.
@@ -145,6 +146,7 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Delegated implementation | `unity-implementer` | sonnet / medium | large M/L/XL subtasks; by default the coordinator implements |
 | Independent review | `unity-code-reviewer` | sonnet / medium; pass effort `high` for L/XL | review stage, both modes; one reviewer per subtask round |
 | Network review pass | `unity-code-reviewer` with focus `network` | sonnet / medium | L/XL subtasks that change Fusion networking: authority, RPCs, replicated state |
+| Agent playtest | `unity-playtester` | sonnet / medium | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
 | Coverage check | `unity-acceptance` | haiku / low | M/L/XL acceptance; not for S |
 | Notion intake | `notion-requirements` | sonnet / low | requirements with a selected Notion source |
 | Notion finalization | `notion-finalizer` | sonnet / low | notion_finalization |

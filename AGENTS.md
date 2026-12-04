@@ -43,6 +43,7 @@ Selecting a feature or bugfix workflow authorizes these roles (defined in
 
 - `unity-planner`: planning and architecture documents for class L/XL.
 - `unity-code-reviewer`: independent read-only review of a subtask.
+- `unity-playtester`: independent agent playtest of a subtask in the connected Editor.
 - `unity-implementer`: large subtasks only; by default the coordinator implements.
 - `unity-acceptance`: read-only RQ/AC coverage check against facts.
 - `notion-requirements`, `notion-finalizer`: the only callers of Notion MCP.

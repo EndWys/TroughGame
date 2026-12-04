@@ -1,5 +1,14 @@
 # Workflow Version History
 
+## Agent Playtest in Verification — 2026-12-04
+
+- New `unity-playtester` (sonnet / medium) runs the agent playtest at verification in both
+  modes: scenarios per `CASE-*` in `.ai/features/<f>/playtest/`, input levels I1/I2/I3, scope by
+  class, statuses `agent_passed`/`agent_failed`/`inconclusive`. `agent-guard` limits it to
+  playtest files, `Invoke-Playtest.ps1` and read-only `unity command` queries.
+- Automatic: `agent_failed` returns the subtask to implementation; `project_changed` is a
+  mandatory stop. Architecture names observable state and, for L/XL, PlayMode regression tests.
+
 ## Agent Playtest Harness — 2026-12-04
 
 - Added `Tools/AI/Playtest/`: `Invoke-Playtest.ps1` (exit 0 passed, 1 failed, 4 editor unavailable,
