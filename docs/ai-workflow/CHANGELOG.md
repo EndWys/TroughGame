@@ -1,5 +1,15 @@
 # Workflow Version History
 
+## Notion MCP Connection — 2026-12-04
+
+- The inline `mcpServers` entry in `notion-requirements` / `notion-finalizer` did not give
+  the agents Notion tools. The working setup is a user-scope server
+  (`claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user`) with
+  OAuth through `/mcp`; recorded in `docs/notion/README.md`.
+- Verified live: `notion-requirements` fetched the TroughGame root page; `notion-guard`
+  denied a main-session `notion-search` and a non-read `notion-get-self` from
+  `notion-requirements`. `notion-finalizer` writes were not exercised.
+
 ## Unity Plugin Skill Names — 2026-12-04
 
 - Confirmed against `unity@unity-agent-plugin` 0.1.10-beta: the only client skill is
