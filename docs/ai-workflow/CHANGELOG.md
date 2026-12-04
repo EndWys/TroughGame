@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## Unity Pipeline 1.0.1 — 2026-12-04
+
+- `com.unity.pipeline` 0.7.0-exp.1 → 1.0.1, matching Unity CLI 1.0.1 (the CLI updated itself; with
+  the old package every `unity status` logged an unknown `editor status` command error).
+- Pipeline 1.0 renames commands into groups (`editor status`, `script run`, `console clear`,
+  `editor.playmode start`/`stop`, `script recompile`, `test run`/`status`), uses kebab-case
+  parameters (`--dry-run`, `--async-tests`, `--filter-type`), prints only the result JSON on stdout
+  and reports failures on stderr. `Invoke-Playtest.ps1`, `validate-unity.ps1`, the workflow-tool fake
+  CLI and the playtester read-only list in `agent-guard` follow the new contract.
+- Verified live: `validate-unity` Diagnose and Compile, the smoke playtest (7/7, clean console), and
+  `unity status` no longer writes console errors.
+
 ## Playtest Dry Run Fixes — 2026-12-04
 
 - `Invoke-Playtest.ps1`: the compile check passes `--timeout_ms`/`--timeout` and retries one

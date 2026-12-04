@@ -1,5 +1,5 @@
 // Agent playtest harness. Not project code: lives outside Assets/ and is compiled in memory by
-// `unity command run_script` together with one scenario file (Invoke-Playtest.ps1 concatenates them).
+// `unity command script run` together with one scenario file (Invoke-Playtest.ps1 concatenates them).
 // A scenario defines: public static class PlaytestScenario { public static async Task Run(Playtest pt) { ... } }
 // Rules: no asset, scene or settings changes; wait on conditions, not on fixed time where possible;
 // every claim goes through pt.Check(...) so the verdict is built from recorded facts.

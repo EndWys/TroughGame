@@ -48,17 +48,19 @@ function readOnlyShell(cmd, cwd) {
 const isState = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/(features|bugs)\//.test(r); };
 const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest\//.test(r) || /^\.ai\/features\/[^/]+\/playtest\//.test(r)); };
 const PLAYTEST_SCRIPT = /(^|[\/])tools[\/]ai[\/]playtest[\/]invoke-playtest\.ps1$/i;
-const UNITY_READ = new Set(['editor_status', 'console', 'console_status', 'list_open_scenes', 'get_scene_hierarchy', 'find_gameobjects',
-  'get_component_properties', 'get_serialized_fields', 'find_assets', 'list_tests', 'test_status', 'run_tests', 'get_performance_stats']);
+// Pipeline 1.0 command names are "<group> <name>" (two tokens after `unity command`).
+const UNITY_READ = new Set(['editor status', 'console get', 'console status', 'scene list_open', 'scene get_hierarchy', 'gameobject find',
+  'component get_properties', 'component get_fields', 'asset find', 'test list', 'test status', 'test run', 'diagnostics get_performance']);
 const UNITY_FLAGS = new Set(['--no-banner', '--no-pager', '--detach', '--result-only']);
 
 function unityCommandName(args) {
-  for (let i = 1; i < args.length; i++) {
+  const words = [];
+  for (let i = 1; i < args.length && words.length < 2; i++) {
     const a = args[i];
-    if (a.startsWith('--')) { if (!UNITY_FLAGS.has(a) && !a.includes('=')) i++; continue; }
-    return a.toLowerCase();
+    if (a.startsWith('--')) { if (words.length) break; if (!UNITY_FLAGS.has(a) && !a.includes('=')) i++; continue; }
+    words.push(...a.toLowerCase().split(/\s+/).filter(Boolean));
   }
-  return null;
+  return words.length ? words.slice(0, 2).join(' ') : null;
 }
 
 function playtesterShell(cmd, cwd) {

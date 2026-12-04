@@ -16,7 +16,7 @@ Technology snapshot verified on 2026-10-12; runtime UI workflow added on 2026-10
 | Async | UniTask, `Packages/manifest.json` |
 | Rendering / input | URP and Input System, `Packages/manifest.json` |
 | Runtime UI | UI Toolkit with Template ScreenNavigation/Popup; [presentation standard](UI_TOOLKIT_STANDARD.md) (MVVM default, approved MVP choices) and [UI skill](../.claude/skills/unity-ui-toolkit/SKILL.md) |
-| Editor automation | `com.unity.pipeline` `0.7.0-exp.1`; installed Unity CLI |
+| Editor automation | `com.unity.pipeline` `1.0.1`; installed Unity CLI 1.0.1 |
 | Tests | Unity Test Framework; existing Editor and Play assemblies in Template |
 | Static verification | `Tools/Architecture/Validate-Architecture.ps1 -Mode Strict` |
 

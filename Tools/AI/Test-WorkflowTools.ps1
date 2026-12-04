@@ -25,20 +25,21 @@ function Invoke-Fixture {
 try {
     $cliScript = Join-Path $testRoot 'fake-cli.ps1'
     Set-Content -LiteralPath $cliScript -Value @'
-$command = $args[1]
+# Pipeline 1.0 contract: 'command <group> <name> ...', result JSON on stdout, errors on stderr + exit code.
+$command = "$($args[1]) $($args[2])"
 $scenario = $env:TROUGH_WORKFLOW_TEST_SCENARIO
-$success = -not ($command -eq 'recompile' -and $scenario -eq 'reject')
+if ($command -eq 'script recompile' -and $scenario -eq 'reject') { [Console]::Error.WriteLine('error: rejected'); exit 6 }
 $payload = switch ($command) {
-    'editor_status' { @{ status = 'ready' } }
-    'recompile_status' { @{ status = 'completed'; failed = $false; compilationFailed = $false } }
-    'test_status' {
+    'editor status' { @{ status = 'ready' } }
+    'script recompile_status' { @{ status = 'completed'; failed = $false; compilationFailed = $false } }
+    'test status' {
         if ($scenario -eq 'empty') { @{ status = 'completed' } }
         elseif ($scenario -eq 'failed') { @{ status = 'completed'; summary = @{ passed = 1; failed = 1 } } }
         else { @{ status = 'completed'; summary = @{ passed = 2; failed = 0 } } }
     }
     default { @{ status = 'accepted' } }
 }
-@{ success = $success; data = @{ result = ($payload | ConvertTo-Json -Compress -Depth 5) }; errors = @() } | ConvertTo-Json -Depth 8
+$payload | ConvertTo-Json -Compress -Depth 8
 exit 0
 '@
     $fakeCli = Join-Path $testRoot 'fake-cli.cmd'
