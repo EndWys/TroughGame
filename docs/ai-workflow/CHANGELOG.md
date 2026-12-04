@@ -1,5 +1,14 @@
 # Workflow Version History
 
+## Agent Playtest Harness — 2026-12-04
+
+- Added `Tools/AI/Playtest/`: `Invoke-Playtest.ps1` (exit 0 passed, 1 failed, 4 editor unavailable,
+  5 inconclusive, 6 not completed, 7 project changed), `PlaytestHarness.cs` (scene readiness, Fusion
+  single-player start through `FusionBootstrap`, virtual gamepad input, checks, trace, camera frames,
+  Editor console errors) and the P0 smoke scenario for `Scene_TechnicalPrototype`.
+- Verified live: smoke passed 7/7 in about 40 s; a deliberate failing scenario returned `failed`
+  with the logged error. Workflow stages and roles are not changed yet.
+
 ## Task Classes S/M/L/XL and Role Models — 2026-12-04
 
 - Classes are chosen by signals (files, networking, scenes, contracts, design unknowns).
