@@ -1,0 +1,28 @@
+schema_version: 1
+workflow: unity-feature-development-v2
+feature: combat-system
+
+stage: requirements
+status: waiting_for_approval
+current_subtask: null
+
+results:
+  requirements:
+    status: waiting_for_approval
+    source: requirements.md
+    summary: Черновик редакции 1; источники прочитаны, вопросы о выборе атаки и hitbox рывка решены разработчиком.
+    authorization: 'Исходный запрос разработчика: «Теперь на основе имеющейся части системы мы запустим флоу разработки фитча заново. Используем feature development workflow».'
+  planning:
+    status: pending
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks: {}
+
+next_action:
+  owner: developer
+  description: Принять или скорректировать requirements.md редакции 1 и отдельно разрешить переход к planning.
