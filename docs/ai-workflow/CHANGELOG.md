@@ -1,5 +1,13 @@
 # Workflow Version History
 
+## Response Style — 2026-12-04
+
+- Project output style `trough-plain` (`.claude/output-styles/`, `"outputStyle"` in
+  `.claude/settings.json`), adapted from the PNN `pnn-plain` style: answer length by question,
+  strict technical register, result first, tables for files, checks, stages, subtasks, findings,
+  cases and rework remarks, facts with references. Chat answers only; subagents and workflow
+  documents keep their own formats. `stage-rules.md`: the stage defines content, the style form.
+
 ## Instruction Audit Fixes — 2026-12-04
 
 - Bugfix playtest scenarios live in `.ai/bugs/<bug-id>/playtest/`; `agent-guard` allows them.

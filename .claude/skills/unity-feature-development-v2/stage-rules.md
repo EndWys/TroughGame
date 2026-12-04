@@ -38,6 +38,9 @@ Never start a fallback Editor.
 
 - Use the developer's language. Put the complete result in chat; a file link only
   supplements it. Omit empty sections and tables.
+- The stage defines the items and their order; the project output style
+  [`trough-plain`](../../output-styles/trough-plain.md) defines their form (tables for
+  files, checks, subtasks, findings and cases; lists for steps).
 - Planned checks are described as planned, never as passed; proposed entities and
   pseudocode are labeled as proposed. No routine summaries of successful checks, raw
   logs or reminders about later stages.

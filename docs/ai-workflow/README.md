@@ -81,6 +81,9 @@ Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after ch
 wall and active time for the feature's `run-card.md` (written before the retrospective).
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
 enums, stage order, subtask and case evidence, review rounds and rework escalation.
+Chat answers follow the project output style `.claude/output-styles/trough-plain.md`
+(concise technical register; tables for files, checks, stages, subtasks, findings and cases);
+it applies from the next session and not to subagents or workflow documents.
 Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.local.json`.
 
 ## Tools
