@@ -4,6 +4,8 @@
 // - notion-finalizer: may write only a recovery receipt under .ai/notion/operations/.
 // - unity-implementer: no commits/branch changes and no writes to workflow state (.ai/features, .ai/bugs).
 // - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only.
+// - unity-playtester: writes only playtest scenarios/evidence; Play Mode only via Invoke-Playtest.ps1;
+//   other `unity command` calls must be read-only queries.
 // The main session and other agents are not affected. A safety net, not a sandbox.
 import { readStdin, deny, exe, resolveFrom, redirectTargets, under, rel, TEMP_DIRS, ROOT, walkCommand, parseGit, agentName } from './lib/shell.mjs';
 
@@ -44,6 +46,47 @@ function readOnlyShell(cmd, cwd) {
 }
 
 const isState = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/(features|bugs)\//.test(r); };
+const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest\//.test(r) || /^\.ai\/features\/[^/]+\/playtest\//.test(r)); };
+const PLAYTEST_SCRIPT = /(^|[\/])tools[\/]ai[\/]playtest[\/]invoke-playtest\.ps1$/i;
+const UNITY_READ = new Set(['editor_status', 'console', 'console_status', 'list_open_scenes', 'get_scene_hierarchy', 'find_gameobjects',
+  'get_component_properties', 'get_serialized_fields', 'find_assets', 'list_tests', 'test_status', 'run_tests', 'get_performance_stats']);
+const UNITY_FLAGS = new Set(['--no-banner', '--no-pager', '--detach', '--result-only']);
+
+function unityCommandName(args) {
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) { if (!UNITY_FLAGS.has(a) && !a.includes('=')) i++; continue; }
+    return a.toLowerCase();
+  }
+  return null;
+}
+
+function playtesterShell(cmd, cwd) {
+  const ok = (p) => isPlaytestPath(p) || inTemp(p);
+  for (const t of redirectTargets(cmd)) if (!ok(resolveFrom(cwd, t))) return `redirect to ${t}`;
+  return walkCommand(cmd, cwd, (tok, dir) => {
+    const name = exe(tok[0]); const args = tok.slice(1);
+    if (name === 'powershell' || name === 'pwsh') {
+      const i = args.findIndex((a) => /^-file$/i.test(a));
+      return i >= 0 && PLAYTEST_SCRIPT.test(args[i + 1] || '') ? null : 'PowerShell may run only Tools/AI/Playtest/Invoke-Playtest.ps1';
+    }
+    if (PLAYTEST_SCRIPT.test(tok[0])) return null;
+    if (name === 'unity') {
+      if (args[0] === 'status' || args.includes('--help')) return null;
+      if (args[0] !== 'command') return `unity ${args[0] || ''} is not a read-only query`;
+      const sub = unityCommandName(args);
+      return sub && UNITY_READ.has(sub) ? null : `unity command ${sub || ''} is not a read-only query; run Play Mode through Invoke-Playtest.ps1`;
+    }
+    const g = gitWrite(tok, dir, GIT_WRITE); if (g) return `${g} changes Git state`;
+    if ((name === 'sed' || name === 'perl') && args.some((a) => /^-[a-z]*i/.test(a) || a.startsWith('--in-place'))) return `${name} -i edits files`;
+    if (SH_WRITE.has(name) || PS_WRITE.has(name)) {
+      const bad = args.filter((a) => !a.startsWith('-')).find((p) => !ok(resolveFrom(dir, p)));
+      if (bad) return `${tok[0]} ${bad} changes files`;
+    }
+    return null;
+  });
+}
+
 const isPlanDoc = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/features\/[^/]+\/(feature-plan\.md|subtasks\/[^/]+\/architecture\.md)$/.test(r); };
 
 export function decide(input) {
@@ -56,6 +99,11 @@ export function decide(input) {
   if (READ_ONLY.has(agent)) {
     if (isWrite && file && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: this agent is read-only; return findings to the coordinator`;
     if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: this agent is read-only; return findings to the coordinator`; }
+    return null;
+  }
+  if (agent === 'unity-playtester') {
+    if (isWrite && file && !isPlaytestPath(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-playtester writes only .ai/features/<f>/playtest/ and .ai/evidence/playtest/`;
+    if (isShell) { const r = playtesterShell(ti.command, cwd); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1 and read-only queries`; }
     return null;
   }
   if (agent === 'unity-planner') {

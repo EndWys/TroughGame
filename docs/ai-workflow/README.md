@@ -49,6 +49,7 @@ misread / new by `unity-feature-rework`. Features with schema 1 state (for examp
 | `unity-planner` | sonnet / high | planning and architecture for L/XL; writes only those documents |
 | `unity-code-reviewer` | sonnet / medium (high for L/XL) | independent read-only review; `network` focus pass for Fusion changes in L/XL |
 | `unity-implementer` | sonnet / medium | large M/L/XL subtasks only |
+| `unity-playtester` | sonnet / medium | agent playtest at verification (scenarios per `CASE-*`, evidence, statuses); Play Mode only through `Invoke-Playtest.ps1` |
 | `unity-acceptance` | haiku / low | read-only RQ/AC coverage for M/L/XL |
 | `notion-requirements` | sonnet / low | read-only Notion intake at requirements |
 | `notion-finalizer` | sonnet / low | Notion finalization after acceptance and an explicit "yes" |
@@ -65,7 +66,7 @@ push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 | --- | --- |
 | `guard` | blocks push, pull, merge, rebase, `reset --hard`, force flags, hook bypass |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
-| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, implementer out of commits and state, finalizer in receipts |
+| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
 | `stage-gate` | Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step |
@@ -84,7 +85,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   Editor (Play Mode, harness + scenario via `run_script`, virtual gamepad input, camera frames,
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
-  Not yet wired into the workflow stages.
+  Run by `unity-playtester` at verification.
 - Plugin `unity@unity-agent-plugin` (user scope): skill `unity:using-unity` with sub-skills
   `unity-cli`, `unity-pipeline` and `create-ui` (UI Toolkit part).
 

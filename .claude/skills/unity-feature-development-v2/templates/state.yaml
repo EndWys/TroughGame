@@ -64,7 +64,8 @@ next_action:
 #   (pending/fix/reject/defer), solution (short correction), status
 #   (open/fixed/rejected/deferred), source. No full code proposals or copied responses.
 # - verification.cases.<CASE-ID>: expected, actual, status (pending/pending_developer/
-#   agent_passed/passed/failed), source of the result; criteria IDs for coverage.
+#   agent_passed/agent_failed/inconclusive/passed/failed), input_level (I1/I2/I3) and
+#   evidence for agent results, source of the result; criteria IDs for coverage.
 #   passed only from the developer's result; agent checks give agent_passed.
 # - base_commit: actual comparison commit when known; commit: actual local commit.
 # Do not claim missing evidence, reviewed changes or developer confirmation.

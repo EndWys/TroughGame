@@ -32,7 +32,10 @@ to resume it. The developer can return to ordinary feature work at any time.
    unless their retention is accepted. Changed scope or an invalidated hypothesis
    returns to analysis/proposal; do not silently redesign the feature.
 4. **Verify and accept.** Run relevant project checks, repeat the original case and
-   check affected adjacent behavior. Review the final diff and report actual results
+   check affected adjacent behavior. When the defect is observable in Play Mode, the
+   `unity-playtester` subagent reproduces the original case as a scenario before the
+   developer retest (see the Agent Playtest section of
+   [unity-feature-verification-v2](../unity-feature-verification-v2/SKILL.md)). Review the final diff and report actual results
    and limitations. Obtain developer diff acceptance and required retest/Play Mode
    acceptance; one response can cover both when its evidence is explicit. Failed
    retest returns to analysis. Compilation alone does not prove the defect fixed.
