@@ -46,7 +46,9 @@ to resume it. The developer can return to ordinary feature work at any time.
 ## Records and Integration
 
 Keep one short case: expected/actual, cause/evidence, agreed action, changes and
-verification. No mandatory response tables, likelihood/complexity matrix, separate
+verification. On a developer request (for example a pilot) add `run-card.md` next to it
+from the [feature run card template](../unity-feature-development-v2/templates/run-card.md)
+with `node ./Tools/AI/Run-Report.mjs --bug <bug-id>`. No mandatory response tables, likelihood/complexity matrix, separate
 audit report or repeated stage receipts. Use a table only when it improves clarity.
 For standalone work use `.ai/bugs/<bug-id>/case.md`; new work needs no state YAML.
 For a manually requested embedded process reuse the current feature artifact or its

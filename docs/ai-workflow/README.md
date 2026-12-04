@@ -77,6 +77,8 @@ push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
+`node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
+wall and active time for the feature's `run-card.md` (written before the retrospective).
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
 enums, stage order, subtask and case evidence, review rounds and rework escalation.
 Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.local.json`.
