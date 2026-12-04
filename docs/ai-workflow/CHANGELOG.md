@@ -1,5 +1,14 @@
 # Workflow Version History
 
+## Unity Plugin Skill Names — 2026-12-04
+
+- Confirmed against `unity@unity-agent-plugin` 0.1.10-beta: the only client skill is
+  `unity:using-unity`; Editor and UI guidance are its sub-skills `unity-cli`,
+  `unity-pipeline` and `create-ui`. Replaced the nonexistent `unity:unity-cli` and
+  `unity:ui-uitk` in `AGENTS.md` and `unity-ui-toolkit`.
+- `validate-unity.ps1` keeps `--caller plugin --skill <task skill>`: per the plugin's
+  `unity-cli` guidance these flags only label the invocation with the calling skill.
+
 ## Claude Code Migration — 2026-12-04
 
 - Moved the skill pack from `.agents/skills/` to `.claude/skills/` (Git history kept);

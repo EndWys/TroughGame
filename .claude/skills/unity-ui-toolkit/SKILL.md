@@ -21,8 +21,9 @@ not required. This does not authorize starting another skill's workflow.
 Read project AGENTS and the documentation, architecture and naming standards.
 [UI_TOOLKIT_STANDARD.md](../../../docs/UI_TOOLKIT_STANDARD.md) owns runtime UI
 architecture. Local standards and developer decisions take precedence over
-generic plugin examples. Read installed `unity:ui-uitk` for technical UITK
-operations and `unity:unity-cli` before Editor operations; verify APIs against
+generic plugin examples. Read the installed `unity:using-unity` sub-skill `create-ui`
+(UI Toolkit part) for technical UITK operations and its sub-skill `unity-cli` before
+Editor operations; verify APIs against
 the project's installed Unity version. Neither skill grants scope or approval.
 
 This project skill includes functional UI logic and binding for the agreed scope;
