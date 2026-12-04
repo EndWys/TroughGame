@@ -18,7 +18,7 @@ param(
     [string]$UnityCliPath
 )
 
-# Agent playtest driver: Edit mode -> Play Mode -> one in-memory run_script (harness + scenario) -> Edit mode,
+# Agent playtest driver: Edit mode -> Play Mode -> one in-memory `script run` (harness + scenario) -> Edit mode,
 # then proves the project was not changed. Exit codes: 0 passed, 1 failed, 4 editor_unavailable,
 # 5 inconclusive, 6 not_completed, 7 project_changed.
 
@@ -81,29 +81,43 @@ function Get-Prop {
     return $p.Value
 }
 
+# Pipeline 1.0 (CLI 1.0.1): command names are space-separated groups ('editor status', 'script run'),
+# parameters are kebab-case, stdout carries only the result JSON and failures go to stderr with a
+# non-zero exit code.
 function Invoke-Pipeline {
     param([string]$Name, [string[]]$Arguments)
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
-    $out = Join-Path $logDirectory "$seq-$Name.json"
-    $err = Join-Path $logDirectory "$seq-$Name.stderr.log"
-    $all = @('command', $Name) + $Arguments + @('--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager')
-    $stdout = & $script:cli @all 2> $err
+    $slug = $Name -replace '[^A-Za-z0-9]+', '_'
+    $out = Join-Path $logDirectory "$seq-$slug.json"
+    $err = Join-Path $logDirectory "$seq-$slug.stderr.log"
+    $all = @('command') + @($Name -split ' ') + $Arguments + @('--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager')
+    # Failures arrive on stderr; keep them as data instead of a terminating NativeCommandError.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $stdout = & $script:cli @all 2> $err }
+    finally { $ErrorActionPreference = $previousPreference }
     $code = $LASTEXITCODE
     Set-Content -LiteralPath $out -Value $stdout -Encoding utf8
-    $envelope = $null
-    try { $envelope = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json } catch { }
-    if ($code -eq 0 -and (Get-Prop $envelope 'success') -ne $true) { $code = 6 }
+    $payload = $null
+    try { $payload = ($stdout | Out-String) | ConvertFrom-Json } catch { }
+    $stderrText = ''
+    if (Test-Path -LiteralPath $err) { $stderrText = "$(Get-Content -LiteralPath $err -Raw)" }
+    # Some commands (editor.playmode start/stop) print nothing on success. CLI-side failures such as
+    # EDITOR_NOT_RUNNING print an envelope {success:false, errors:[...]} on stdout instead of stderr.
+    $cliErrors = @(Get-Prop $payload 'errors')
+    if ((Get-Prop $payload 'success') -eq $false -and $cliErrors.Count -gt 0) {
+        if ($code -eq 0) { $code = 6 }
+        if (-not $stderrText.Trim()) { $stderrText = "$(Get-Prop $cliErrors[0] 'code'): $(Get-Prop $cliErrors[0] 'message')" }
+        $payload = $null
+    }
     $script:commandRecords.Add([pscustomobject][ordered]@{ command = $Name; exit_code = $code; stdout = $out })
-    $payload = Get-Prop (Get-Prop $envelope 'data') 'result'
     $errorCode = $null
-    $errors = @(Get-Prop $envelope 'errors')
-    if ($errors.Count -gt 0 -and $null -ne $errors[0]) { $errorCode = [string](Get-Prop $errors[0] 'code') }
-    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; Envelope = $envelope; ErrorCode = $errorCode }
+    if ($code -ne 0) { $errorCode = if ($stderrText -match '(?i)timed? ?out') { 'EDITOR_TIMEOUT' } else { 'COMMAND_FAILED' } }
+    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; ErrorCode = $errorCode; Error = $stderrText.Trim() }
 }
 
-# Polls the Pipeline command editor_status until the Editor is reachable and neither compiling nor
-# reloading. Not `unity status`: CLI 1.0.1 sends it to Pipeline 0.7.0-exp.1 as the unknown command
-# 'editor status', which logs a console error and would fail the console gate.
+# Polls the Pipeline command 'editor status' until the Editor is reachable and neither compiling nor
+# reloading (the playtest records each poll; `unity status --until-ready` leaves no evidence).
 function Wait-EditorReady {
     param([int]$Seconds = 180)
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
@@ -112,10 +126,11 @@ function Wait-EditorReady {
     $deadline = (Get-Date).AddSeconds($Seconds)
     $ready = $false
     do {
-        $text = & $script:cli command editor_status --project-path $projectRoot --caller plugin --skill unity-agent-playtest --format json --no-banner --no-pager 2>$null
+        $text = & $script:cli command editor status --project-path $projectRoot --caller plugin --skill unity-agent-playtest --format json --no-banner --no-pager 2>$null
+        $ok = $LASTEXITCODE -eq 0
         $r = $null
-        try { $r = Get-Prop (Get-Prop (($text | Out-String) | ConvertFrom-Json) 'data') 'result' } catch { }
-        if ($null -eq $r) { $log.Add("$(Get-Date -Format o) unreachable") }
+        try { $r = ($text | Out-String) | ConvertFrom-Json } catch { }
+        if (-not $ok -or $null -eq $r -or $null -eq (Get-Prop $r 'playMode')) { $log.Add("$(Get-Date -Format o) unreachable") }
         else {
             $log.Add("$(Get-Date -Format o) status=$(Get-Prop $r 'status') compiling=$(Get-Prop $r 'compiling') reload=$(Get-Prop $r 'domainReloadInProgress') playMode=$(Get-Prop $r 'playMode')")
             if ((Get-Prop $r 'compiling') -ne $true -and (Get-Prop $r 'domainReloadInProgress') -ne $true) { $ready = $true; break }
@@ -123,12 +138,12 @@ function Wait-EditorReady {
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $deadline)
     Set-Content -LiteralPath $out -Value ($log -join "`n") -Encoding utf8
-    $script:commandRecords.Add([pscustomobject][ordered]@{ command = 'wait editor_status ready'; exit_code = $(if ($ready) { 0 } else { 6 }); stdout = $out })
+    $script:commandRecords.Add([pscustomobject][ordered]@{ command = 'wait editor status ready'; exit_code = $(if ($ready) { 0 } else { 6 }); stdout = $out })
     return $ready
 }
 
 function Get-PlayMode {
-    $s = Invoke-Pipeline -Name 'editor_status' -Arguments @()
+    $s = Invoke-Pipeline -Name 'editor status' -Arguments @()
     if ($s.ExitCode -ne 0) { return $null }
     return [pscustomobject]@{ Status = [string](Get-Prop $s.Payload 'status'); PlayMode = [string](Get-Prop $s.Payload 'playMode') }
 }
@@ -140,7 +155,7 @@ function Get-ProjectSnapshot {
 
 function Stop-PlayModeSafely {
     if (-not $script:enteredPlayMode) { return }
-    [void](Invoke-Pipeline -Name 'editor_stop' -Arguments @())
+    [void](Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @())
     [void](Wait-EditorReady)
     $script:enteredPlayMode = $false
 }
@@ -168,23 +183,23 @@ $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Repla
 $combinedPath = Join-Path $runDirectory 'playtest-run.cs'
 Set-Content -LiteralPath $combinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
 
-# run_script has two limits: the CLI wait (--timeout, seconds) and the Editor-side wait (--timeout_ms,
-# default 30000). The first in-memory compile after an Editor start can exceed 30 s, so give it room
-# and retry a timeout once; a timeout is not a compile error.
-$compileArgs = @('--file', $combinedPath, '--dry_run', 'true', '--timeout_ms', '120000', '--timeout', '150')
-$compile = Invoke-Pipeline -Name 'run_script' -Arguments $compileArgs
+# 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
+# after an Editor start can be slow, so give it room and retry a timeout once; a timeout is not a
+# compile error.
+$compileArgs = @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '150')
+$compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
 if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
-    $compile = Invoke-Pipeline -Name 'run_script' -Arguments $compileArgs
+    $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
 }
 if ($compile.ExitCode -ne 0) {
     if ($compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
         Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
     }
-    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile ($($compile.ErrorCode))." -Scenario (Get-Prop $compile.Payload 'diagnostics')
+    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile: $($compile.Error)" -Scenario (Get-Prop $compile.Payload 'diagnostics')
 }
 
-[void](Invoke-Pipeline -Name 'clear_console' -Arguments @())
-$play = Invoke-Pipeline -Name 'editor_play' -Arguments @()
+[void](Invoke-Pipeline -Name 'console clear' -Arguments @())
+$play = Invoke-Pipeline -Name 'editor.playmode start' -Arguments @()
 if ($play.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not enter play mode.' }
 $script:enteredPlayMode = $true
 
@@ -206,10 +221,11 @@ try {
     $runBudgetSeconds = 2 * $TimeoutSeconds
     # Windows PowerShell 5.1 drops embedded double quotes when passing arguments to native programs.
     if ($PSVersionTable.PSVersion.Major -lt 7) { $argsJson = $argsJson -replace '"', '\"' }
-    $run = Invoke-Pipeline -Name 'run_script' -Arguments @('--file', $combinedPath, '--entry', 'PlaytestEntry.Run', '--args', $argsJson, '--timeout_ms', [string]($runBudgetSeconds * 1000), '--timeout', [string]($runBudgetSeconds + 30))
+    $run = Invoke-Pipeline -Name 'script run' -Arguments @('--file', $combinedPath, '--entry', 'PlaytestEntry.Run', '--args', $argsJson, '--timeout', [string]$runBudgetSeconds)
     $raw = Get-Prop $run.Payload 'result'
     if ($raw -is [string] -and $raw) { $scenarioResult = $raw | ConvertFrom-Json }
-    if ($null -eq $scenarioResult) { $message = 'run_script returned no scenario result.' }
+    elseif ($null -ne $raw -and $null -ne (Get-Prop $raw 'status')) { $scenarioResult = $raw }
+    if ($null -eq $scenarioResult) { $message = "script run returned no scenario result. $($run.Error)".Trim() }
 }
 catch { $message = [string]$_ }
 finally { Stop-PlayModeSafely }

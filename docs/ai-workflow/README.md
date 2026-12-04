@@ -89,7 +89,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
 - `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
 - `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
 - `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected
-  Editor (Play Mode, harness + scenario via `run_script`, virtual gamepad input, camera frames,
+  Editor (Play Mode, harness + scenario via `script run`, virtual gamepad input, camera frames,
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.
