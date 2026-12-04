@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { checkStateText, parseYaml } from '../lib/state-validate.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hook = (n) => path.join(here, '..', `${n}.mjs`);
@@ -171,6 +172,106 @@ const stateful = [
     && /Feature old: mode not set/.test(r.ctx) && /Branch|Git: unavailable/.test(r.ctx)],
 ];
 
+// ---------- state validator ----------
+const VALID = `schema_version: 2
+workflow: unity-feature-development-v2
+feature: demo
+mode: automatic
+task_class: M
+mode_authorization: 'Developer: "automatic, M"'
+checkpoints: []
+rework:
+  round: 1
+  remarks:
+    RW-01: {quote: "Attack misses # on gamepad", class: defect, status: fixed}
+stage: verification
+status: in_progress
+current_subtask: FEAT-01
+results:
+  requirements: {status: agent_passed, source: requirements.md}
+  planning:
+    status: agent_passed
+  manual_check:
+    status: pending
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed}
+    implementation: {status: complete}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        FEAT-01-REV-001: {severity: P2, decision: fix, status: fixed}
+    verification:
+      status: in_progress
+      cases:
+        CASE-01: {status: agent_passed, input_level: I1, evidence: .ai/evidence/playtest/x}
+    checks:
+      - name: dotnet build
+        status: passed
+      - {name: validate-unity, status: unavailable}
+next_action:
+  owner: agent
+  description: |
+    Run the agent playtest.
+`;
+const sub = (from, to) => { if (!VALID.includes(from)) throw new Error(`fixture text not found: ${from}`); return VALID.replace(from, to); };
+const stateCases = [
+  ['valid automatic state', VALID, null],
+  ['folder mismatch', VALID, /does not match folder/, 'other'],
+  ['bad mode', sub('mode: automatic', 'mode: auto'), /mode: "auto"/],
+  ['missing authorization', sub(`mode_authorization: 'Developer: "automatic, M"'`, "mode_authorization: ''"), /mode_authorization/],
+  ['bad class', sub('task_class: M', 'task_class: XXL'), /task_class/],
+  ['stage before planning done', sub('  planning:\n    status: agent_passed', '  planning:\n    status: waiting_for_approval'), /results\.planning/],
+  ['accepted without source', sub('  planning:\n    status: agent_passed', '  planning:\n    status: accepted'), /accepted without source/],
+  ['current subtask unknown', sub('current_subtask: FEAT-01', 'current_subtask: FEAT-09'), /not in subtasks/],
+  ['verification before review', sub('    review:\n      status: agent_passed', '    review:\n      status: in_progress'), /review is "in_progress"/],
+  ['open P1 after review', sub('{severity: P2, decision: fix, status: fixed}', '{severity: P1, decision: fix, status: open}'), /open P1/],
+  ['bad finding ID', sub('FEAT-01-REV-001:', 'REV-1:'), /must start with FEAT-01-REV-/],
+  ['agent_passed without input level', sub('input_level: I1, ', ''), /input_level/],
+  ['developer pass without source', sub('{status: agent_passed, input_level: I1, evidence: .ai/evidence/playtest/x}', '{status: passed}'), /developer's result/],
+  ['bad check status', sub('status: unavailable}', 'status: skipped}'), /checks\[validate-unity\]/],
+  ['automatic review round 3', sub('      round: 1\n', '      round: 3\n'), /at most 2/],
+  ['manual_check not_applicable in automatic', sub('  manual_check:\n    status: pending', '  manual_check:\n    status: not_applicable'), /not_applicable in automatic/],
+  ['waiting needs developer owner', sub('status: in_progress\ncurrent_subtask', 'status: waiting_for_approval\ncurrent_subtask'), /must be developer/],
+  ['blocked needs blocker', sub('status: in_progress\ncurrent_subtask', 'status: blocked\ncurrent_subtask'), /no blocker/],
+  ['remark without quote', sub('quote: "Attack misses # on gamepad", ', ''), /quote/],
+  ['L requires developer-accepted requirements', sub('task_class: M', 'task_class: L'), /class L requires developer acceptance/],
+  ['manual mode has no manual_check stage', sub('mode: automatic', 'mode: manual').replace('stage: verification', 'stage: manual_check'), /only automatic mode/],
+  ['YAML error is reported', sub('  planning:\n', '  planning\n'), /^YAML: line \d+/],
+  ['duplicate key', sub('checkpoints: []', 'checkpoints: []\ncheckpoints: []'), /duplicate key/],
+  ['legacy schema 1 only warns', 'schema_version: 1\nworkflow: unity-feature-development-v2\nfeature: demo\nstage: requirements\nstatus: waiting_for_approval\n', null],
+];
+let stateFail = 0;
+for (const [desc, text, want, folder = 'demo'] of stateCases) {
+  const { errors } = checkStateText(text, { folder });
+  const ok = want === null ? errors.length === 0 : errors.some((e) => want.test(e));
+  if (!ok) { stateFail++; console.log(`FAIL state (${desc}): ${errors.join(' | ') || 'no errors'}`); }
+}
+{
+  const y = parseYaml(VALID);
+  const ok = y.rework.remarks['RW-01'].quote === 'Attack misses # on gamepad' && y.next_action.description === 'Run the agent playtest.'
+    && y.subtasks['FEAT-01'].checks[1].name === 'validate-unity' && y.subtasks['FEAT-01'].checks[0].status === 'passed';
+  if (!ok) { stateFail++; console.log(`FAIL state (parser shapes): ${JSON.stringify(y.subtasks['FEAT-01'].checks)}`); }
+}
+const stateCheck = (p) => ({ hook_event_name: 'PostToolUse', tool_name: 'Edit', cwd: ROOT, tool_input: { file_path: p } });
+stateful.push(
+  ['state-check blocks an invalid state edit', { f1: 'schema_version: 2\nworkflow: unity-feature-development-v2\nfeature: f1\nmode: auto\n' },
+    'state-check', stateCheck(`${R}/.ai/features/f1/state.yaml`), (r) => /"decision":"block"/.test(r.out) && /mode: \\"auto\\"/.test(r.out)],
+  ['state-check is silent on a valid state', { demo: VALID },
+    'state-check', stateCheck(`${R}/.ai/features/demo/state.yaml`), (r) => r.out === ''],
+  ['state-check ignores other files', { f1: 'mode: auto\n' },
+    'state-check', stateCheck(`${R}/.ai/features/f1/requirements.md`), (r) => r.out === ''],
+  ['session start flags an invalid state', { f1: 'schema_version: 2\nworkflow: unity-feature-development-v2\nfeature: f1\nmode: auto\nstage: review\nstatus: in_progress\n' },
+    'session-start', { hook_event_name: 'SessionStart', cwd: ROOT }, (r) => /State invalid/.test(r.ctx)],
+);
+
 let fail = 0;
 for (const [h, want, input] of cases) {
   const r = run(h, input);
@@ -184,6 +285,7 @@ for (const [desc, feats, h, input, want] of stateful) {
   if (!ok) { fail++; console.log(`FAIL ${h} (${desc}): got ${r.decision} ${r.ctx} ${r.err}`); }
 }
 fs.rmSync(ROOT, { recursive: true, force: true });
-const total = cases.length + stateful.length;
-console.log(fail ? `${fail}/${total} hook cases failed` : `All ${total} hook cases passed`);
+fail += stateFail;
+const total = cases.length + stateful.length + stateCases.length + 1;
+console.log(fail ? `${fail}/${total} hook and state cases failed` : `All ${total} hook and state cases passed`);
 process.exit(fail ? 1 : 0);

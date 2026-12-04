@@ -86,6 +86,7 @@ Run when relevant (forward slashes work in both PowerShell and Git Bash):
 powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode Diagnose
 powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/Architecture/Validate-Architecture.ps1 -Mode Strict
 dotnet build ./ProjectCore.Runtime.csproj --no-restore -v:minimal
+node ./Tools/AI/Validate-WorkflowState.mjs
 git diff --check
 ```
 

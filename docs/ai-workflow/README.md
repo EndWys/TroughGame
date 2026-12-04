@@ -71,11 +71,14 @@ push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 | `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
 | `stage-gate` | Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
-| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step |
+| `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
+| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state |
 | `rework-reminder` | at `manual_check`, routes remarks to rework |
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
+`node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
+enums, stage order, subtask and case evidence, review rounds and rework escalation.
 Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.local.json`.
 
 ## Tools
