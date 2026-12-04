@@ -13,6 +13,21 @@ Main agents dispatch the `notion-requirements` or `notion-finalizer` subagent on
 two points. No Notion operation
 is required for code edits, patches, accepted subtasks or routine resume.
 
+## Connection
+
+Notion is reached through the remote MCP server `https://mcp.notion.com/mcp`, added once
+per developer at user scope:
+
+```powershell
+claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user
+```
+
+Then sign in through `/mcp` (OAuth). The inline `mcpServers` entry in the Notion agents'
+frontmatter alone gave the agents no `mcp__notion__*` tools (checked 2026-12-04). The user-scope
+server also exposes Notion tools to the main session and to other projects; in this
+repository `notion-guard` denies them to the main session and limits `notion-requirements`
+to search and fetch.
+
 ## Rules
 
 - [Integration and publication boundary](feature-integration.md).
