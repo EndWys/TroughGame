@@ -18,8 +18,9 @@ Rework never starts a new workflow and never changes accepted scope by itself.
 
 ## Task
 
-1. Record each remark **verbatim** in state under `rework.remarks.<RW-ID>` (stable
-   IDs `RW-01`, ...) with the case or criterion it concerns. Do not paraphrase away detail.
+1. The coordinator records each remark **verbatim** with stable IDs `RW-01`, ... and
+   the case or criterion it concerns: for a feature in state under
+   `rework.remarks.<RW-ID>`, for a bugfix in the bug's `case.md`. Do not paraphrase away detail.
 2. Classify each remark, citing the `RQ-*`/`AC-*` or case it relates to:
    - **defect**: agreed behavior is not delivered. Fix it within the current scope.
      Automatic: fix without waiting. Manual: present the fix and wait for permission.
@@ -34,7 +35,8 @@ Rework never starts a new workflow and never changes accepted scope by itself.
    `CASE-*` items by `unity-playtester` (re-running their existing scenarios), and those
    items, which return to the developer as `pending_developer`. Make one scoped local commit per
    rework round under the active mode's commit rule.
-4. Increment `rework.round` once per developer feedback round.
+4. Increment the round once per developer feedback round (`rework.round` in state, or
+   the round number in `case.md`).
 
 ## Escalation
 

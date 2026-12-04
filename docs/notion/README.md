@@ -7,7 +7,7 @@
 | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | Selected Notion sources at feature requirements intake; read-only |
 | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | Whole-feature acceptance, before retrospective; exact statuses and concise decisions |
 
-Implicit invocation is disabled. No coordinator, progress publication, bugfix operation,
+Implicit invocation is disabled. No separate Notion dispatcher, progress publication, bugfix operation,
 automatic refresh, scheduler or mandatory journal helper remains.
 Main agents dispatch the `notion-requirements` or `notion-finalizer` subagent only at these
 two points. No Notion operation

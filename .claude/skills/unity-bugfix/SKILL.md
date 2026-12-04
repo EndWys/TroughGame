@@ -33,7 +33,8 @@ to resume it. The developer can return to ordinary feature work at any time.
    returns to analysis/proposal; do not silently redesign the feature.
 4. **Verify and accept.** Run relevant project checks, repeat the original case and
    check affected adjacent behavior. When the defect is observable in Play Mode, the
-   `unity-playtester` subagent reproduces the original case as a scenario before the
+   `unity-playtester` subagent reproduces the original case as a scenario in
+   `.ai/bugs/<bug-id>/playtest/` (embedded: the host feature's `playtest/`) before the
    developer retest (see the Agent Playtest section of
    [unity-feature-verification-v2](../unity-feature-verification-v2/SKILL.md)). Review the final diff and report actual results
    and limitations. Obtain developer diff acceptance and required retest/Play Mode
@@ -75,6 +76,6 @@ developer's quote in the case. Change it only by developer command.
   needed diagnostic probe, a scope change, or any mandatory stop from the feature
   coordinator (new package or `.asmdef`, unavailable Editor, push/PR/Notion) stops for
   the developer. After the fix, run the checks and an independent review by the
-  `unity-code-reviewer` subagent (fix P0–P2, max 2 rounds), make one scoped local
+  `unity-code-reviewer` subagent (fix P0–P2, max 2 rounds; open P0–P2 after round 2 stops), make one scoped local
   commit, then **stop for the developer retest**. Remarks from the retest are recorded
-  verbatim and handled as in [unity-feature-rework](../unity-feature-rework/SKILL.md).
+  verbatim in `case.md` and handled as in [unity-feature-rework](../unity-feature-rework/SKILL.md).

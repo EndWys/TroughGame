@@ -1,5 +1,18 @@
 # Workflow Version History
 
+## Instruction Audit Fixes — 2026-12-04
+
+- Bugfix playtest scenarios live in `.ai/bugs/<bug-id>/playtest/`; `agent-guard` allows them.
+- Class S: acceptance without `unity-acceptance`; Manual merges it into the verification
+  response, Automatic adds a short coverage table after `manual_check`.
+- Playtest exit 6: a non-compiling scenario is fixed and run once more, otherwise `inconclusive`.
+  Manual: `agent_failed`/`inconclusive` cases go to the developer before their playtest.
+- Any open P0–P2 after the second review round is a mandatory stop (feature and bugfix).
+- Rework remarks are recorded by the coordinator: in state for a feature, in `case.md` for a bugfix.
+- Aligned retrospective (S always one line), run card timing, UI prototype in Automatic, Notion
+  wording (`disable-model-invocation`, no separate Notion dispatcher); playtest tiers are named
+  smoke / case scenario / regression instead of P0–P2.
+
 ## Unity Pipeline 1.0.1 — 2026-12-04
 
 - `com.unity.pipeline` 0.7.0-exp.1 → 1.0.1, matching Unity CLI 1.0.1 (the CLI updated itself; with

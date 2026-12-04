@@ -39,6 +39,6 @@ sources the history references. The subject is the process, not the game code.
 3. **Developer decision:** which proposals to accept, reject or defer, and whether to
    finish the workflow. Accepting a proposal does not implement it.
 
-Class S and M without process events: one line in the final report instead of this
+Class S, and class M without process events: one line in the final report instead of this
 stage. Automatic mode: no separate stop; append the proposals (or "none") to the final
 feature report. An approved change is separate authorized work, never a self-edit here.

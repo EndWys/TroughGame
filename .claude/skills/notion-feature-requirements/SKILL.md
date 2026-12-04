@@ -12,7 +12,7 @@ Use only at `requirements` when the developer selected Notion sources, or explic
 requested a replacement requirements intake. A task URL elsewhere is not a trigger.
 The main agent dispatches the `notion-requirements` subagent (`.claude/agents/`) with
 this skill's absolute path, repository root, selected feature/source IDs, URLs or page titles, and specific questions.
-Use the [handoff](../../../docs/notion/operation-contract.md). No coordinator skill.
+Use the [handoff](../../../docs/notion/operation-contract.md). No separate Notion dispatcher skill.
 The worker returns facts; it never opens `.ai/features/`, `.ai/bugs/`, code, Git or Unity.
 If delegation is unavailable, report it; the main agent does not call Notion MCP.
 

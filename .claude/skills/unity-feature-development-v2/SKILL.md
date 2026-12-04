@@ -31,7 +31,7 @@ At the start of a new feature ask once, in one AskUserQuestion round:
 
 | Class | Signals | Route |
 | --- | --- | --- |
-| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance merged with verification; retrospective as one line in the final report |
+| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report |
 | M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line unless `process-history.md` has events |
 | L | several systems; network authority or replication; new contracts or data; scene changes | all stages; requirements always confirmed by the developer; planning and architecture by `unity-planner`; network review pass for Fusion changes |
 | XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus milestones (below) |
@@ -104,7 +104,7 @@ Stop, record the blocker and ask the developer when any of these occurs:
   PanelSettings or ProjectSettings;
 - deleting assets this feature did not create; mass scene or prefab changes;
 - the Editor is unavailable for a required operation (finish independent code work first);
-- checks still fail after 2 fix attempts, or P0/P1 remain after 2 review rounds;
+- checks still fail after 2 fix attempts, or open P0–P2 remain after 2 review rounds;
 - an agent playtest reports `project_changed` (exit 7);
 - UI without a design source;
 - push, PR, merge, release or any Notion write;

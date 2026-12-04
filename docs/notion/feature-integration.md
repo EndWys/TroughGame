@@ -5,7 +5,7 @@
 The developer's 2026-10-17 instruction limits feature-workflow Notion work to two
 explicit dispatch points. Main-agent MCP calls are prohibited; isolated Notion
 subagents (`notion-requirements`, `notion-finalizer`) remain
-authorized. No coordinator or intermediate publication exists.
+authorized. No separate Notion dispatcher or intermediate publication exists.
 
 | Point | Explicit skill | Work |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ authorized. No coordinator or intermediate publication exists.
 | `notion_finalization`, after whole-feature final readiness acceptance | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | Update exact accepted tasks/feature statuses and short accepted specification/plan deltas |
 
 Read the [handoff](operation-contract.md) only when dispatching one of these operations.
-Both skills have `allow_implicit_invocation: false`; the host explicitly loads their
+Both skills have `disable-model-invocation: true`; the host explicitly loads their
 exact SKILL paths at these points. Routine continuation never loads a Notion skill.
 
 ## Publication Boundary

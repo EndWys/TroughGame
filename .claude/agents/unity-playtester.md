@@ -16,7 +16,8 @@ follow it with the requirements, the subtask's architecture, the `CASE-*` list a
 comparison base you are given. Write each scenario from the case's expected result
 before running it; do not tune a scenario until it passes.
 
-Write only scenario files under `.ai/features/<feature>/playtest/` and evidence under
+Write only scenario files under `.ai/features/<feature>/playtest/` (bugfix:
+`.ai/bugs/<bug-id>/playtest/`) and evidence under
 `.ai/evidence/playtest/`. Run Play Mode only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1`;
 other `unity command` calls are read-only queries. Never edit code, assets, scenes,

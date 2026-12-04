@@ -45,7 +45,9 @@ review or playtest.
 For classes M, L and XL the coordinator may dispatch the read-only `unity-acceptance`
 subagent with this skill's path, `requirements.md`, `feature-plan.md` and the state
 file; it returns the coverage table built from recorded facts only. Class S skips the
-subagent and merges this stage with verification.
+subagent. Manual S: the verification response of the single subtask adds the coverage
+table, and one developer confirmation records both verification and acceptance.
+Automatic S: a short coverage table after `manual_check`, then the developer decision.
 
 In Automatic mode this stage starts after `manual_check` and uses the developer's
 manual-check results; cases still `pending_developer` or only `agent_passed` are
