@@ -45,7 +45,8 @@ unknown that blocks the design becomes an explicit spike subtask whose result is
 decision, not production code.
 
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
-state. Change mode or class only by developer command; propose reclassification when
+state. In the same message ask the developer to note `/usage` (session and weekly %)
+for the run card; the agent cannot read it. Change mode or class only by developer command; propose reclassification when
 the scope grows. Developer-added stops go to `checkpoints` (for example "playtest after
 FEAT-02"). For class L, propose such a checkpoint when the next subtask depends on
 unverified network behavior.
@@ -179,7 +180,7 @@ classify as defect / misread / new, repeat only affected checks.
 
 Use only `.ai/features/<feature>/`: `state.yaml`, `requirements.md`,
 `feature-plan.md`, optional `decisions.md` and `process-history.md`,
-`subtasks/<subtask>/architecture.md` and `playtest/<CASE-ID>.cs`. Do not copy full
+`subtasks/<subtask>/architecture.md`, `playtest/<CASE-ID>.cs` and `run-card.md`. Do not copy full
 artifacts into state. Read `docs/` standards by relevant sections, not whole. The
 workflow CHANGELOG records workflow changes, not feature progress.
 
@@ -218,6 +219,11 @@ Notion intake. Dispatch `notion-finalizer` only after whole-feature acceptance a
 explicit "yes". `unity-ui-toolkit` gives UI guidance inside the current stage; it does
 not start a parallel workflow or authorize a transition.
 
+Before the retrospective, write `run-card.md` from the [run card template](templates/run-card.md)
+with the token table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the
+listed sessions; narrow with `--since` or `--session`) and the developer's `/usage`
+values; also when the developer stops the run early. Facts only, "unknown" where missing.
+
 Complete only after the planned subtasks, whole-feature acceptance, finalization or
-its explicit not-applicable result, and retrospective are finished. Preserve accepted
+its explicit not-applicable result, run card and retrospective are finished. Preserve accepted
 development on publication failure; retry only the pending finalization.

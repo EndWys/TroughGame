@@ -1,5 +1,14 @@
 # Workflow Version History
 
+## Run Card — 2026-12-04
+
+- New `templates/run-card.md`: task, class and mode, executors with actual models, review and
+  agent/developer playtest results, rework, costs and tokens. The coordinator writes
+  `.ai/features/<feature>/run-card.md` before the retrospective (or on an early stop) and asks
+  for `/usage` at the start; the retrospective reads it. Bugfix adds one on request.
+- `Tools/AI/Run-Report.mjs` sums transcript token usage (de-duplicated by message ID) by session,
+  model and agent, with wall and active time, for `--feature`, `--bug`, `--session` or `--latest`.
+
 ## Workflow State Validator — 2026-12-04
 
 - `Tools/AI/Validate-WorkflowState.mjs` (logic in `.claude/hooks/lib/state-validate.mjs`) checks
