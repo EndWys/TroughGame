@@ -1,4 +1,4 @@
-// P0 smoke for Scene_TechnicalPrototype: the real start path, a spawned player that reacts to
+// Smoke scenario for Scene_TechnicalPrototype: the real start path, a spawned player that reacts to
 // device-level input (I1, virtual gamepad), and a clean console. Run with Invoke-Playtest.ps1.
 using System.Linq;
 using System.Threading.Tasks;

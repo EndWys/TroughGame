@@ -16,7 +16,7 @@ desired task/feature outcomes and short accepted decisions absent from the origi
 specification/plan. Pass values, never local development-state paths or transcripts.
 After a separate explicit developer "yes", dispatch the `notion-finalizer` subagent
 (`.claude/agents/`) with this skill's absolute path
-and [handoff](../../../docs/notion/operation-contract.md). No coordinator skill.
+and [handoff](../../../docs/notion/operation-contract.md). No separate Notion dispatcher skill.
 The worker does not inspect code, Git, Unity, `.ai/features/` or `.ai/bugs/`, or decide
 readiness. Missing full-feature acceptance means `blocked` before MCP actions.
 

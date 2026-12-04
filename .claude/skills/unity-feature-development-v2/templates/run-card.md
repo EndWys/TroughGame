@@ -1,6 +1,6 @@
 # Run Card: <feature> (<FEAT range>)
 
-<!-- Written by the coordinator at completion (or when the developer stops the run), to compare
+<!-- Written by the coordinator before the retrospective (or when the developer stops the run), to compare
 runs and configurations by data. Facts only; "unknown" when a value is not available. No
 secrets, dumps or personal data. Generate the token table with Tools/AI/Run-Report.mjs. -->
 

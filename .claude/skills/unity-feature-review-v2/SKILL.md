@@ -68,5 +68,5 @@ nothing. Missing scope or evidence is a blocker, never a clean result.
   or gaps keep it open; later material edits need their own review.
 - Automatic: return findings with severity without asking. The coordinator fixes
   `P0`–`P2`, records `P3` as deferred and requests one re-review; at most 2 rounds,
-  `P0`/`P1` after round 2 is a mandatory stop. With no open `P0`–`P2` and passing
+  any open `P0`–`P2` after round 2 is a mandatory stop. With no open `P0`–`P2` and passing
   checks the coordinator commits the subtask. Reviewer approval is `agent_passed`.

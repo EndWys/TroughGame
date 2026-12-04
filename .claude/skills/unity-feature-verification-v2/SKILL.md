@@ -28,6 +28,8 @@ repeated here.
    existing debug visualization or logs are valid: name the signal and where to look,
    after checking that it exists. With no observation available, report the gap.
 3. Run the agent playtest (below); it is evidence for the developer, not their result.
+   Manual: present an `agent_failed` or `inconclusive` case with its evidence first; the
+   developer decides whether the subtask returns to implementation before their playtest.
    Present the cases with the agent status per case and wait. Confirmation that all
    cases match is acceptance. For a mismatch, identify the case, expected and reported
    behavior, ask only for missing information and return it to the coordinator without
@@ -55,12 +57,13 @@ The coordinator dispatches the independent `unity-playtester` subagent with this
 skill's path, the feature and subtask IDs, class, requirements, `architecture.md`, the
 `CASE-*` list and the comparison base. It never runs in the implementer's context.
 
-- **Scope by class.** S: smoke (P0), plus a scenario when the behavior is observable.
-  M: P0 and one scenario (P1) per `CASE-*`. L/XL: as M, plus the PlayMode regression
-  tests (P2) for key `AC-*` that the architecture planned and implementation added.
+- **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
+  observable. M: smoke and one case scenario per `CASE-*`. L/XL: as M, plus the PlayMode
+  regression tests for key `AC-*` that the architecture planned and implementation added.
   Network cases need the network test tooling; until it exists they are
   `inconclusive` with that reason.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
+  (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
   and `Scenarios/Smoke-TechnicalPrototype.cs`). Write it from the expected result
   before the first run; every claim is a `pt.Check(...)`. Start through the player's
@@ -70,8 +73,10 @@ skill's path, the feature and subtask IDs, class, requirements, `architecture.md
   focus and stay with the developer. Name the level for every case.
 - **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`.
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
-  (report `unavailable`, never start an Editor); 6 not completed; 7 project changed:
-  stop and report, this is a mandatory stop.
+  (report `unavailable`, never start an Editor); 6 not completed: a scenario that does
+  not compile is fixed and run once more, any other reason (Editor busy or already in
+  Play Mode) is `inconclusive` with that reason; 7 project changed: stop and report,
+  this is a mandatory stop.
 - **Flaky result.** Re-run a failure once; differing outcomes are `inconclusive` with
   both evidence paths.
 - **Never verified by the agent:** feel (responsiveness, weight, readability),

@@ -21,7 +21,10 @@ diagnostics/correction/retest; ordinary UI defects remain host corrections. No U
    evidence. Return the actual prototype decision and revision to the coordinator
    for its existing subtask state.
    Keep the subtask in progress; this is not its final developer review/audit.
-4. After prototype acceptance implement complete behavior, audit and present the
+   Automatic mode: do not stop for the prototype; the coordinator records the render
+   evidence and adds the prototype to the `manual_check` list. UI without a design
+   source stays a mandatory stop.
+4. After prototype acceptance (Manual) or the recorded prototype (Automatic) implement complete behavior, audit and present the
    final relevant diff through the host's developer-review/Play Mode gates.
 5. Hand back accepted UI facts and exact continuation. The host commits once
    after its required acceptance/checks. No UI-stage Notion dispatch; retain accepted

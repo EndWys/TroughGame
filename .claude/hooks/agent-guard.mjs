@@ -46,7 +46,7 @@ function readOnlyShell(cmd, cwd) {
 }
 
 const isState = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/(features|bugs)\//.test(r); };
-const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest\//.test(r) || /^\.ai\/features\/[^/]+\/playtest\//.test(r)); };
+const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest\//.test(r) || /^\.ai\/(features|bugs)\/[^/]+\/playtest\//.test(r)); };
 const PLAYTEST_SCRIPT = /(^|[\/])tools[\/]ai[\/]playtest[\/]invoke-playtest\.ps1$/i;
 // Pipeline 1.0 command names are "<group> <name>" (two tokens after `unity command`).
 const UNITY_READ = new Set(['editor status', 'console get', 'console status', 'scene list_open', 'scene get_hierarchy', 'gameobject find',
@@ -104,7 +104,7 @@ export function decide(input) {
     return null;
   }
   if (agent === 'unity-playtester') {
-    if (isWrite && file && !isPlaytestPath(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-playtester writes only .ai/features/<f>/playtest/ and .ai/evidence/playtest/`;
+    if (isWrite && file && !isPlaytestPath(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-playtester writes only .ai/features/<f>/playtest/, .ai/bugs/<id>/playtest/ and .ai/evidence/playtest/`;
     if (isShell) { const r = playtesterShell(ti.command, cwd); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1 and read-only queries`; }
     return null;
   }

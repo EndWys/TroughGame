@@ -109,6 +109,8 @@ const cases = [
   ['agent-guard', 'allow', file('Write', `${R}/Assets/Code/X.cs`)],
   ['agent-guard', 'allow', file('Write', `${R}/.ai/features/f/playtest/CASE-01.cs`, as('unity-playtester'))],
   ['agent-guard', 'allow', file('Write', `${R}/.ai/evidence/playtest/f/verdict.md`, as('unity-playtester'))],
+  ['agent-guard', 'allow', file('Write', `${R}/.ai/bugs/b/playtest/CASE-01.cs`, as('unity-playtester'))],
+  ['agent-guard', 'deny', file('Write', `${R}/.ai/bugs/b/case.md`, as('unity-playtester'))],
   ['agent-guard', 'deny', file('Edit', `${R}/Assets/Code/X.cs`, as('unity-playtester'))],
   ['agent-guard', 'deny', file('Edit', `${R}/.ai/features/f/state.yaml`, as('unity-playtester'))],
   ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario .ai/features/f/playtest/CASE-01.cs', as('unity-playtester'))],
