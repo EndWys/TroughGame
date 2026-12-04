@@ -2,13 +2,15 @@
 
 The project runs its agent workflows in Claude Code. `AGENTS.md` holds the project
 rules; `CLAUDE.md` imports it and adds only Claude-specific notes. The V2 coordinator
-owns stage routing; stage skills own their outputs and response formats.
+owns stage routing; [Common Stage Rules](../../.claude/skills/unity-feature-development-v2/stage-rules.md)
+hold what every stage shares (ownership, default prohibitions, response length by class,
+statuses); stage skills own only their specific outputs and response formats.
 
 | Workflow | Entry / reference |
 | --- | --- |
 | New feature | [unity-feature-development-v2](../../.claude/skills/unity-feature-development-v2/SKILL.md) |
 | Rework after manual check | [unity-feature-rework](../../.claude/skills/unity-feature-rework/SKILL.md) (dispatched by the coordinator or bugfix) |
-| Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md), [bugfix reference](bugfix-reference.md) |
+| Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md) |
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Notion requirements/finalization | [Notion integration](../notion/feature-integration.md) |

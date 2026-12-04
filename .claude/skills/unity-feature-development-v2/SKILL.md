@@ -1,6 +1,6 @@
 ---
 name: unity-feature-development-v2
-description: Coordinate the new TroughGame feature workflow only when explicitly invoked by the developer. Route one stage at a time to its skill in Manual or Automatic mode, delegating only to authorized roles. Never start implicitly or substitute the legacy workflow.
+description: Coordinate the new TroughGame feature workflow only when explicitly invoked by the developer. Route one stage at a time to its skill in Manual or Automatic mode, delegating only to authorized roles. Never start implicitly.
 disable-model-invocation: true
 argument-hint: "[feature name or resume <feature>]"
 ---
@@ -9,16 +9,16 @@ argument-hint: "[feature name or resume <feature>]"
 
 ## Entry and Scope
 
-Start only on a direct developer command to use this new workflow. Developing this
-skill pack is not a command to start a game feature. Do not load the legacy
-`unity-feature-development` workflow or its references as a fallback.
-After the initial invocation, continue the same feature without repeated invocation.
+Start only on a direct developer command to use this workflow; developing this skill
+pack is not such a command. After the initial invocation, continue the same feature
+without repeated invocation.
 
 This skill owns routing, mode, task class, the compact `state.yaml`, optional
-`decisions.md` and `process-history.md`, not requirements, design, implementation or
-stage-specific response formats. Stage skills are manual-only: read the stage
-`SKILL.md` by path (Read), do not call it through the Skill tool. After context
-compaction, re-read `state.yaml` and the current stage `SKILL.md` before continuing.
+`decisions.md` and `process-history.md`. Rules shared by all stages (ownership,
+documents, default prohibitions, response length by class, statuses) are in
+[Common Stage Rules](stage-rules.md). Stage skills are manual-only: read the stage
+`SKILL.md` by path, never through the Skill tool. After context compaction, re-read
+`state.yaml` and the current stage `SKILL.md` before continuing.
 
 ## Mode and Task Class
 
@@ -121,11 +121,10 @@ Stop, record the blocker and ask the developer when any of these occurs:
    - Automatic: `mode_authorization` covers transitions up to `manual_check` except
      mandatory stops. After `manual_check`, require developer decisions as in Manual.
    Preserve already granted permission; do not ask for it again.
-3. Read the stage skill at `.claude/skills/<skill-name>/SKILL.md`. Pass the feature,
-   mode, class, current subtask, relevant approved inputs and scope. Missing skill or
+3. Read the stage skill at `.claude/skills/<skill-name>/SKILL.md` and pass the
+   feature, mode, class, current subtask, approved inputs and scope. Missing skill or
    mandatory input: report the exact gap and stop dependent work.
-4. Let that skill produce its result and checks. Do not duplicate its instructions,
-   response or report in the coordinator.
+4. Let that skill produce its result and checks; do not repeat its response.
 5. Record the material result and developer decision in state. Manual: name the next
    stage and wait. Automatic: continue unless a mandatory stop applies. Passing checks,
    silence and an agent's recommendation are never developer acceptance; agent-checked
@@ -166,12 +165,9 @@ returned result in state; subagents do not write workflow state.
 
 ## Commits
 
-- Manual: one scoped local commit per subtask after developer diff acceptance,
-  required playtest acceptance and passing applicable checks.
-- Automatic: one scoped local commit per subtask after independent review with no
-  open P0–P2 and passing applicable checks. Record the commit in state.
-- Stage only the subtask's paths and related records. Push, PR, merge, release and
-  Notion writes need the manual check and a separate explicit developer "yes".
+Commit per the AGENTS Git rules (one scoped local commit per subtask; Manual after
+developer diff and playtest acceptance, Automatic after review with no open P0–P2) and
+record the commit in state.
 
 ## Rework After Manual Check
 
@@ -179,19 +175,13 @@ Developer remarks after `manual_check` (or after verification in Manual) go to
 [unity-feature-rework](../unity-feature-rework/SKILL.md): record them verbatim,
 classify as defect / misread / new, repeat only affected checks.
 
-## Files and Project Rules
+## Feature Files
 
-Follow AGENTS and the applicable architecture, naming, scene and UI standards. Read
-standards by relevant sections; do not load all standards/references on every handoff.
-
-Use only the agreed feature files under `.ai/features/<feature>/`: `state.yaml`,
-`requirements.md`, `feature-plan.md`, optional `decisions.md`/`process-history.md`, and
-`subtasks/<subtask>/architecture.md`. Requirements, planning and architecture skills
-own their documents; the coordinator alone writes state, decisions and process history.
-Do not copy full artifacts into state or create extra reports, journals, templates
-or scripts. Tool evidence belongs in ignored `.ai/evidence/`. Preserve existing
-records and unrelated Git changes. Workflow CHANGELOG records workflow changes,
-not feature progress.
+Use only `.ai/features/<feature>/`: `state.yaml`, `requirements.md`,
+`feature-plan.md`, optional `decisions.md` and `process-history.md`,
+`subtasks/<subtask>/architecture.md` and `playtest/<CASE-ID>.cs`. Do not copy full
+artifacts into state. Read `docs/` standards by relevant sections, not whole. The
+workflow CHANGELOG records workflow changes, not feature progress.
 
 ## State and Decisions
 
@@ -218,14 +208,12 @@ Automatic and agreed process adjustments. Do not log routine commands, code edit
 successful checks, normal approval waits or approvals recorded elsewhere.
 The coordinator is the sole writer; retrospective reads it. Keep it local.
 
-## Existing Specializations
+## Notion, UI and Completion
 
-At requirements, pass selected sources and any existing Notion packet to
-`unity-feature-requirements-v2`; that stage alone owns Notion intake through the
-`notion-requirements` subagent. At finalization only, dispatch `notion-finalizer` after
-whole-feature acceptance and an explicit "yes". The main agent never calls Notion MCP.
-`unity-ui-toolkit` may supply UI guidance inside the current stage; it does not create
-a parallel workflow or authorize a transition.
+Pass selected sources and any Notion packet to the requirements stage, which owns
+Notion intake. Dispatch `notion-finalizer` only after whole-feature acceptance and an
+explicit "yes". `unity-ui-toolkit` gives UI guidance inside the current stage; it does
+not start a parallel workflow or authorize a transition.
 
 Complete only after the planned subtasks, whole-feature acceptance, finalization or
 its explicit not-applicable result, and retrospective are finished. Preserve accepted

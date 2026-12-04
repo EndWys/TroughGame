@@ -6,6 +6,9 @@ disable-model-invocation: true
 
 # Feature Rework
 
+Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this skill
+edits code and records within the existing scope and commits under the active mode's rule.
+
 ## Entry and Inputs
 
 Run when the developer reports remarks at `manual_check` (Automatic), after a subtask
@@ -41,6 +44,6 @@ mandatory stop of the coordinator applies here unchanged.
 
 ## Response
 
-Use the developer's language. Show a compact table: RW-ID, quote (shortened only for
+Show a compact table: RW-ID, quote (shortened only for
 display), class, action, status. Then list re-run checks with actual statuses and the
 cases waiting for the developer. Never present agent checks as developer acceptance.
