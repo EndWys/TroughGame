@@ -235,23 +235,16 @@ if ($null -eq $script:resolvedUnityCliPath) {
     Write-ValidationResult -Status 'not_available' -ExitCode 4 -Message 'Unity CLI was not found. Set -UnityCliPath, TROUGHGAME_UNITY_CLI_PATH, or add the Unity CLI executable to PATH.'
 }
 
-$editorStatus = Invoke-UnityCli -Label 'editor-status' -Arguments @('status', '--format', 'json', '--no-banner', '--no-pager')
-if ($editorStatus.ExitCode -ne 0) {
-    $cliError = Get-FirstCliError -Envelope $editorStatus.Envelope
-    $errorCode = Get-PropertyValue -Object $cliError -Name 'code'
-    $errorMessage = Get-PropertyValue -Object $cliError -Name 'message'
-    $message = 'A connected Unity Editor with Pipeline is required; no fallback Editor will be started. Unity CLI status failed'
-    if ($errorCode) { $message += " ($errorCode)" }
-    if ($errorMessage) { $message += ": $errorMessage" }
-    Write-ValidationResult -Status 'editor_unavailable' -ExitCode 4 -Message $message -ResolvedMode 'connected_editor'
-}
-
+# Only the Pipeline command editor_status: `unity status` (CLI 1.0.1 with Pipeline 0.7.0-exp.1) logs an
+# 'editor status' unknown-command error into the Editor console.
 $pipelineStatus = Invoke-PipelineCommand -Label 'pipeline-editor-status' -CommandArguments @('editor_status')
 if ($pipelineStatus.ExitCode -ne 0) {
     $cliError = Get-FirstCliError -Envelope $pipelineStatus.Envelope
+    $errorCode = Get-PropertyValue -Object $cliError -Name 'code'
     $errorMessage = Get-PropertyValue -Object $cliError -Name 'message'
-    $message = 'A connected Unity Editor was discovered but its Pipeline commands are unavailable. No fallback Editor will be started.'
-    if ($errorMessage) { $message += " $errorMessage" }
+    $message = 'A connected Unity Editor with Pipeline is required; no fallback Editor will be started. Pipeline editor_status failed'
+    if ($errorCode) { $message += " ($errorCode)" }
+    if ($errorMessage) { $message += ": $errorMessage" }
     Write-ValidationResult -Status 'editor_unavailable' -ExitCode 4 -Message $message -ResolvedMode 'connected_editor'
 }
 
