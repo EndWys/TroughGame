@@ -52,7 +52,9 @@ exact gap. For local documents or developer-provided text, do not invoke Notion.
 5. Present the complete concise proposal in chat. Resolve feedback within this stage.
    Record acceptance only for the exact content the developer accepted; document/source
    status and silence are not acceptance.
-   - Manual, or class L in any mode: request acceptance or corrections and stop.
+   - Manual, or class L/XL in any mode: request acceptance or corrections and stop.
+   - Class XL: reference the design document instead of copying it; keep only the
+     RQ/AC this feature delivers.
    - Automatic, class S: when nothing is open, return `agent_passed` without stopping.
    - Automatic, class M: stop only when material assumptions remain; otherwise return
      `agent_passed` with the assumptions listed for the manual check.

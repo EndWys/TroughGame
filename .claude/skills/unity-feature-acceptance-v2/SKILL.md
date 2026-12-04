@@ -69,7 +69,7 @@ workflow or authorize another transition without the developer's permission.
 
 ## Independent Coverage and Automatic Mode
 
-For classes M and L the coordinator may dispatch the read-only `unity-acceptance`
+For classes M, L and XL the coordinator may dispatch the read-only `unity-acceptance`
 subagent with this skill's path, `requirements.md`, `feature-plan.md` and the state
 file. It returns the RQ/AC coverage table built from recorded facts only; the
 coordinator presents it with the developer decision. Class S skips the subagent and

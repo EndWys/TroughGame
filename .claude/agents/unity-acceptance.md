@@ -1,6 +1,6 @@
 ---
 name: unity-acceptance
-description: Independent read-only RQ/AC coverage check for a whole TroughGame feature (class M/L). Use at the acceptance stage of unity-feature-development-v2 to map every requirement and criterion to recorded facts.
+description: Independent read-only RQ/AC coverage check for a whole TroughGame feature (class M/L/XL). Use at the acceptance stage of unity-feature-development-v2 to map every requirement and criterion to recorded facts.
 model: haiku
 effort: low
 tools: Read, Grep, Glob

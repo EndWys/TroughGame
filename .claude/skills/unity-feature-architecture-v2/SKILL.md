@@ -110,6 +110,7 @@ accepts the solution. Return control without selecting or starting another stage
 
 When the coordinator passes `mode: automatic`: write `architecture.md` (class S: a few
 lines), self-check it against the subtask's `RQ-*`/`AC-*`, the accepted plan and the
-`docs/` standards, then return `agent_passed` instead of waiting. Stop and return
+`docs/` standards, then return `agent_passed` instead of waiting; class XL: the first
+architecture of each milestone waits for developer acceptance. Stop and return
 `blocked` only for the coordinator's mandatory stops or an unresolved design choice
 that changes behavior, ownership, networking authority or contracts.
