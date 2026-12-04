@@ -6,7 +6,8 @@ There are exactly two feature-workflow operations. Their timing is owned by
 [feature integration](feature-integration.md). This replaces the former multi-operation
 coordinator, journal helper and bootstrap/progress/bugfix/refresh protocol.
 The main agent explicitly reads the relevant skill at its permitted stage, then
-spawns one worker with `fork_turns: "none"`, repository root and absolute skill path.
+dispatches its Claude Code subagent (`notion-requirements` or `notion-finalizer` in
+`.claude/agents/`, fresh context) with the repository root and absolute skill path.
 The skills disable implicit invocation; their names in incidental text are no trigger.
 If subagents are unavailable report `delegation_unavailable`; never substitute main-agent MCP.
 

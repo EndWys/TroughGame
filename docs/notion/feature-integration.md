@@ -4,12 +4,13 @@
 
 The developer's 2026-10-17 instruction limits feature-workflow Notion work to two
 explicit dispatch points. Main-agent MCP calls are prohibited; isolated Notion
-subagents remain authorized. No coordinator or intermediate publication exists.
+subagents (`notion-requirements`, `notion-finalizer`) remain
+authorized. No coordinator or intermediate publication exists.
 
 | Point | Explicit skill | Work |
 | --- | --- | --- |
-| `requirements`, selected Notion sources | [notion-feature-requirements](../../.agents/skills/notion-feature-requirements/SKILL.md) | Read required feature pages/plans/tasks and return requirements to the developer agent |
-| `notion_finalization`, after whole-feature final readiness acceptance | [notion-feature-finalization](../../.agents/skills/notion-feature-finalization/SKILL.md) | Update exact accepted tasks/feature statuses and short accepted specification/plan deltas |
+| `requirements`, selected Notion sources | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | Read required feature pages/plans/tasks and return requirements to the developer agent |
+| `notion_finalization`, after whole-feature final readiness acceptance | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | Update exact accepted tasks/feature statuses and short accepted specification/plan deltas |
 
 Read the [handoff](operation-contract.md) only when dispatching one of these operations.
 Both skills have `allow_implicit_invocation: false`; the host explicitly loads their
@@ -28,7 +29,7 @@ No new pages/tasks, historical cleanup or broad documentation refresh is implied
 ## Order and Completion
 
 After all subtasks: developer whole-feature `acceptance` → `notion_finalization`
-→ `retrospective` → `complete`. The [coordinator](../../.agents/skills/unity-feature-development-v2/SKILL.md)
+→ `retrospective` → `complete`. The [coordinator](../../.claude/skills/unity-feature-development-v2/SKILL.md)
 owns this route. Finalization is the penultimate stage; publication never precedes
 whole-feature acceptance.
 No Notion targets: record not applicable locally without spawning a worker.

@@ -21,24 +21,49 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
   ask again for an unchanged authorized action. Follow the selected skill's gates.
 - Create only requested documents or files prescribed by the active skill.
   Keep root README short; details belong to their owning documentation.
-- Delegate only with explicit authorization. Notion workers below are authorized;
-  other subagent work requires developer authorization.
+- Delegate only to the authorized roles below; other subagent work requires
+  developer authorization.
+
+## Workflow Modes
+
+Feature and bugfix workflows run in one of two modes, chosen by the developer at
+task start, recorded in the workflow state and changed only by developer command.
+The coordinator skill owns stage routing, task classes (S/M/L) and stop rules.
+
+- **Manual**: stop for developer acceptance after every stage.
+- **Automatic**: proceed without "continue?" questions up to the developer manual
+  check; stop only on the coordinator's mandatory stop list (scope or contract change,
+  new package or `.asmdef`, unavailable Editor, repeated check or review failure,
+  push/PR/merge/release/Notion).
+
+## Authorized Subagents
+
+Selecting a feature or bugfix workflow authorizes these roles (defined in
+`.claude/agents/`); each follows the skill it is given by path:
+
+- `unity-code-reviewer`: independent read-only review of a subtask.
+- `unity-implementer`: large subtasks only; by default the coordinator implements.
+- `unity-acceptance`: read-only RQ/AC coverage check against facts.
+- `notion-requirements`, `notion-finalizer`: the only callers of Notion MCP.
+
+A reviewer receives requirements, architecture, the comparison base and check
+results, not the implementer's conclusions.
 
 ## Skill Selection
 
-- New feature workflow: [unity-feature-development-v2](.agents/skills/unity-feature-development-v2/SKILL.md),
+- New feature workflow: [unity-feature-development-v2](.claude/skills/unity-feature-development-v2/SKILL.md),
   only on a direct developer request to use it. Continue that feature through its
   flow; do not create workflow state for ordinary edits or tooling work.
-- [unity-bugfix](.agents/skills/unity-bugfix/SKILL.md) is manual-only. Defects during
+- [unity-bugfix](.claude/skills/unity-bugfix/SKILL.md) is manual-only. Defects during
   feature/UI work remain corrections in the active subtask, without automatic invocation.
-- [unity-refactoring](.agents/skills/unity-refactoring/SKILL.md) is manual-only.
+- [unity-refactoring](.claude/skills/unity-refactoring/SKILL.md) is manual-only.
   Code smells, review findings and developer plans do not trigger it automatically;
   feature/UI/bugfix workflows must not load it without a direct developer request.
-- [unity-ui-toolkit](.agents/skills/unity-ui-toolkit/SKILL.md) may be selected for relevant
+- [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) may be selected for relevant
   runtime UI work; it cannot start a feature or bugfix workflow.
-- Feature-workflow Notion calls are limited to [requirements intake](.agents/skills/notion-feature-requirements/SKILL.md)
-  and [whole-feature finalization](.agents/skills/notion-feature-finalization/SKILL.md).
-  Use isolated Notion workers; the main agent never calls Notion MCP. Follow
+- Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md)
+  and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
+  Use the Notion subagents; the main agent never calls Notion MCP. Follow
   [integration rules](docs/notion/feature-integration.md); do not publish process history
   or invoke Notion for intermediate changes.
 
@@ -48,15 +73,16 @@ Skill-owned state, templates, response formats and stage transitions stay in the
 ## Unity and Checks
 
 Use installed `unity:unity-cli` for Editor operations with explicit project targeting.
-Do not start a fallback Editor. Use `Tools/AI/validate-unity.ps1` for applicable
+Do not start a fallback Editor. Use `./Tools/AI/validate-unity.ps1` for applicable
 connected-Editor compilation/tests. Report blocking failures and unavailable required
 checks honestly; do not claim unexecuted checks passed.
 
-Run when relevant:
+Run when relevant (forward slashes work in both PowerShell and Git Bash):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Architecture\Validate-Architecture.ps1 -Mode Strict
-dotnet build .\ProjectCore.Runtime.csproj --no-restore -v:minimal
+powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode Diagnose
+powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/Architecture/Validate-Architecture.ps1 -Mode Strict
+dotnet build ./ProjectCore.Runtime.csproj --no-restore -v:minimal
 git diff --check
 ```
 
@@ -64,8 +90,12 @@ git diff --check
 
 - Preserve user work and unrelated staged changes. Never revert them without instruction.
 - Preserve Unity GUIDs and keep `.meta` files with their assets during moves/renames.
-- An accepted feature subtask or standalone bugfix may receive one scoped local commit
-  after developer diff acceptance, required playtest/retest acceptance and passing
-  applicable checks. Stage only accepted paths and related records.
-- This permission excludes tooling commits, push, merge and release; those need
-  separate developer authorization.
+- One scoped local commit per feature subtask or standalone bugfix, staging only its
+  paths and related records:
+  - Manual: after developer diff acceptance, required playtest/retest acceptance and
+    passing applicable checks.
+  - Automatic: after independent review with no open P0–P2 findings and passing
+    applicable checks.
+- Push, PR, merge, release and Notion writes happen only after the developer manual
+  check and a separate explicit "yes". Tooling commits also need separate developer
+  authorization.

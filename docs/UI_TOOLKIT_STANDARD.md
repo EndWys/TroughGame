@@ -136,7 +136,7 @@ material shared changes outside that approval require its scoped revision.
 
 ## Workflow and Verification
 
-Use [unity-ui-toolkit](../.agents/skills/unity-ui-toolkit/SKILL.md) inside the host
+Use [unity-ui-toolkit](../.claude/skills/unity-ui-toolkit/SKILL.md) inside the host
 feature/bugfix workflow. Approve hierarchy/resources/presentation architecture
 together, including any MVP choice;
 for new UI accept the visual prototype before complete logic. Final diff review

@@ -3,7 +3,7 @@
 ## Scope and Entry
 
 Version **2.0**. The single process owner is
-[unity-bugfix](../../.agents/skills/unity-bugfix/SKILL.md).
+[unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md).
 Its implicit invocation is disabled. Only a direct developer command to use the
 skill or start/resume this workflow activates it. Merely reporting a defect,
 requesting a correction or encountering a failed test never does.

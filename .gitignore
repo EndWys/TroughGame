@@ -80,3 +80,7 @@ crashlytics-build.properties
 # Independent private Notion worker receipts, not feature workflow state.
 /.ai/notion/operations/
 /Tools/AI/__pycache__/
+
+# Claude Code personal files
+CLAUDE.local.md
+.claude/settings.local.json
