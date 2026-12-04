@@ -22,6 +22,13 @@ do not duplicate rules from `AGENTS.md`, skills or `docs/` here.
 - Do not start a fallback Editor. When the Editor or Unity CLI is unavailable, report
   the required check as `unavailable`, never as passed.
 
+## Responses
+
+- Chat answers to the developer follow the project output style
+  [`trough-plain`](.claude/output-styles/trough-plain.md) (`outputStyle` in
+  `.claude/settings.json`). It does not apply to subagent prompts, subagent reports or
+  workflow documents.
+
 ## Context and Limits
 
 - Read `docs/ARCHITECTURE_RULES.md` and `docs/CONVENTIONS.md` by the sections the task
