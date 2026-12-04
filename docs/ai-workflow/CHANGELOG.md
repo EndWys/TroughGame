@@ -1,5 +1,23 @@
 # Workflow Version History
 
+## Claude Code Migration — 2026-12-04
+
+- Moved the skill pack from `.agents/skills/` to `.claude/skills/` (Git history kept);
+  removed Codex `agents/openai.yaml`. Manual-only skills use `disable-model-invocation`;
+  `unity-ui-toolkit` keeps automatic selection. Invocation is `/skill-name`.
+- Added `CLAUDE.md` (imports `AGENTS.md`), `.claude/rules/unity-assets.md`, and ignored
+  `CLAUDE.local.md` / `.claude/settings.local.json`.
+- Added Manual and Automatic modes, task classes S/M/L, mandatory stops, the
+  `manual_check` stage and state schema 2 (`agent_passed`, `pending_developer`).
+  Existing schema 1 features are asked for mode and class on resume, not migrated silently.
+- Added `unity-feature-rework` (defect / misread / new); bugfix gained both modes.
+- Added subagents `unity-code-reviewer`, `unity-implementer`, `unity-acceptance`,
+  `notion-requirements`, `notion-finalizer`; Notion handoff uses them instead of `fork_turns`.
+- Added project permissions and hooks (`guard`, `asset-guard`, `agent-guard`,
+  `notion-guard`, `stage-gate`, `session-start`, `rework-reminder`) with tests.
+- Automatic mode may make one local commit per subtask after independent review and
+  green checks; push, PR, merge, release and Notion writes still need an explicit "yes".
+
 ## Manual Refactoring — 2026-10-19
 
 - Added explicit-only `unity-refactoring` for problem investigation or assessment of

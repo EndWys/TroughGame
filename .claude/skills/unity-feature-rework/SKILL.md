@@ -1,0 +1,45 @@
+---
+name: unity-feature-rework
+description: Handle developer remarks after the TroughGame manual check (or a bugfix retest): record them verbatim, classify each as defect, misread or new, fix within scope and repeat only affected checks. Run only when dispatched by the feature coordinator or bugfix workflow.
+disable-model-invocation: true
+---
+
+# Feature Rework
+
+## Entry and Inputs
+
+Run when the developer reports remarks at `manual_check` (Automatic), after a subtask
+playtest (Manual), or after a bugfix retest. Inputs are the feature or bug ID, the
+developer's message, `requirements.md`, `feature-plan.md`, state and the commits made.
+Rework never starts a new workflow and never changes accepted scope by itself.
+
+## Task
+
+1. Record each remark **verbatim** in state under `rework.remarks.<RW-ID>` (stable
+   IDs `RW-01`, ...) with the case or criterion it concerns. Do not paraphrase away detail.
+2. Classify each remark, citing the `RQ-*`/`AC-*` or case it relates to:
+   - **defect**: agreed behavior is not delivered. Fix it within the current scope.
+     Automatic: fix without waiting. Manual: present the fix and wait for permission.
+   - **misread**: the agreed criterion was understood differently than the developer
+     meant. Propose the rewritten criterion and get the developer's confirmation
+     before changing code.
+   - **new**: behavior outside accepted scope. Propose a separate task or an explicit
+     scope extension; do nothing until the developer decides.
+   Ask one AskUserQuestion round only for remarks whose class is unclear.
+3. After corrections, repeat only the affected checks: the relevant automated checks,
+   an independent re-review of the changed code, and the affected `CASE-*` items, which
+   return to the developer as `pending_developer`. Make one scoped local commit per
+   rework round under the active mode's commit rule.
+4. Increment `rework.round` once per developer feedback round.
+
+## Escalation
+
+Return to `requirements` (stop and ask the developer) on the third rework round or the
+second `misread` in the same feature: the agreed contract is not working. Any
+mandatory stop of the coordinator applies here unchanged.
+
+## Response
+
+Use the developer's language. Show a compact table: RW-ID, quote (shortened only for
+display), class, action, status. Then list re-run checks with actual statuses and the
+cases waiting for the developer. Never present agent checks as developer acceptance.

@@ -1,24 +1,80 @@
 # TroughGame Workflows
 
-The active feature workflow is the accepted V2 skill pack. Its coordinator owns
-stage routing and its stage skills own outputs and response formats.
+The project runs its agent workflows in Claude Code. `AGENTS.md` holds the project
+rules; `CLAUDE.md` imports it and adds only Claude-specific notes. The V2 coordinator
+owns stage routing; stage skills own their outputs and response formats.
 
 | Workflow | Entry / reference |
 | --- | --- |
-| New feature | [unity-feature-development-v2](../../.agents/skills/unity-feature-development-v2/SKILL.md) |
-| Manual bugfix | [unity-bugfix](../../.agents/skills/unity-bugfix/SKILL.md), [bugfix reference](bugfix-reference.md) |
-| Manual refactoring | [unity-refactoring](../../.agents/skills/unity-refactoring/SKILL.md) |
-| Runtime UI specialization | [unity-ui-toolkit](../../.agents/skills/unity-ui-toolkit/SKILL.md) |
+| New feature | [unity-feature-development-v2](../../.claude/skills/unity-feature-development-v2/SKILL.md) |
+| Rework after manual check | [unity-feature-rework](../../.claude/skills/unity-feature-rework/SKILL.md) (dispatched by the coordinator or bugfix) |
+| Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md), [bugfix reference](bugfix-reference.md) |
+| Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
+| Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Notion requirements/finalization | [Notion integration](../notion/feature-integration.md) |
 
-Start a feature by explicitly requesting `$unity-feature-development-v2` and supplying
-its requirements/source. Feature templates live with the V2 coordinator and stage
-skills. Invocation and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
+## Start
+
+Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
+with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
+These skills are manual-only (`disable-model-invocation`); Claude never starts them
+from an ordinary request. Stage skills are read by the coordinator by path.
+Invocation and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
+
+## Modes and Task Classes
+
+At the start the coordinator asks for the mode and proposes a task class; both are
+recorded in `state.yaml` (schema 2) and change only by developer command.
+
+- **Manual**: the developer accepts every stage. Permission mode `default`.
+- **Automatic**: no "continue?" questions up to `manual_check`, where the developer
+  checks the whole feature. Mandatory stops (scope/contract change, new package or
+  `.asmdef`, unavailable Editor, repeated failures, push/PR/merge/Notion) still apply.
+  Use permission mode `acceptEdits`, or `auto` if you enable it yourself; never
+  `bypassPermissions`.
+- **Classes**: S (local change, short route), M (all stages), L (all stages, requirements
+  always confirmed). Routing details are in the coordinator.
+
+Remarks after the manual check are recorded verbatim and classified as defect /
+misread / new by `unity-feature-rework`. Features with schema 1 state (for example
+`combat-system`) are asked for mode and class on resume; nothing is migrated silently.
+
+## Roles (`.claude/agents/`)
+
+| Agent | Model | Use |
+| --- | --- | --- |
+| `unity-code-reviewer` | sonnet | independent read-only review, both modes |
+| `unity-implementer` | sonnet | large M/L subtasks only |
+| `unity-acceptance` | haiku | read-only RQ/AC coverage for M/L |
+| `notion-requirements` | sonnet | read-only Notion intake at requirements |
+| `notion-finalizer` | sonnet | Notion finalization after acceptance and an explicit "yes" |
+
+Selecting a workflow authorizes only these roles. The coordinator uses Sonnet by
+default; Opus only on developer request.
+
+## Hooks and Permissions (`.claude/`)
+
+`settings.json` allows the validators, `dotnet build` and read-only Git, and denies
+push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
+
+| Hook | Rule |
+| --- | --- |
+| `guard` | blocks push, pull, merge, rebase, `reset --hard`, force flags, hook bypass |
+| `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
+| `agent-guard` | keeps reviewer/acceptance read-only, implementer out of commits and state, finalizer in receipts |
+| `notion-guard` | Notion MCP only from the two Notion agents |
+| `stage-gate` | Manual mode before implementation: `Assets/` edits ask first |
+| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step |
+| `rework-reminder` | at `manual_check`, routes remarks to rework |
+
+Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
+Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
+Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.local.json`.
 
 ## Tools
 
-- `Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests.
-- `Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
-- `Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
+- `./Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests.
+- `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
+- `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
 
 [CHANGELOG.md](CHANGELOG.md) records workflow changes.

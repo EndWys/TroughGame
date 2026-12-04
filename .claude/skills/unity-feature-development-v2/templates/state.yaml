@@ -1,0 +1,81 @@
+# V2 feature state. Set the real feature ID. Schema 1 states are upgraded only on
+# resume after the developer chooses mode and class; keep accepted results.
+# Keep current outcomes, not an event log. Optional fields appear only when needed.
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: null
+
+mode: manual            # manual | automatic; changed only by developer command
+task_class: M           # S | M | L
+mode_authorization: ''  # quote or message reference of the developer's choice
+checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
+rework:
+  round: 0
+
+stage: requirements
+status: in_progress
+current_subtask: null
+
+results:
+  requirements:
+    status: pending
+  planning:
+    status: pending
+  manual_check:
+    status: pending     # automatic only; not_applicable in manual
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks: {}
+
+next_action:
+  owner: agent
+  description: Prepare requirements.
+
+# stage: requirements | planning | architecture | implementation | review |
+#        verification | manual_check | acceptance | notion_finalization |
+#        retrospective | complete
+# Overall status: in_progress | waiting_for_approval | blocked | complete
+# Result status: pending | in_progress | waiting_for_approval | blocked |
+#                complete | agent_passed | pending_developer | accepted | not_applicable
+# complete: finished agent work. agent_passed: checked by an agent (self-check or
+# independent role) in automatic mode. pending_developer: waits for the developer's
+# manual check. accepted requires the developer's decision only.
+# not_applicable requires an actual applicability basis, not a missing result.
+# Result records may add source and a short summary. source identifies the actual
+# result/acceptance section, available message reference or attributed exact quote.
+# A document's existence alone is not proof that its content was accepted.
+
+# After the plan, add one subtasks.<FEAT-ID> mapping per planned subtask:
+# architecture: {status: pending}
+# implementation: {status: pending}
+# review: {status: pending, round: 0}
+# verification: {status: pending}
+# checks: []
+# Keep task outcome/scope/dependencies in feature-plan.md, not in this mapping.
+
+# Optional records within a subtask, only as facts become available:
+# - checks entries: name, status (passed/failed/not_run/unavailable), source if any.
+# - review.findings.<finding-ID>: summary, severity (P0-P3), decision
+#   (pending/fix/reject/defer), solution (short correction), status
+#   (open/fixed/rejected/deferred), source. No full code proposals or copied responses.
+# - verification.cases.<CASE-ID>: expected, actual, status (pending/pending_developer/
+#   agent_passed/passed/failed), source of the result; criteria IDs for coverage.
+#   passed only from the developer's result; agent checks give agent_passed.
+# - base_commit: actual comparison commit when known; commit: actual local commit.
+# Do not claim missing evidence, reviewed changes or developer confirmation.
+
+# rework (after manual_check): round, and remarks.<RW-ID>: quote (verbatim),
+# class (defect/misread/new), status (open/fixed/confirmed/split), affected checks.
+
+# Optional top-level blocker: concise reason and action needed to unblock.
+# next_action.owner: agent | developer
+# For an authorized agent action, add next_action.authorization with the developer
+# instruction/reference covering that action. Retain valid permission on resume.
+# Accepted content and permission to enter the next stage are separate facts.
+# Waiting for permission: owner is developer; description names the requested action.
+# No repository snapshots, stash lists, full requirements, histories or extra indexes.
