@@ -26,18 +26,35 @@ At the start of a new feature ask once, in one AskUserQuestion round:
 
 - **Mode**: `manual` (stop for developer acceptance after every stage) or
   `automatic` (proceed without "continue?" questions up to `manual_check`).
-- **Task class**: propose one with a one-line reason; the developer confirms.
+- **Task class**: propose one from the signals below with a one-line reason; the
+  developer confirms. The highest matching signal decides.
 
-| Class | Typical scope | Route |
+| Class | Signals | Route |
 | --- | --- | --- |
-| S | local change, 1–3 files, no networking or scenes | short requirements, one subtask, architecture in a few lines, independent review, acceptance merged with verification |
-| M | one mechanism, several files and assets | all stages |
-| L | several systems, network authority, new contracts | all stages; requirements always confirmed by the developer; stronger model for planning/architecture only on developer request |
+| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance merged with verification; retrospective as one line in the final report |
+| M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line unless `process-history.md` has events |
+| L | several systems; network authority or replication; new contracts or data; scene changes | all stages; requirements always confirmed by the developer; planning and architecture by `unity-planner`; network review pass for Fusion changes |
+| XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus milestones (below) |
+
+Class XL: requirements reference the design document (GDD/Notion page) instead of
+copying it and keep only the RQ/AC this feature delivers. Planning groups the `FEAT-*`
+subtasks into milestones `MS-*`, each ending in a playable or observable result; the
+coordinator adds a developer playtest checkpoint after every milestone. The first
+architecture of each milestone stops for developer acceptance in both modes. An
+unknown that blocks the design becomes an explicit spike subtask whose result is a
+decision, not production code.
 
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
-state. Change mode or class only by developer command. Developer-added stops go to
-`checkpoints` (for example "playtest after FEAT-02"). For class L, propose such a
-checkpoint when the next subtask depends on unverified network behavior.
+state. Change mode or class only by developer command; propose reclassification when
+the scope grows. Developer-added stops go to `checkpoints` (for example "playtest after
+FEAT-02"). For class L, propose such a checkpoint when the next subtask depends on
+unverified network behavior.
+
+Permission mode: Manual expects the `default` permission mode (the `stage-gate` hook
+denies early `Assets/` edits under `auto`, `acceptEdits`, `dontAsk` or
+`bypassPermissions`). Automatic works in `acceptEdits` or `auto`, never
+`bypassPermissions`. If the session's mode does not match, tell the developer once at
+the start.
 
 Existing features with `schema_version: 1` (for example `combat-system`): on resume
 ask mode and class, add the schema 2 fields, keep every accepted result and decision.
@@ -67,8 +84,8 @@ developer decision; do not add a plan-update stage.
 
 | Stage | Manual | Automatic |
 | --- | --- | --- |
-| requirements | developer accepts the document | research, then one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L: always stop |
-| planning, architecture | developer accepts the document | write it, self-check RQ/AC coverage, set `agent_passed`, continue |
+| requirements | developer accepts the document | research, then one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
+| planning, architecture | developer accepts the document | write it (L/XL: `unity-planner`), self-check RQ/AC coverage, set `agent_passed`, continue; XL: the first architecture of each milestone stops |
 | implementation | permission to enter | implement and run all technical checks |
 | review | developer decides each finding | independent reviewer; fix P0–P2, record P3; at most 2 rounds; then local commit |
 | verification | developer playtests the subtask | run EditMode/PlayMode and available Editor checks; collect `CASE-*` as `pending_developer` |
@@ -117,20 +134,30 @@ Feedback requesting a correction authorizes that return within existing scope. A
 failed check alone does not authorize changing stage or scope. Keep the same subtask;
 do not start `unity-bugfix`, create a new task, or replace the accepted plan.
 
-## Delegation
+## Delegation and Models
 
 Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 
-| Role | When |
-| --- | --- |
-| `unity-code-reviewer` | review stage, both modes; one reviewer per subtask round by default |
-| `unity-implementer` | only large M/L subtasks; by default the coordinator implements |
-| `unity-acceptance` | M/L acceptance: RQ/AC coverage against facts; not for S |
-| `notion-requirements` | requirements with a selected Notion source |
-| `notion-finalizer` | notion_finalization |
+| Role | Who | Model / effort | When |
+| --- | --- | --- | --- |
+| Coordinator, requirements, S/M planning and architecture, default implementation | main session | session model; Sonnet recommended | always |
+| Planning and architecture | `unity-planner` | sonnet / high | L and XL |
+| Delegated implementation | `unity-implementer` | sonnet / medium | large M/L/XL subtasks; by default the coordinator implements |
+| Independent review | `unity-code-reviewer` | sonnet / medium; pass effort `high` for L/XL | review stage, both modes; one reviewer per subtask round |
+| Network review pass | `unity-code-reviewer` with focus `network` | sonnet / medium | L/XL subtasks that change Fusion networking: authority, RPCs, replicated state |
+| Coverage check | `unity-acceptance` | haiku / low | M/L/XL acceptance; not for S |
+| Notion intake | `notion-requirements` | sonnet / low | requirements with a selected Notion source |
+| Notion finalization | `notion-finalizer` | sonnet / low | notion_finalization |
+
+Use Opus only when the developer asks for it in this feature; then pass it as the
+per-invocation model of `unity-planner` (XL decomposition or architecture) or ask the
+developer to switch the session model. Never escalate on your own. Record a model
+override or a substituted role in `process-history.md`.
 
 A subagent starts with an empty context. Pass it the absolute path of the stage
-`SKILL.md`, the feature/subtask IDs, mode and the paths of the artifacts it needs.
+`SKILL.md`, the feature/subtask IDs, mode, class and the paths of the artifacts it needs.
+`unity-planner` writes `feature-plan.md` or the subtask's `architecture.md`; the
+coordinator presents the result and records acceptance as for its own documents.
 The reviewer receives requirements, architecture, the comparison base and check
 results, but not the implementer's conclusions. The coordinator records the
 returned result in state; subagents do not write workflow state.

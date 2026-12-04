@@ -1,5 +1,18 @@
 # Workflow Version History
 
+## Task Classes S/M/L/XL and Role Models — 2026-12-04
+
+- Classes are chosen by signals (files, networking, scenes, contracts, design unknowns).
+  New class XL for a whole game system or epic: design-document reference instead of
+  copied requirements, milestones `MS-*` with a developer playtest after each, the first
+  architecture of a milestone always stops, spike subtasks for blocking unknowns.
+- New `unity-planner` (sonnet / high) writes planning and architecture for L/XL;
+  `agent-guard` limits it to those documents. `unity-implementer` effort low → medium.
+  Reviewer gets effort high and a `network` focus pass for Fusion changes in L/XL.
+  The coordinator table lists every role with its model; Opus only on developer request.
+- `stage-gate` denies early `Assets/` edits in Manual mode under `auto`, `acceptEdits`,
+  `dontAsk` or `bypassPermissions`, since those modes may resolve its question unattended.
+
 ## Asset Guard Shell Edits — 2026-12-04
 
 - `asset-guard` now asks (not only denies) for in-place shell edits (`sed -i`, `perl -i`,

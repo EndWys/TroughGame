@@ -23,6 +23,9 @@ Choose coherent scopes that keep each diff manageable for developer review. -->
 | ID | Observable Outcome | RQ / AC | Scope | Dependencies / Reason | How to Check the Result |
 | --- | --- | --- | --- | --- | --- |
 
+<!-- Class XL only: add a Milestone column (MS-*) and list each milestone's playable
+or observable result below the table. Spike subtasks are marked as spikes. -->
+
 <!-- Stable FEAT IDs in proposed order; cover accepted RQ/AC. Prefer reviewable
 subtasks without artificial fragmentation. Checking the result means a short
 scenario, inspection or test idea, not an executed check or a full test plan. -->

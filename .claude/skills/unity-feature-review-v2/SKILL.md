@@ -99,6 +99,9 @@ establish Play Mode/retest acceptance.
 ## Execution and Automatic Mode
 
 This skill is executed by the read-only `unity-code-reviewer` subagent in both modes.
+With focus `network` (L/XL subtasks that change Fusion networking) the same review is
+limited to authority and peer roles, RPCs and their frequency, replicated state size,
+recipient scope and late-join/reconnect behavior; its findings share the subtask's ID series.
 The coordinator passes requirements, plan, architecture, the comparison base and check
 results, but not the implementer's conclusions. The subagent returns the findings and
 proposed solutions to the coordinator; it never edits files or mutates Git.

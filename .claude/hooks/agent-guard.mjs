@@ -3,6 +3,7 @@
 // - unity-code-reviewer, unity-acceptance: read-only; no file writes (temp dir only), no Git or asset changes.
 // - notion-finalizer: may write only a recovery receipt under .ai/notion/operations/.
 // - unity-implementer: no commits/branch changes and no writes to workflow state (.ai/features, .ai/bugs).
+// - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only.
 // The main session and other agents are not affected. A safety net, not a sandbox.
 import { readStdin, deny, exe, resolveFrom, redirectTargets, under, rel, TEMP_DIRS, ROOT, walkCommand, parseGit, agentName } from './lib/shell.mjs';
 
@@ -43,6 +44,7 @@ function readOnlyShell(cmd, cwd) {
 }
 
 const isState = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/(features|bugs)\//.test(r); };
+const isPlanDoc = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/features\/[^/]+\/(feature-plan\.md|subtasks\/[^/]+\/architecture\.md)$/.test(r); };
 
 export function decide(input) {
   const agent = agentName(input);
@@ -54,6 +56,11 @@ export function decide(input) {
   if (READ_ONLY.has(agent)) {
     if (isWrite && file && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: this agent is read-only; return findings to the coordinator`;
     if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: this agent is read-only; return findings to the coordinator`; }
+    return null;
+  }
+  if (agent === 'unity-planner') {
+    if (isWrite && file && !isPlanDoc(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-planner writes only feature-plan.md or subtasks/<FEAT>/architecture.md`;
+    if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: unity-planner inspects only; return the document to the coordinator`; }
     return null;
   }
   if (agent === 'notion-finalizer') {

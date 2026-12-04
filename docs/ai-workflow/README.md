@@ -26,14 +26,17 @@ Invocation and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 At the start the coordinator asks for the mode and proposes a task class; both are
 recorded in `state.yaml` (schema 2) and change only by developer command.
 
-- **Manual**: the developer accepts every stage. Permission mode `default`.
+- **Manual**: the developer accepts every stage. Permission mode `default`; under
+  `auto`/`acceptEdits` the `stage-gate` hook denies early `Assets/` edits.
 - **Automatic**: no "continue?" questions up to `manual_check`, where the developer
   checks the whole feature. Mandatory stops (scope/contract change, new package or
   `.asmdef`, unavailable Editor, repeated failures, push/PR/merge/Notion) still apply.
   Use permission mode `acceptEdits`, or `auto` if you enable it yourself; never
   `bypassPermissions`.
-- **Classes**: S (local change, short route), M (all stages), L (all stages, requirements
-  always confirmed). Routing details are in the coordinator.
+- **Classes**: S (1–3 files, short route), M (one mechanism, all stages), L (several
+  systems or networking; requirements always confirmed, `unity-planner` plans),
+  XL (a whole game system or epic: design-document reference, milestones `MS-*` with a
+  playtest after each, spike subtasks for unknowns). Signals and routing are in the coordinator.
 
 Remarks after the manual check are recorded verbatim and classified as defect /
 misread / new by `unity-feature-rework`. Features with schema 1 state (for example
@@ -41,16 +44,17 @@ misread / new by `unity-feature-rework`. Features with schema 1 state (for examp
 
 ## Roles (`.claude/agents/`)
 
-| Agent | Model | Use |
+| Agent | Model / effort | Use |
 | --- | --- | --- |
-| `unity-code-reviewer` | sonnet | independent read-only review, both modes |
-| `unity-implementer` | sonnet | large M/L subtasks only |
-| `unity-acceptance` | haiku | read-only RQ/AC coverage for M/L |
-| `notion-requirements` | sonnet | read-only Notion intake at requirements |
-| `notion-finalizer` | sonnet | Notion finalization after acceptance and an explicit "yes" |
+| `unity-planner` | sonnet / high | planning and architecture for L/XL; writes only those documents |
+| `unity-code-reviewer` | sonnet / medium (high for L/XL) | independent read-only review; `network` focus pass for Fusion changes in L/XL |
+| `unity-implementer` | sonnet / medium | large M/L/XL subtasks only |
+| `unity-acceptance` | haiku / low | read-only RQ/AC coverage for M/L/XL |
+| `notion-requirements` | sonnet / low | read-only Notion intake at requirements |
+| `notion-finalizer` | sonnet / low | Notion finalization after acceptance and an explicit "yes" |
 
-Selecting a workflow authorizes only these roles. The coordinator uses Sonnet by
-default; Opus only on developer request.
+Selecting a workflow authorizes only these roles. The coordinator runs on the session
+model (Sonnet recommended; a skill cannot pin it); Opus only on developer request.
 
 ## Hooks and Permissions (`.claude/`)
 
@@ -61,9 +65,9 @@ push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 | --- | --- |
 | `guard` | blocks push, pull, merge, rebase, `reset --hard`, force flags, hook bypass |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
-| `agent-guard` | keeps reviewer/acceptance read-only, implementer out of commits and state, finalizer in receipts |
+| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
-| `stage-gate` | Manual mode before implementation: `Assets/` edits ask first |
+| `stage-gate` | Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step |
 | `rework-reminder` | at `manual_check`, routes remarks to rework |
 

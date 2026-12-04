@@ -38,6 +38,9 @@ any return to another stage.
    scenario, an asset inspection or an automated test). This is not a detailed test plan.
    Do not split solely by interfaces, DTOs or files, or disguise overlapping scope.
    Cover every requirement and criterion; do not add mechanics outside the contract.
+   Class XL: group the subtasks into milestones `MS-*`, each with a playable or
+   observable result the developer can playtest; turn a blocking design unknown into
+   a spike subtask whose result is a decision, not production code.
 4. Resolve unknowns that change scope, ownership feasibility or task order before
    asking for plan acceptance. Other bounded design details can be assigned to the
    appropriate architecture stage. Name each material uncertainty and its effect;

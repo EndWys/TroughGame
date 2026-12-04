@@ -6,7 +6,7 @@ workflow: unity-feature-development-v2
 feature: null
 
 mode: manual            # manual | automatic; changed only by developer command
-task_class: M           # S | M | L
+task_class: M           # S | M | L | XL
 mode_authorization: ''  # quote or message reference of the developer's choice
 checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
 rework:

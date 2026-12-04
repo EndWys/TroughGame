@@ -28,7 +28,7 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
 
 Feature and bugfix workflows run in one of two modes, chosen by the developer at
 task start, recorded in the workflow state and changed only by developer command.
-The coordinator skill owns stage routing, task classes (S/M/L) and stop rules.
+The coordinator skill owns stage routing, task classes (S/M/L/XL), models and stop rules.
 
 - **Manual**: stop for developer acceptance after every stage.
 - **Automatic**: proceed without "continue?" questions up to the developer manual
@@ -41,6 +41,7 @@ The coordinator skill owns stage routing, task classes (S/M/L) and stop rules.
 Selecting a feature or bugfix workflow authorizes these roles (defined in
 `.claude/agents/`); each follows the skill it is given by path:
 
+- `unity-planner`: planning and architecture documents for class L/XL.
 - `unity-code-reviewer`: independent read-only review of a subtask.
 - `unity-implementer`: large subtasks only; by default the coordinator implements.
 - `unity-acceptance`: read-only RQ/AC coverage check against facts.

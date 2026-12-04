@@ -124,7 +124,7 @@ architecture, decisions, state or other subtasks; report necessary revisions to 
 coordinator. Tool-generated temporary evidence belongs in ignored `.ai/evidence/`.
 No Notion calls, nested subagents, commits, push, merge or release belong to this
 stage. The coordinator may delegate the whole stage to `unity-implementer` for a
-large M/L subtask; that agent follows this skill unchanged and returns its handoff.
+large M/L/XL subtask; that agent follows this skill unchanged and returns its handoff.
 
 Report implementation ready only when the approved integration is complete and
 applicable required technical checks pass. Otherwise return what is implemented,
