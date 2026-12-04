@@ -76,5 +76,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
 - `./Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests.
 - `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
 - `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
+- Plugin `unity@unity-agent-plugin` (user scope): skill `unity:using-unity` with sub-skills
+  `unity-cli`, `unity-pipeline` and `create-ui` (UI Toolkit part).
 
 [CHANGELOG.md](CHANGELOG.md) records workflow changes.

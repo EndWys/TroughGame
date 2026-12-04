@@ -72,7 +72,8 @@ Skill-owned state, templates, response formats and stage transitions stay in the
 
 ## Unity and Checks
 
-Use installed `unity:unity-cli` for Editor operations with explicit project targeting.
+Use the installed `unity:using-unity` skill (sub-skills `unity-cli`, `unity-pipeline`) for
+Editor operations with explicit project targeting.
 Do not start a fallback Editor. Use `./Tools/AI/validate-unity.ps1` for applicable
 connected-Editor compilation/tests. Report blocking failures and unavailable required
 checks honestly; do not claim unexecuted checks passed.
