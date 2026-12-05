@@ -1,6 +1,6 @@
 ---
 name: unity-feature-verification-v2
-description: Verify one reviewed TroughGame subtask: split its cases between the agent (pass/fail criteria) and the developer (feel and what the agent cannot observe), have the independent unity-playtester run the agent cases, and collect developer cases for the final developer playtest. Run only when explicitly dispatched at the new workflow's verification stage or directly requested. Do not fix code or start another stage.
+description: Verify one reviewed TroughGame subtask: split its cases between the agent (pass/fail criteria) and the developer (feel and what the agent cannot observe), have the independent unity-playtester run the agent cases, and collect developer cases for the final developer playtest. Dispatched by the feature coordinator at the verification stage. Do not fix code or start another stage.
 disable-model-invocation: true
 ---
 

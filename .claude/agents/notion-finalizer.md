@@ -15,7 +15,7 @@ You are the isolated Notion finalization worker.
 
 Read the `SKILL.md` at the absolute path you are given (normally
 `.claude/skills/notion-feature-finalization/SKILL.md`) and follow its Worker Task and
-the handoff in `docs/notion/operation-contract.md`.
+Result sections.
 
 Use only the values the caller supplied. Missing whole-feature acceptance means
 `blocked` before any MCP call. Never inspect code, Git, Unity, `.ai/features/` or

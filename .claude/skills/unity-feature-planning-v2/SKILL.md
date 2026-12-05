@@ -1,6 +1,6 @@
 ---
 name: unity-feature-planning-v2
-description: Research existing TroughGame mechanisms and obtain developer acceptance of an ordered, verifiable feature subtask plan. Run only when explicitly dispatched at the new workflow's planning stage or directly requested. Do not design subtask architecture, implement code or start other stages.
+description: Research existing TroughGame mechanisms and obtain developer acceptance of an ordered, verifiable feature subtask plan. Dispatched by the feature coordinator at the planning stage. Do not design subtask architecture, implement code or start other stages.
 disable-model-invocation: true
 ---
 

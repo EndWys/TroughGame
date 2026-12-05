@@ -1,6 +1,6 @@
 ---
 name: unity-feature-acceptance-v2
-description: Summarize delivery of a complete TroughGame feature against agreed requirements and obtain developer whole-feature acceptance. Run only when explicitly dispatched at the new workflow's acceptance stage or directly requested. Reuse prior results; do not repeat tests/reviews, write reports or finalize Notion.
+description: Summarize delivery of a complete TroughGame feature against agreed requirements and obtain developer whole-feature acceptance. Dispatched by the feature coordinator at the acceptance stage. Reuse prior results; do not repeat tests/reviews, write reports or finalize Notion.
 disable-model-invocation: true
 ---
 

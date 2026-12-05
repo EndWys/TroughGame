@@ -1,6 +1,6 @@
 ---
 name: unity-feature-architecture-v2
-description: Design and obtain developer acceptance of a technical solution for one agreed TroughGame feature subtask. Run only when explicitly dispatched at the new workflow's architecture stage or directly requested. Do not implement, rewrite the feature plan or start another stage.
+description: Design and obtain developer acceptance of a technical solution for one agreed TroughGame feature subtask. Dispatched by the feature coordinator at the architecture stage. Do not implement, rewrite the feature plan or start another stage.
 disable-model-invocation: true
 ---
 

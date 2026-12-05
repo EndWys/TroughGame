@@ -8,17 +8,13 @@ Gather visual and functional evidence appropriate to the approved UI change.
 
 1. Inspect the complete relevant diff for ownership, API/lifetime, binding modes,
    service authority, subscriptions, async cancellation, recycling and asset refs.
-   Use the host's audit severity/required-finding rules. Independent inspection
-   does not imply a subagent; delegation requires existing authorization.
+   Use the host's finding severities.
    Compare the actual implementation with the accepted MVVM/MVP choice. Confirm
    one state/action owner per presentation unit, domain authority and owned cleanup.
    For MVP check its View contract and explicit update/event flow; native binding
    tests apply only where actual bindings exist.
-2. Run relevant project checks: strict architecture validation, C# build when
-   applicable, `git diff --check`; use `Tools/AI/validate-unity.ps1` for connected
-   Editor compilation/tests after runtime edits. Use installed CLI preflight,
-   explicit project target and required caller/skill flags. Do not start a fallback
-   Editor silently or hand-edit serialized scenes/assets to bypass Editor tooling.
+2. Run the applicable project checks from [AGENTS.md](../../../../AGENTS.md). Do not
+   hand-edit serialized scenes or assets to bypass Editor tooling.
 3. Execute available render/runtime inspection in the actual host. Inspect Console
    and binding errors; verify catalog/definition/UXML/USS/PanelSettings references.
    Check resource ownership: no direct UI reference to another concrete context,
@@ -39,16 +35,6 @@ Gather visual and functional evidence appropriate to the approved UI change.
 Execute available checks yourself and request only genuinely necessary manual
 actions. An unavailable Editor/capture/profiler is a named limitation, not a pass.
 Keep temporary captures/logs in ignored `.ai/evidence/`, with durable scenario and
-result references in the host artifact. Do not add one-off installation reports.
-
-## Completion and Return
-
-Visual prototype acceptance permits subsequent functional work; it never substitutes
-for final diff review or required Play Mode/retest acceptance. Failed verification
-returns to correction at the same host task; no automatic bugfix-skill invocation. Material design/scope
-changes return to the applicable approval before dependent edits.
-
-Return exact changed paths, observed checks, accepted decisions and remaining work
-to the host. Preserve .meta and unrelated staged changes. This skill grants no
-standalone automatic commit/push or Notion invocation. Keep UI-stage results local;
-distinguish owner acceptance from checks actually executed.
+result references in the host artifact. A failed check returns to correction in the
+same host task. Return exact changed paths, executed checks, accepted decisions and
+remaining work to the host.

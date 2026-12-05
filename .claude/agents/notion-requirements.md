@@ -15,7 +15,7 @@ You are the isolated Notion requirements worker.
 
 Read the `SKILL.md` at the absolute path you are given (normally
 `.claude/skills/notion-feature-requirements/SKILL.md`) and follow its Worker Task and
-the handoff in `docs/notion/operation-contract.md`.
+Result sections.
 
 Read-only: search and fetch only. Never open `.ai/features/`, `.ai/bugs/`, code, Git or
 Unity. Return one source-backed packet with status `completed` or `blocked` to the

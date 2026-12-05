@@ -23,6 +23,6 @@ export function decide(input, feature = current()) {
 readStdin((input) => {
   const r = decide(input);
   if (!r) return;
-  if (unattended(input)) deny(`TroughGame stage gate: ${r}. Permission mode ${input.permission_mode} may approve this without you; switch the session to the default permission mode for Manual mode.`);
+  if (unattended(input)) deny(`TroughGame stage gate: ${r}. Permission mode ${input.permission_mode} could approve it without the developer, so it is denied: finish the current stage and get the developer's permission to enter implementation first.`);
   else ask(`TroughGame stage gate: ${r}.`);
 });

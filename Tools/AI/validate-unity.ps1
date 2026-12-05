@@ -18,6 +18,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# -Filter is one test name or name prefix (for example ProjectCore.TechnicalPrototype.Enemy);
+# alternatives with '|' are not supported by the Pipeline test filter. Run once per filter.
+if ($Filter -and $Filter.Contains('|')) {
+    throw "-Filter accepts one test name or prefix; '|' alternatives are not supported. Run validate-unity once per filter."
+}
+
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
