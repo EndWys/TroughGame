@@ -5,6 +5,9 @@
 - The coordinator asks for the session's permission mode at the start, with `/usage`.
 - The end `/usage` values are requested with the whole-feature acceptance question,
   the last planned developer turn, instead of after completion.
+- The one-line retrospective of class S (and M without process events) checks the run
+  card for `unknown` or empty fields, repeated stages or runs and developer
+  interventions, and names each gap as a `RET-*` proposal.
 
 ## Simplification — 2026-12-05
 
