@@ -40,9 +40,9 @@ The coordinator skill owns stage routing, task classes (S/M/L/XL), models and st
 Selecting a feature or bugfix workflow authorizes only the roles defined in
 `.claude/agents/`: `unity-planner`, `unity-code-reviewer`, `unity-playtester`,
 `unity-implementer` (large subtasks; by default the coordinator implements),
-`unity-acceptance`, and `notion-requirements`/`notion-finalizer` (the only callers of
-Notion MCP). Each follows the skill it is given by path; the coordinator decides when
-each is used.
+`unity-acceptance`, `unity-pr-reviewer` (pull request review), and
+`notion-requirements`/`notion-finalizer` (the only callers of Notion MCP). Each follows
+the skill it is given by path; the coordinator decides when each is used.
 
 A reviewer receives requirements, architecture, the comparison base and check
 results, not the implementer's conclusions.
@@ -104,6 +104,9 @@ changed `.cs` files; otherwise record it `unavailable` (stale csproj).
     applicable checks.
 - At feature completion, one final local commit of the feature's workflow records
   (`.ai/features/<feature>/` only) without a separate request.
-- Push, PR, merge, release and Notion writes happen only after the developer manual
-  check and a separate explicit "yes". Tooling commits also need separate developer
-  authorization.
+- Branches and publication follow [git-flow](.claude/skills/git-flow/SKILL.md): a
+  feature or standalone bugfix starts on its own branch from `origin/main`.
+- Push and PR: the agent runs them through git-flow only after the developer manual
+  check and a separate explicit "yes"; never to `main`, never forced. Merge, rebase,
+  release and Notion writes stay with the developer (Notion: its subagent after a "yes").
+  Tooling commits also need separate developer authorization.
