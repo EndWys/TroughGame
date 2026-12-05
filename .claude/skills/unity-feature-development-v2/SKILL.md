@@ -1,6 +1,6 @@
 ---
 name: unity-feature-development-v2
-description: Coordinate the new TroughGame feature workflow only when explicitly invoked by the developer. Route one stage at a time to its skill in Manual or Automatic mode, delegating only to authorized roles. Never start implicitly.
+description: Coordinate the TroughGame feature workflow started by /unity-feature-development-v2. Route one stage at a time to its skill in Manual or Automatic mode, delegating only to authorized roles.
 disable-model-invocation: true
 argument-hint: "[feature name or resume <feature>]"
 ---
@@ -9,9 +9,8 @@ argument-hint: "[feature name or resume <feature>]"
 
 ## Entry and Scope
 
-Start only on a direct developer command to use this workflow; developing this skill
-pack is not such a command. After the initial invocation, continue the same feature
-without repeated invocation.
+Invocation follows [AGENTS.md](../../../AGENTS.md) Skill Selection; developing this skill
+pack is not an invocation. Once started, continue the same feature across turns.
 
 This skill owns routing, mode, task class, the compact `state.yaml`, optional
 `decisions.md` and `process-history.md`. Rules shared by all stages (ownership,
@@ -45,17 +44,23 @@ unknown that blocks the design becomes an explicit spike subtask whose result is
 decision, not production code.
 
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
-state. In the same message ask the developer to note `/usage` (session and weekly %)
-for the run card; the agent cannot read it. Change mode or class only by developer command; propose reclassification when
-the scope grows. Developer-added stops go to `checkpoints` (for example "playtest after
-FEAT-02"). For class L, propose such a checkpoint when the next subtask depends on
-unverified network behavior.
+state. In the same message:
 
-Permission mode: Manual expects the `default` permission mode (the `stage-gate` hook
-denies early `Assets/` edits under `auto`, `acceptEdits`, `dontAsk` or
-`bypassPermissions`). Automatic works in `acceptEdits` or `auto`, never
-`bypassPermissions`. If the session's mode does not match, tell the developer once at
-the start.
+- ask for the current `/usage` values (session % and weekly %) and record them for the
+  run card; the agent cannot read them;
+- name the session model; if it is an Opus model and the developer did not ask for
+  Opus in this feature, recommend switching the session to Sonnet once.
+
+Change mode or class only by developer command; propose reclassification when the
+scope grows and record it in `class_history`. Developer-added stops go to `checkpoints`
+(for example "playtest after FEAT-02"). For class L, propose such a checkpoint when the
+next subtask depends on unverified network behavior.
+
+Permission mode: Manual works in `default` or `acceptEdits`; Automatic in
+`acceptEdits` or `auto`; never `bypassPermissions`. Before implementation the
+`stage-gate` hook asks for `Assets/` edits of the current Manual feature, or denies
+them under a permission mode that could approve without the developer. A denial means
+the stage has no permission for `Assets/` yet, not that the permission mode must change.
 
 Existing features with `schema_version: 1` (for example `combat-system`): on resume
 ask mode and class, add the schema 2 fields, keep every accepted result and decision.
@@ -63,37 +68,25 @@ Never migrate silently.
 
 ## Stage Route
 
-| Stage | Skill | Result before transition |
-| --- | --- | --- |
-| `requirements` | `unity-feature-requirements-v2` | Agreed behavior, scope and acceptance criteria |
-| `planning` | `unity-feature-planning-v2` | Project research and an ordered subtask plan |
-| `architecture` | `unity-feature-architecture-v2` | Technical solution for the current subtask |
-| `implementation` | `unity-feature-implementation-v2` | Implemented subtask and actual technical check results |
-| `review` | `unity-feature-review-v2` (via `unity-code-reviewer`) | Findings resolved; diff accepted (Manual) or no open P0–P2 (Automatic) |
-| `verification` | `unity-feature-verification-v2` (agent playtest via `unity-playtester`) | Agent cases closed by the agent playtest; developer cases collected for the final developer playtest; Manual: subtask verification accepted |
-| `manual_check` | this skill (Automatic only) | Developer manual check of the whole feature |
-| `acceptance` | `unity-feature-acceptance-v2` | Whole-feature coverage and developer readiness acceptance |
-| `notion_finalization` | `notion-feature-finalization` (via `notion-finalizer`) | Verified synchronization or not applicable |
-| `retrospective` | `unity-feature-retrospective-v2` | Brief process proposals, or none |
+Per planned subtask repeat architecture → implementation → review → verification.
+Then Manual → acceptance; Automatic → `manual_check` → acceptance. Then
+notion_finalization → retrospective → complete. Plan changes need an explicit developer
+decision; there is no plan-update stage.
 
-Repeat architecture → implementation → review → verification for each planned
-subtask. Then: Manual → acceptance; Automatic → `manual_check` → acceptance. Then
-notion_finalization → retrospective → complete. Plan changes require an explicit
-developer decision; do not add a plan-update stage.
+| Stage | Skill (role) | Manual | Automatic |
+| --- | --- | --- | --- |
+| `requirements` | `unity-feature-requirements-v2` | developer accepts the document | one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
+| `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue; XL: the first architecture of each milestone stops |
+| `implementation` | `unity-feature-implementation-v2` | permission to enter | implement and run all technical checks |
+| `review` | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the diff | fix P0–P2, record P3, at most 2 rounds, then local commit |
+| `verification` | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the subtask verification | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation |
+| `manual_check` | this skill | — | **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
+| `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | coverage summary, then developer decision |
+| `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and a separate explicit "yes" |
+| `retrospective` | `unity-feature-retrospective-v2` | developer decides proposals | short proposals in the final report, no stop, no self-editing of the process |
 
-### Behavior by Mode
-
-| Stage | Manual | Automatic |
-| --- | --- | --- |
-| requirements | developer accepts the document | research, then one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
-| planning, architecture | developer accepts the document | write it (L/XL: `unity-planner`), self-check RQ/AC coverage, set `agent_passed`, continue; XL: the first architecture of each milestone stops |
-| implementation | permission to enter | implement and run all technical checks |
-| review | developer decides each finding | independent reviewer; fix P0–P2, record P3; at most 2 rounds; then local commit |
-| verification | agent playtest of agent cases; developer accepts the subtask verification; developer cases wait for the final developer playtest | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation; developer cases recorded as `pending_developer` |
-| manual_check | — | **stop**: final developer playtest of all developer cases, what was not verified, list of commits |
-| acceptance | final developer playtest of all developer cases, then developer acceptance | independent coverage summary + developer decision after manual check |
-| notion_finalization | permission to enter | only after acceptance and a separate explicit "yes" |
-| retrospective | developer decides proposals | short proposals in the final report, no separate stop, no self-editing of the process |
+Developer remarks after the final developer playtest go to
+[unity-feature-rework](../unity-feature-rework/SKILL.md).
 
 ### Mandatory Stops in Automatic
 
@@ -112,123 +105,85 @@ Stop, record the blocker and ask the developer when any of these occurs:
 
 ## Dispatch and Transitions
 
-1. Identify the feature and current stage from the developer's instruction and local
-   records. For a new feature, copy the [state template](templates/state.yaml) to
-   `.ai/features/<feature>/state.yaml`, set its ID, mode, class and authorization. On
-   resume, read state and only the artifacts the stage needs; do not replay accepted work.
+1. Identify the feature and stage from the developer's instruction and local records.
+   New feature: copy the [state template](templates/state.yaml) to
+   `.ai/features/<feature>/state.yaml` with ID, mode, class and authorization. Resume:
+   read state and only the artifacts the stage needs; do not replay accepted work.
 2. Permission to enter the stage:
-   - Manual: initial invocation permits requirements; later permission must name the
-     next stage or clearly authorize continuing. Acceptance alone is not permission.
+   - Manual: the initial invocation permits requirements; later permission must name the
+     next stage or clearly authorize continuing. Ask in one question with the options
+     "Accept and continue to <next stage>", "Accept and stop" and "Correct".
    - Automatic: `mode_authorization` covers transitions up to `manual_check` except
-     mandatory stops. After `manual_check`, require developer decisions as in Manual.
-   Preserve already granted permission; do not ask for it again.
-3. Read the stage skill at `.claude/skills/<skill-name>/SKILL.md` and pass the
-   feature, mode, class, current subtask, approved inputs and scope. Missing skill or
-   mandatory input: report the exact gap and stop dependent work.
-4. Let that skill produce its result and checks; do not repeat its response.
-5. Record the material result and developer decision in state. Manual: name the next
-   stage and wait. Automatic: continue unless a mandatory stop applies. Passing checks,
-   silence and an agent's recommendation are never developer acceptance; agent-checked
-   results get `agent_passed`, never `accepted`.
+     mandatory stops; after it, developer decisions as in Manual.
+   Granted permission is kept; do not ask again.
+3. Read `.claude/skills/<skill-name>/SKILL.md` and pass feature, mode, class, current
+   subtask, approved inputs and scope. A missing skill or input: report the exact gap.
+4. Let the stage produce its result and checks; do not repeat its response.
+5. Record the result and the developer decision in state. Manual: name the next stage
+   and wait. Automatic: continue unless a mandatory stop applies.
 
-Feedback requesting a correction authorizes that return within existing scope. A
-failed check alone does not authorize changing stage or scope. Keep the same subtask;
-do not start `unity-bugfix`, create a new task, or replace the accepted plan.
+A correction request authorizes the return within existing scope; a failed check alone
+does not change stage or scope. Keep the same subtask; do not start `unity-bugfix`, a
+new task or a new plan. `unity-ui-toolkit` gives UI guidance inside the current stage
+only.
 
 ## Delegation and Models
 
 Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 
-| Role | Who | Model / effort | When |
-| --- | --- | --- | --- |
-| Coordinator, requirements, S/M planning and architecture, default implementation | main session | session model; Sonnet recommended | always |
-| Planning and architecture | `unity-planner` | sonnet / high | L and XL |
-| Delegated implementation | `unity-implementer` | sonnet / medium | large M/L/XL subtasks; by default the coordinator implements |
-| Independent review | `unity-code-reviewer` | sonnet / medium; pass effort `high` for L/XL | review stage, both modes; one reviewer per subtask round |
-| Network review pass | `unity-code-reviewer` with focus `network` | sonnet / medium | L/XL subtasks that change Fusion networking: authority, RPCs, replicated state |
-| Agent playtest | `unity-playtester` | sonnet / medium | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
-| Coverage check | `unity-acceptance` | haiku / low | M/L/XL acceptance; not for S |
-| Notion intake | `notion-requirements` | sonnet / low | requirements with a selected Notion source |
-| Notion finalization | `notion-finalizer` | sonnet / low | notion_finalization |
+| Role | Who | When |
+| --- | --- | --- |
+| Coordinator, requirements, S/M planning and architecture, default implementation | main session (session model; Sonnet recommended) | always |
+| Planning and architecture | `unity-planner` | L and XL |
+| Delegated implementation | `unity-implementer` | large M/L/XL subtasks; by default the coordinator implements |
+| Independent review | `unity-code-reviewer` (pass effort `high` for L/XL) | review stage, both modes; one reviewer per subtask round |
+| Network review pass | `unity-code-reviewer` with focus `network` | L/XL subtasks that change Fusion networking: authority, RPCs, replicated state |
+| Agent playtest | `unity-playtester` | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
+| Coverage check | `unity-acceptance` | M/L/XL acceptance; not for S |
+| Notion intake | `notion-requirements` | requirements with a selected Notion source |
+| Notion finalization | `notion-finalizer` | notion_finalization |
 
-Use Opus only when the developer asks for it in this feature; then pass it as the
-per-invocation model of `unity-planner` (XL decomposition or architecture) or ask the
-developer to switch the session model. Never escalate on your own. Record a model
-override or a substituted role in `process-history.md`.
+Subagent model and effort are set in their frontmatter. Opus only when the developer
+asks for it in this feature: as the per-invocation model of `unity-planner` or by the
+developer switching the session model; never escalate on your own.
 
-A subagent starts with an empty context. Pass it the absolute path of the stage
-`SKILL.md`, the feature/subtask IDs, mode, class and the paths of the artifacts it needs.
-`unity-planner` writes `feature-plan.md` or the subtask's `architecture.md`; the
-coordinator presents the result and records acceptance as for its own documents.
-The reviewer receives requirements, architecture, the comparison base and check
-results, but not the implementer's conclusions. The coordinator records the
-returned result in state; subagents do not write workflow state.
+A subagent starts with an empty context: pass the absolute path of the stage
+`SKILL.md`, feature/subtask IDs, mode, class and the artifact paths it needs. The
+reviewer gets requirements, architecture, the comparison base and check results, not
+the implementer's conclusions. The coordinator presents `unity-planner` documents as
+its own and records every returned result; subagents never write workflow state.
 
-## Commits
+## Records
 
-Commit per the AGENTS Git rules (one scoped local commit per subtask; Manual after
-developer diff and verification acceptance, Automatic after review with no open P0–P2) and
-record the commit in state. At completion make one final local commit of
-`.ai/features/<feature>/` (state, run card, process history, playtest scenarios), staging
-only that folder; it needs no separate request. Never push.
+Feature files live only in `.ai/features/<feature>/`: `state.yaml`, `requirements.md`,
+`feature-plan.md`, `subtasks/<subtask>/architecture.md`, `playtest/<CASE-ID>.cs`,
+`run-card.md`, and when needed `decisions.md` and `process-history.md`. Read `docs/`
+standards by section.
 
-## Rework After Manual Check
+- **State:** the [state template](templates/state.yaml) defines fields; the
+  `state-check` hook validates each edit (fix the record, never accepted results). Run
+  `node ./Tools/AI/Validate-WorkflowState.mjs <feature>` before presenting a stage
+  result or the `manual_check` list. Reference acceptance instead of copying documents;
+  record permission for the next action separately from acceptance.
+- **Decisions:** `decisions.md` from the [decision template](templates/decisions.md),
+  only for a significant accepted product or design decision.
+- **Process history:** `process-history.md` from the
+  [process history template](templates/process-history.md), created at the first
+  developer-reported instruction or response problem, avoidable return or repeated
+  correction, consequential tool blocker, mandatory stop or agreed process adjustment;
+  also a model override or substituted role. The coordinator is the only writer.
+- **Run card:** before the retrospective (or when the developer stops the run early),
+  `run-card.md` from the [run card template](templates/run-card.md), with the token
+  table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed
+  sessions; narrow with `--since` or `--session`) and the `/usage` values from the start
+  and now (ask for them). Facts only, "unknown" where missing.
 
-Developer remarks after the final developer playtest (`manual_check` in Automatic, start of
-`acceptance` in Manual) go to
-[unity-feature-rework](../unity-feature-rework/SKILL.md): record them verbatim,
-classify as defect / misread / new, repeat only affected checks.
+## Commits and Completion
 
-## Feature Files
+Commit per the AGENTS Git rules and record each commit in state. At completion make one
+final local commit of `.ai/features/<feature>/` only; it needs no separate request.
+Never push.
 
-Use only `.ai/features/<feature>/`: `state.yaml`, `requirements.md`,
-`feature-plan.md`, optional `decisions.md` and `process-history.md`,
-`subtasks/<subtask>/architecture.md`, `playtest/<CASE-ID>.cs` and `run-card.md`. Do not copy full
-artifacts into state. Read `docs/` standards by relevant sections, not whole. The
-workflow CHANGELOG records workflow changes, not feature progress.
-
-## State and Decisions
-
-Follow the compact format and field rules in the [state template](templates/state.yaml).
-The `state-check` hook validates every edit of `state.yaml`; fix reported errors in the
-record, never by changing accepted results. Before presenting a stage result or a
-`manual_check` list, run `node ./Tools/AI/Validate-WorkflowState.mjs <feature>`.
-Keep stage/subtask, accepted outcomes, brief check results and next action current.
-Add only planned subtasks; preserve their IDs. Store review dispositions and developer
-playtest observations when needed to resume and establish final coverage. For
-accepted documents, reference their acceptance basis instead of duplicating it.
-Record permission for the next action separately from acceptance of the last result.
-Store process events only in `process-history.md`.
-
-Create `decisions.md` from the [decision template](templates/decisions.md) only for a
-significant accepted product/design decision. Keep choice, reason, impact and human
-confirmation; no routine approval ledger or unaccepted options. Append stable `DEC-*`
-records, marking an old record superseded when a new accepted decision replaces it.
-
-## Process History
-
-Create `.ai/features/<feature>/process-history.md` from the
-[process history template](templates/process-history.md) only at the first significant
-process event. Record developer-reported instruction/response problems, avoidable
-returns or repeated corrections, consequential tool blockers, mandatory stops in
-Automatic and agreed process adjustments. Do not log routine commands, code edits,
-successful checks, normal approval waits or approvals recorded elsewhere.
-The coordinator is the sole writer; retrospective reads it. It is committed with the feature
-records and never published to Notion.
-
-## Notion, UI and Completion
-
-Pass selected sources and any Notion packet to the requirements stage, which owns
-Notion intake. Dispatch `notion-finalizer` only after whole-feature acceptance and an
-explicit "yes". `unity-ui-toolkit` gives UI guidance inside the current stage; it does
-not start a parallel workflow or authorize a transition.
-
-Before the retrospective, write `run-card.md` from the [run card template](templates/run-card.md)
-with the token table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the
-listed sessions; narrow with `--since` or `--session`) and the developer's `/usage`
-values; also when the developer stops the run early. Facts only, "unknown" where missing.
-
-Complete only after the planned subtasks, whole-feature acceptance, finalization or
-its explicit not-applicable result, run card, retrospective and the final records
-commit are finished. Preserve accepted development on publication failure; retry only
-the pending finalization.
+Complete only after the planned subtasks, whole-feature acceptance, Notion finalization
+or its not-applicable result, run card, retrospective and the final records commit.
+A Notion failure keeps accepted development; retry only the pending finalization.

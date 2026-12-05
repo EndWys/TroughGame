@@ -1,6 +1,6 @@
 ---
 name: unity-feature-retrospective-v2
-description: Review the completed TroughGame feature-development process and propose a few evidence-based workflow improvements or none. Run only when explicitly dispatched at the new workflow's retrospective stage or directly requested. Do not change rules, reopen implementation, publish to Notion or create reports.
+description: Review the completed TroughGame feature-development process and propose a few evidence-based workflow improvements or none. Dispatched by the feature coordinator at the retrospective stage. Do not change rules, reopen implementation, publish to Notion or create reports.
 disable-model-invocation: true
 ---
 

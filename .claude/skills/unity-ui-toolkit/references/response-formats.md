@@ -1,17 +1,9 @@
-# UI Stage Response Forms
+# UI Content Forms
 
-## Purpose and Common Envelope
-
-Use the developer's request language for rendered headings/tables/prose. These
-English forms define required content, not response language. Lead with the current
-result or concrete decision. Show applicable detail in chat; artifact links do not
-replace the proposal. Omit empty/inapplicable tables and use verified names.
-
-Every handoff ends with: **current phase/status; next action; actor; approval or
-blocking dependency**. Distinguish fact, inference, proposal, passed, failed and
-not tested. State precisely what work follows acceptance. When stopping, link the
-exact rule and quote its relevant instruction briefly. Do not ask again for an
-unchanged accepted plan.
+These tables are the UI-specific content of the host stage results (architecture,
+prototype, review and verification). The host stage's Response Standard and the
+project output style define order and form. Omit inapplicable tables; use verified
+names; show the proposal in chat, not only as a link.
 
 ## Analysis
 
@@ -20,9 +12,7 @@ unchanged accepted plan.
 | Actual region/state | Mockup/code/runtime evidence | Reason and confidence | View/template/service/resource path |
 
 Describe the intended behavior, design/source dimensions, relevant states and
-actual host. Next action is hierarchy/resource/presentation planning or a specific blocking
-clarification. For a defect, show relevant expected/actual evidence within the host
-process; do not load additional bugfix forms or start its workflow automatically.
+actual host. For a defect, show the relevant expected and actual evidence.
 
 ## Consolidated Architecture and Resources
 
@@ -43,8 +33,7 @@ viewport/row/overlay boundaries and binding points before implementation.
 
 Explain the selected pattern and actual execution chain, DI/factory ownership, hide/close policy,
 panel/scaling/adaptive choices, dynamic collection strategy and planned checks.
-Present meaningful options only. Identify one host approval covering the exact
-revision and resource decisions; next action is approved visual prototype work.
+Present meaningful options only.
 
 Only when proposing MVP, add this comparison and the exact View interface and
 Presenter signatures to the existing architecture inventory:
@@ -53,8 +42,7 @@ Presenter signatures to the existing architecture inventory:
 | --- | --- | --- | --- |
 | MVP for the actual unit | Specific properties/actions and synchronization | Reduced code/coordination or clearer interaction, with tradeoffs | Exact Presenter/View responsibilities and observable verification |
 
-Acceptance of this choice is part of the same architecture gate. Do not require
-this comparison for every ordinary MVVM window.
+Do not require this comparison for an ordinary MVVM window.
 
 ## Visual Prototype
 
@@ -65,9 +53,8 @@ context. Name mock behavior and remaining functional work.
 | --- | --- | --- | --- |
 | Actual region | Approved design | Screenshot/evidence or not rendered | Exact adjustment or accepted deviation |
 
-List used/generated resources and placeholders still requiring replacement.
-Request acceptance of this visual revision only. Explain which bindings/commands/
-lifecycle work follows; do not claim complete behavior or final diff acceptance.
+List used/generated resources and placeholders still requiring replacement. Name the
+binding, command and lifecycle work that follows; do not claim complete behavior.
 
 ## Implementation, Review and Verification
 
@@ -80,16 +67,4 @@ lifecycle work follows; do not claim complete behavior or final diff acceptance.
 | Approved visual/functional AC or original bug | Executed setup | Passed / failed / not tested + evidence | Remaining check/correction |
 
 Explain binding/input execution, cleanup, navigation and list behavior where
-changed; report audit findings and unresolved limits. Identify final host diff
-review and required Play Mode/retest as distinct decisions.
-
-## Iteration and Host Return
-
-| Feedback / New Evidence | Accepted Revision Impact | Exact Correction | Retest / Gate |
-| --- | --- | --- | --- |
-| Concrete point | Within scope or material revision | Files/elements/members | Reused evidence or new required check |
-
-On return state accepted UI outcome, current host FEAT/case/phase, decision/evidence
-references, remaining placeholder or verification work, and the next host action.
-The host owns checkpoint/commit. No UI handoff invokes Notion; retain accepted
-specification decisions locally until whole-feature finalization.
+changed; report audit findings and unresolved limits.

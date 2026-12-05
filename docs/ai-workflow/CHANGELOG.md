@@ -1,5 +1,45 @@
 # Workflow Version History
 
+## Simplification — 2026-12-05
+
+- Notion: the two Notion skills own dispatch and worker rules; `docs/notion/README.md`
+  is a short overview; `feature-integration.md`, `operation-contract.md` and
+  `documentation-standard.md` removed (Git history keeps them).
+- Invocation: AGENTS.md Skill Selection is the only owner of invocation rules; stage
+  skill descriptions say only which stage dispatches them; bugfix, refactoring and
+  coordinator keep one sentence each; the duplicate CLAUDE.md line is removed.
+- Roles: AGENTS.md lists the authorized roles; the coordinator table says when each is
+  used; model and effort live only in agent frontmatter; the README roles table is a link.
+- Mandatory stops and permission modes: listed only in the coordinator; AGENTS.md,
+  the workflow README and unity-bugfix link to it.
+- `state.yaml` template: the comment block is a field and value list (87 → 63 lines);
+  status meanings stay in the coordinator, stage-rules and verification.
+- unity-ui-toolkit: process rules (gates, approvals, bugfix, Notion, commits) removed;
+  `SKILL.md` maps UI phases to host stages; `workflow-integration.md` removed;
+  `response-formats.md` keeps only UI content tables (4,734 → 3,561 words).
+- unity-refactoring: `SKILL.md` condensed with the same task, response items and
+  permissions (844 → 559 words).
+- unity-bugfix: mode and records merged into Start and Records; acceptance and
+  delivery merged into step 5; general check and Editor rules point to AGENTS.md
+  (690 → 559 words).
+- Coordinator: Stage Route and Behavior by Mode are one table; Feature Files, State and
+  Decisions, Process History, run card and Rework are one Records section; Notion, UI
+  and Commits merged; acceptance rules owned by stage-rules are not repeated
+  (2,233 → 1,740 words).
+
+## Process Review Fixes — 2026-12-05
+
+- Coordinator asks for `/usage` values at the start and before the run card, names the session
+  model and recommends Sonnet once when Opus was not requested; reclassification goes to
+  `class_history`.
+- Manual works in `default` or `acceptEdits`; the `stage-gate` denial explains that `Assets/`
+  edits need permission to enter implementation instead of asking to change the permission mode.
+- Manual asks acceptance and the next-stage permission in one question.
+- State template comments match case owners; requirements no longer names the next stage;
+  review finding IDs are subtask-scoped; README stops include release.
+- `validate-unity.ps1 -Filter` rejects `|` alternatives (one name or prefix per run).
+- Removed the superseded `docs/notion/IMPLEMENTATION_REPORT.md` (kept in Git history).
+
 ## Pilot Fixes (enemy-count-cheat) — 2026-12-05
 
 - `stage-gate` checks only the current feature (named in the branch, else the latest updated

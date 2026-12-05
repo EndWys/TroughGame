@@ -1,41 +1,38 @@
 ---
 name: notion-feature-requirements
-description: Collect TroughGame feature requirements from selected Notion pages only when explicitly dispatched at the feature requirements stage. Read-only; never run for resume, implementation, patches or bugfixes.
+description: Read-only intake of TroughGame feature requirements from Notion pages the developer selected, at the feature requirements stage. Dispatched to the notion-requirements subagent.
 disable-model-invocation: true
 ---
 
 # Notion Feature Requirements
 
-## Invocation and Ownership
+## Dispatch
 
-Use only at `requirements` when the developer selected Notion sources, or explicitly
-requested a replacement requirements intake. A task URL elsewhere is not a trigger.
-The main agent dispatches the `notion-requirements` subagent (`.claude/agents/`) with
-this skill's absolute path, repository root, selected feature/source IDs, URLs or page titles, and specific questions.
-Use the [handoff](../../../docs/notion/operation-contract.md). No separate Notion dispatcher skill.
-The worker returns facts; it never opens `.ai/features/`, `.ai/bugs/`, code, Git or Unity.
-If delegation is unavailable, report it; the main agent does not call Notion MCP.
+Used only at `requirements` when the developer selected Notion sources or asked for a
+new intake. The requirements stage dispatches the `notion-requirements` subagent with
+this skill's absolute path, the repository root, the selected feature/source IDs, URLs
+or page titles and the specific questions. The main agent never calls Notion MCP; if
+delegation is unavailable, report `delegation_unavailable`.
 
 ## Worker Task
 
 1. Read [MCP rules](../../../docs/notion/mcp-procedure.md),
    [project binding](../../../docs/notion/project.json) and the live
    [project documentation standard](https://app.notion.com/p/3f7ad1247d5881409ce4f30510f6a1b0).
-   Use Notion MCP only. Resolve exact sources and relevant linked specifications,
-   plans, decisions and tasks; stay within the selected feature. Resolve a supplied
-   page title through bounded project search. If multiple candidates fit, return
-   their URLs for developer selection instead of choosing by guesswork.
+   Use Notion MCP only. Resolve the exact sources and their linked specifications,
+   plans, decisions and tasks; stay within the selected feature. Resolve a page title
+   through bounded project search; with several candidates, return their URLs for the
+   developer to choose instead of guessing.
 2. Collect goal, explicit requirements, exclusions, dependencies, accepted decisions,
-   task IDs, and observable acceptance criteria. Cite source URL/section for each
-   requirement. Label proposed criteria and missing or conflicting information.
-   Page statuses do not establish developer approval.
-3. Return one concise packet with sources, requirements/criteria and blocking questions.
-   Report inaccessible or incomplete material sources; do not invent their contents.
+   task IDs and observable acceptance criteria, citing source URL/section for each.
+   Label proposed criteria and missing or conflicting information. Page statuses do
+   not establish developer approval.
+3. Never open `.ai/features/`, `.ai/bugs/`, code, Git or Unity; never write to Notion,
+   claim tasks or change statuses; do not ask the developer.
 
-## Completion and Limits
+## Result
 
-Return `completed` only for a usable source-backed packet; otherwise `blocked` with
-the exact missing source/access/question. No remote writes, task claiming, status
-changes, bootstrap, automatic refresh, progress publication, schedules or polling.
-The developer agent owns the approved local contract and all later decisions.
-Resume, subtask boundaries and code changes reuse that contract without a Notion call.
+One concise packet: sources, requirements and criteria, blocking questions. Status
+`completed` only for a usable source-backed packet; otherwise `blocked` with the exact
+missing source, access or question. The local requirements accepted by the developer
+then own the contract; resume and later stages reuse it without Notion.

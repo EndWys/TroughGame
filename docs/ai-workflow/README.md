@@ -13,28 +13,28 @@ statuses); stage skills own only their specific outputs and response formats.
 | Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md) |
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
-| Notion requirements/finalization | [Notion integration](../notion/feature-integration.md) |
+| Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
 
 ## Start
 
 Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
 with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
-These skills are manual-only (`disable-model-invocation`); Claude never starts them
-from an ordinary request. Stage skills are read by the coordinator by path.
-Invocation and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
+These skills are manual-only; the coordinator reads stage skills by path. Invocation
+and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 
 ## Modes and Task Classes
 
 At the start the coordinator asks for the mode and proposes a task class; both are
 recorded in `state.yaml` (schema 2) and change only by developer command.
 
-- **Manual**: the developer accepts every stage. Permission mode `default`; under
-  `auto`/`acceptEdits` the `stage-gate` hook denies early `Assets/` edits.
+- **Manual**: the developer accepts every stage, in one answer with permission for the
+  next one.
 - **Automatic**: no "continue?" questions up to `manual_check`, where the developer
-  checks the whole feature. Mandatory stops (scope/contract change, new package or
-  `.asmdef`, unavailable Editor, repeated failures, push/PR/merge/Notion) still apply.
-  Use permission mode `acceptEdits`, or `auto` if you enable it yourself; never
-  `bypassPermissions`.
+  checks the whole feature; the coordinator's
+  [mandatory stops](../../.claude/skills/unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic)
+  still apply.
+- **Permission modes** for each workflow mode are in the coordinator's
+  [Mode and Task Class](../../.claude/skills/unity-feature-development-v2/SKILL.md#mode-and-task-class).
 - **Classes**: S (1–3 files, short route), M (one mechanism, all stages), L (several
   systems or networking; requirements always confirmed, `unity-planner` plans),
   XL (a whole game system or epic: design-document reference, milestones `MS-*` with a
@@ -46,17 +46,9 @@ misread / new by `unity-feature-rework`. Features with schema 1 state (for examp
 
 ## Roles (`.claude/agents/`)
 
-| Agent | Model / effort | Use |
-| --- | --- | --- |
-| `unity-planner` | sonnet / high | planning and architecture for L/XL; writes only those documents |
-| `unity-code-reviewer` | sonnet / medium (high for L/XL) | independent read-only review; `network` focus pass for Fusion changes in L/XL |
-| `unity-implementer` | sonnet / medium | large M/L/XL subtasks only |
-| `unity-playtester` | sonnet / medium | agent playtest at verification (scenarios per `CASE-*`, evidence, statuses); Play Mode only through `Invoke-Playtest.ps1` |
-| `unity-acceptance` | haiku / low | read-only RQ/AC coverage for M/L/XL |
-| `notion-requirements` | sonnet / low | read-only Notion intake at requirements |
-| `notion-finalizer` | sonnet / low | Notion finalization after acceptance and an explicit "yes" |
-
-Selecting a workflow authorizes only these roles. The coordinator runs on the session
+The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
+in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
+model and effort are in each agent's frontmatter. The coordinator runs on the session
 model (Sonnet recommended; a skill cannot pin it); Opus only on developer request.
 
 ## Hooks and Permissions (`.claude/`)

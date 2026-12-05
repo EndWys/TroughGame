@@ -6,7 +6,7 @@ Define read and verified-write procedures for separate Notion workers. Discover
 actual tools from the current connection; do not copy an API manual or assume another
 installation's capabilities. Use Notion MCP exclusively, not browser automation,
 web search or a separate HTTP client. Apply these rules only within the
-[two permitted feature operations](feature-integration.md).
+[two permitted feature operations](README.md).
 
 ## Reading and Preparation
 
@@ -46,5 +46,4 @@ caller handoff.
 
 ## Related Documents
 
-- [Operation contract](operation-contract.md).
-- [Notion documentation standard](documentation-standard.md).
+- [Notion and TroughGame](README.md): the two operations and the publication boundary.

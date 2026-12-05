@@ -36,6 +36,4 @@ do not duplicate rules from `AGENTS.md`, skills or `docs/` here.
 - After context compaction during a workflow, re-read the active
   `.ai/features/<feature>/state.yaml` (or `.ai/bugs/<bug>/`) and the `SKILL.md` of the
   current stage before continuing.
-- Workflow skills are manual-only: the coordinator reads stage `SKILL.md` files by path;
-  it does not invoke them through the Skill tool.
 - Use Opus-class models and high reasoning effort only when the developer asks for them.

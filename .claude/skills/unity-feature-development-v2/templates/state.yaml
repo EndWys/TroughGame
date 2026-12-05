@@ -1,6 +1,4 @@
-# V2 feature state. Set the real feature ID. Schema 1 states are upgraded only on
-# resume after the developer chooses mode and class; keep accepted results.
-# Keep current outcomes, not an event log. Optional fields appear only when needed.
+# V2 feature state. Set the real feature ID.
 schema_version: 2
 workflow: unity-feature-development-v2
 feature: null
@@ -8,6 +6,7 @@ feature: null
 mode: manual            # manual | automatic; changed only by developer command
 task_class: M           # S | M | L | XL
 mode_authorization: ''  # quote or message reference of the developer's choice
+# class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
 checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
 rework:
   round: 0
@@ -36,50 +35,29 @@ next_action:
   owner: agent
   description: Prepare requirements.
 
-# stage: requirements | planning | architecture | implementation | review |
-#        verification | manual_check | acceptance | notion_finalization |
-#        retrospective | complete
-# Overall status: in_progress | waiting_for_approval | blocked | complete
-# Result status: pending | in_progress | waiting_for_approval | blocked |
-#                complete | agent_passed | pending_developer | accepted | not_applicable
-# complete: finished agent work. agent_passed: checked by an agent (self-check or
-# independent role) in automatic mode. pending_developer: waits for the developer's
-# manual check. accepted requires the developer's decision only.
-# not_applicable requires an actual applicability basis, not a missing result.
-# Result records may add source and a short summary. source identifies the actual
-# result/acceptance section, available message reference or attributed exact quote.
-# A document's existence alone is not proof that its content was accepted.
+# Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
+# verification Case Owners). Keep current outcomes, not an event log; optional fields
+# only when needed; no snapshots, copied documents or histories.
+# stage: requirements | planning | architecture | implementation | review | verification |
+#        manual_check | acceptance | notion_finalization | retrospective | complete
+# status: in_progress | waiting_for_approval | blocked | complete
+# results.*.status: pending | in_progress | waiting_for_approval | blocked | complete |
+#        agent_passed | pending_developer | accepted | not_applicable (with its basis)
+# results.*: optional source (message reference or exact quote) and short summary.
+# blocker: optional reason and action needed. next_action.owner: agent | developer;
+#        next_action.authorization: the developer instruction covering an agent action.
 
-# After the plan, add one subtasks.<FEAT-ID> mapping per planned subtask:
-# architecture: {status: pending}
-# implementation: {status: pending}
-# review: {status: pending, round: 0}
-# verification: {status: pending}
-# checks: []
-# Keep task outcome/scope/dependencies in feature-plan.md, not in this mapping.
-
-# Optional records within a subtask, only as facts become available:
-# - checks entries: name, status (passed/failed/not_run/unavailable), source if any.
-# - review.findings.<finding-ID>: summary, severity (P0-P3), decision
-#   (pending/fix/reject/defer), solution (short correction), status
-#   (open/fixed/rejected/deferred), source. No full code proposals or copied responses.
-# - verification.cases.<CASE-ID>: owner (agent: pass/fail criteria the agent observes;
-#   developer: feel, UI readability, keyboard/mouse, visuals, audio; missing = developer),
-#   expected, actual, status (pending/pending_developer/agent_passed/agent_failed/
-#   inconclusive/passed/failed), input_level (I1/I2/I3) and evidence for agent results,
-#   source of the result; criteria IDs for coverage. Agent cases close with agent_passed;
-#   developer cases wait as pending_developer for the final developer playtest; passed
-#   only from the developer's result.
-# - base_commit: actual comparison commit when known; commit: actual local commit.
-# Do not claim missing evidence, reviewed changes or developer confirmation.
-
-# rework (after manual_check): round, and remarks.<RW-ID>: quote (verbatim),
-# class (defect/misread/new), status (open/fixed/confirmed/split), affected checks.
-
-# Optional top-level blocker: concise reason and action needed to unblock.
-# next_action.owner: agent | developer
-# For an authorized agent action, add next_action.authorization with the developer
-# instruction/reference covering that action. Retain valid permission on resume.
-# Accepted content and permission to enter the next stage are separate facts.
-# Waiting for permission: owner is developer; description names the requested action.
-# No repository snapshots, stash lists, full requirements, histories or extra indexes.
+# subtasks.<FEAT-ID>, one per planned subtask:
+#   architecture: {status: pending}
+#   implementation: {status: pending}
+#   review: {status: pending, round: 0}
+#   verification: {status: pending}
+#   checks: []            # name, status (passed | failed | not_run | unavailable), source
+#   base_commit, commit   # actual commits, when known
+#   review.findings.<ID>: summary, severity (P0-P3), decision (pending | fix | reject |
+#       defer), solution, status (open | fixed | rejected | deferred), source
+#   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
+#       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
+#       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
+#       status (open | fixed | confirmed | split), affected checks

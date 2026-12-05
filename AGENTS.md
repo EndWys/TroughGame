@@ -32,21 +32,17 @@ The coordinator skill owns stage routing, task classes (S/M/L/XL), models and st
 
 - **Manual**: stop for developer acceptance after every stage.
 - **Automatic**: proceed without "continue?" questions up to the developer manual
-  check; stop only on the coordinator's mandatory stop list (scope or contract change,
-  new package or `.asmdef`, unavailable Editor, repeated check or review failure,
-  push/PR/merge/release/Notion).
+  check; stop only on the coordinator's
+  [mandatory stop list](.claude/skills/unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic).
 
 ## Authorized Subagents
 
-Selecting a feature or bugfix workflow authorizes these roles (defined in
-`.claude/agents/`); each follows the skill it is given by path:
-
-- `unity-planner`: planning and architecture documents for class L/XL.
-- `unity-code-reviewer`: independent read-only review of a subtask.
-- `unity-playtester`: independent agent playtest of a subtask in the connected Editor.
-- `unity-implementer`: large subtasks only; by default the coordinator implements.
-- `unity-acceptance`: read-only RQ/AC coverage check against facts.
-- `notion-requirements`, `notion-finalizer`: the only callers of Notion MCP.
+Selecting a feature or bugfix workflow authorizes only the roles defined in
+`.claude/agents/`: `unity-planner`, `unity-code-reviewer`, `unity-playtester`,
+`unity-implementer` (large subtasks; by default the coordinator implements),
+`unity-acceptance`, and `notion-requirements`/`notion-finalizer` (the only callers of
+Notion MCP). Each follows the skill it is given by path; the coordinator decides when
+each is used.
 
 A reviewer receives requirements, architecture, the comparison base and check
 results, not the implementer's conclusions.
@@ -66,7 +62,7 @@ results, not the implementer's conclusions.
 - Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md)
   and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
   Use the Notion subagents; the main agent never calls Notion MCP. Follow
-  [integration rules](docs/notion/feature-integration.md); do not publish process history
+  [Notion rules](docs/notion/README.md); do not publish process history
   or invoke Notion for intermediate changes.
 
 Preserve existing feature/bug records; do not silently migrate or restart them.

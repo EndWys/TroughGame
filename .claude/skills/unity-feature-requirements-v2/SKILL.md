@@ -1,6 +1,6 @@
 ---
 name: unity-feature-requirements-v2
-description: Prepare and obtain developer acceptance of a TroughGame feature's behavior, scope and acceptance criteria. Run only when explicitly dispatched at the new workflow's requirements stage or directly requested by the developer. Read project facts as needed, but do not design architecture or start other stages.
+description: Prepare and obtain developer acceptance of a TroughGame feature's behavior, scope and acceptance criteria. Dispatched by the feature coordinator at the requirements stage. Read project facts as needed, but do not design architecture or start other stages.
 disable-model-invocation: true
 ---
 
@@ -57,7 +57,7 @@ access blocks source-dependent work. Local documents and developer text need no 
 2. Requirements: each `RQ-*`, its behavior or constraint and source. *(S)*
 3. Acceptance criteria: each `AC-*`, the observable condition and related `RQ-*`. *(S)*
 4. Scope boundaries, dependencies and blocking questions, if any. *(S)*
-5. The decision requested and the proposed next stage, `planning`. *(S)*
+5. The acceptance decision requested. *(S)*
 
 No implementation inventories, architecture options, invented estimates or raw
 source dumps.

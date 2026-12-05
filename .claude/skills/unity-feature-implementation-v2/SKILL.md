@@ -1,6 +1,6 @@
 ---
 name: unity-feature-implementation-v2
-description: Implement one agreed TroughGame subtask from its accepted architecture and report actual changes and technical checks. Run only when explicitly dispatched at the new workflow's implementation stage or directly requested. Do not redesign, start review/acceptance or create workflow reports.
+description: Implement one agreed TroughGame subtask from its accepted architecture and report actual changes and technical checks. Dispatched by the feature coordinator at the implementation stage. Do not redesign, start review/acceptance or create workflow reports.
 disable-model-invocation: true
 ---
 
@@ -47,7 +47,8 @@ Run the AGENTS checks: strict architecture validation and `git diff --check`;
 runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the
 relevant tests: EditMode for logic, PlayMode for Unity runtime behavior, filtered to
-the change. Add regression tests where they meaningfully protect it. Keep actual
+the change (`-Filter` takes one test name or namespace prefix; run once per filter).
+Add regression tests where they meaningfully protect it. Keep actual
 outcomes for the coordinator's state; automated tests do not replace the developer's
 playtest.
 

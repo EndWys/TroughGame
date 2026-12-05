@@ -1,6 +1,6 @@
 ---
 name: unity-feature-review-v2
-description: Review one implemented TroughGame subtask against accepted requirements, architecture and project rules, then obtain developer diff acceptance. Run only when explicitly dispatched at the new workflow's review stage or directly requested. Do not fix code, create reports or start another stage.
+description: Review one implemented TroughGame subtask against accepted requirements, architecture and project rules, then obtain developer diff acceptance. Dispatched by the feature coordinator at the review stage. Do not fix code, create reports or start another stage.
 disable-model-invocation: true
 ---
 
@@ -52,7 +52,7 @@ recipient scope and late-join/reconnect behavior; findings share the subtask's I
 
 1. **Review result:** one line with the number of proposed corrections. *(S)*
 2. **Findings:** a table of ID, type, severity, short problem with a file/line or
-   asset reference, ordered by severity. IDs are feature-scoped (`FEAT-01-REV-001`),
+   asset reference, ordered by severity. IDs are subtask-scoped (`FEAT-01-REV-001`),
    stable across rounds and never reused; no fixes in this table. *(S)*
 3. **Proposed solutions:** for each ID, current → proposed behavior, entities to
    change, the changed call chain as `Object/Class.Method()` — role where it changes,

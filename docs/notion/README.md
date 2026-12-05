@@ -1,17 +1,18 @@
 # Notion and TroughGame
 
-## Two Explicit Skills
+Notion holds the game specification and the task board. The feature workflow touches
+it at exactly two points, each through its own subagent:
 
-| Skill | Invocation |
-| --- | --- |
-| [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | Selected Notion sources at feature requirements intake; read-only |
-| [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | Whole-feature acceptance, before retrospective; exact statuses and concise decisions |
+| Point | Skill | Subagent | Work |
+| --- | --- | --- | --- |
+| `requirements`, Notion sources selected | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | `notion-requirements` | read-only intake |
+| `notion_finalization`, after whole-feature acceptance and an explicit "yes" | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | `notion-finalizer` | task/feature statuses and short accepted deltas |
 
-Implicit invocation is disabled. No separate Notion dispatcher, progress publication, bugfix operation,
-automatic refresh, scheduler or mandatory journal helper remains.
-Main agents dispatch the `notion-requirements` or `notion-finalizer` subagent only at these
-two points. No Notion operation
-is required for code edits, patches, accepted subtasks or routine resume.
+The main agent never calls Notion MCP (`notion-guard` enforces it). Resume, planning,
+implementation, review, tests, bugfixes and retrospectives never call Notion; workflow
+progress is never published. A separate explicit Notion request from the developer is
+a separate task and does not widen these two points. Local architecture, code and
+asset standards keep authority over anything a Notion page says.
 
 ## Connection
 
@@ -23,17 +24,16 @@ claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user
 ```
 
 Then sign in through `/mcp` (OAuth). The inline `mcpServers` entry in the Notion agents'
-frontmatter alone gave the agents no `mcp__notion__*` tools (checked 2026-12-04). The user-scope
-server also exposes Notion tools to the main session and to other projects; in this
-repository `notion-guard` denies them to the main session and limits `notion-requirements`
-to search and fetch.
+frontmatter alone gave the agents no `mcp__notion__*` tools (checked 2026-12-04). The
+user-scope server also exposes Notion tools to the main session; in this repository
+`notion-guard` denies them there and limits `notion-requirements` to search and fetch.
 
-## Rules
+## Worker References
 
-- [Integration and publication boundary](feature-integration.md).
-- [Small worker handoff](operation-contract.md).
-- [Notion MCP procedure](mcp-procedure.md).
-- [Live project documentation standard](documentation-standard.md).
-- [Static project IDs](project.json), verified live only as needed by the worker.
+- [Notion MCP procedure](mcp-procedure.md): reading, verified writes, recovery.
+- [Static project IDs](project.json), verified live only as needed.
+- The live [project documentation standard](https://app.notion.com/p/3f7ad1247d5881409ce4f30510f6a1b0)
+  governs Notion content language, structure and presentation; it does not authorize
+  extra operations.
 
-This tooling change does not edit Notion pages or repair historical remote content.
+The retired 2026-10-12 integration and its documents are in Git history only.

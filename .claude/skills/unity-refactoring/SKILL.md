@@ -1,99 +1,72 @@
 ---
 name: unity-refactoring
-description: Investigate a TroughGame refactoring problem or assess the developer's proposed plan and agree a concrete solution. Run only when the developer explicitly invokes this skill or starts its refactoring process. Never start automatically from code smells, review findings or feature/UI work.
+description: Investigate a TroughGame refactoring problem or assess the developer's proposed plan and agree a concrete solution. Manual-only, started by /unity-refactoring.
 disable-model-invocation: true
 argument-hint: "[problem or proposed plan]"
 ---
 
 # Manual Refactoring
 
-## Invocation and Scope
-
-Start only when the developer names `/unity-refactoring`, requests this skill, or
-explicitly starts its refactoring process. A problem report, proposed plan, review
-finding or generic improvement request alone does not invoke it. Continue the same
-manually authorized process across feedback/resume without repeated invocation.
-Feature, UI and bugfix workflows must not automatically load or dispatch this skill.
-
-The primary result is an agreed refactoring solution. Proposal acceptance alone
-does not authorize implementation. Preserve the intended observable behavior and
-identify any requested behavior change separately for an explicit developer decision.
+Invocation follows [AGENTS.md](../../../AGENTS.md) Skill Selection; once started,
+continue the same process across feedback and resume. The result is an agreed
+refactoring solution. Accepting it does not authorize implementation. Intended
+observable behavior is preserved; a requested behavior change is a separate developer
+decision.
 
 ## Task
 
-1. Establish the developer's problem, desired improvement, affected area and behavior
-   or contracts that must remain unchanged. Treat the explanation as the starting
-   point; distinguish the reported symptom, a suggested cause and confirmed evidence.
-2. Inspect the relevant implementation, callers, dependencies and current Git changes.
-   Include Unity assets, initialization or serialization boundaries when affected.
-   Follow AGENTS and applicable project standards. Keep research focused on the
-   problem and its consequences rather than surveying unrelated systems.
-   If the developer supplied a plan, assess its feasibility, benefit, compatibility
-   and missing details through focused inspection. Reuse sound decisions; explain
-   concrete faults or necessary corrections instead of automatically endorsing it
-   or restarting a broad investigation.
-3. Ask focused questions about consequential information inspection cannot establish.
-   Continue useful independent research while answers are pending. Resolve uncertain
-   goals, ownership, compatibility and tradeoffs before presenting a solution as ready.
-   If evidence needs a diagnostic experiment, explain its scope and distinguishing
-   outcomes; obtain permission for changes or probes not already authorized.
-   Research is sufficient when the mechanism is supported, scope/invariants are clear,
-   the proposal is feasible and no unresolved choice blocks its implementation.
-4. Choose proportionate transformations using the local [technique guide](references/techniques.md).
-   Prefer established technique names and explain their application to this code.
-   Several techniques may form one solution. A custom transformation is allowed;
-   describe it plainly and do not invent a canonical technique name.
-   Name a design pattern only when it helps explain the resulting structure and
-   solves a concrete need. Explain its benefit; no separate pattern is a valid result.
-5. Present the concrete proposal below and refine it from developer feedback.
-   Keep the same problem and proposal rather than creating numbered report files.
-   Readiness requires the research criteria above; agreement requires the developer's
-   actual decision. Do not infer either from silence or from naming a technique.
+1. Establish the problem, the desired improvement, the affected area and the behavior
+   or contracts that must not change. Separate the reported symptom, a suggested cause
+   and confirmed evidence.
+2. Inspect the relevant implementation, callers, dependencies and current Git changes,
+   including Unity assets, initialization or serialization boundaries when affected.
+   Stay on the problem and its consequences. A developer plan is assessed for
+   feasibility, benefit, compatibility and gaps: reuse sound decisions, name concrete
+   faults, neither endorse it blindly nor restart a broad investigation.
+3. Ask focused questions only about what inspection cannot establish, and keep
+   researching meanwhile. A diagnostic probe or change not already authorized needs
+   permission. Research is sufficient when the mechanism is supported, scope and
+   invariants are clear, the proposal is feasible and no open choice blocks it.
+4. Choose proportionate transformations from the [technique guide](references/techniques.md),
+   by their established names; describe a custom transformation plainly without
+   inventing a name. Name a design pattern only when it explains the resulting
+   structure and solves a concrete need.
+5. Present the proposal and refine the same proposal from feedback. Agreement is the
+   developer's actual decision, never silence or the mention of a technique.
 
 ## Response Standard
 
-Use the developer's language. For a ready proposal, present these items in order:
+For a ready proposal, in order:
 
-1. **Problem.** State the actual mechanism, evidence and development difficulty it
-   creates. Name relevant entities or methods; link locations where useful.
-2. **Goal and preserved behavior.** Explain the intended structural improvement and
-   the observable results, public contracts or data compatibility to preserve.
-3. **Techniques and pattern.** Name the selected techniques, where they apply and
-   why they fit. Identify any custom transformation. Name and justify the design
-   pattern if used, otherwise state that none is needed. When the developer supplied
-   a plan, explain whether it fits and which corrections or details are necessary.
-4. **Concrete solutions.** Use a numbered list of distinct changes in execution
-   order, not a table or continuous block of prose. Give each item a short action
-   title and explain the entities/methods/responsibilities/dependencies being changed,
-   current → proposed organization or logic, and how it resolves the problem.
-   Include a key call chain when it changes and a focused code/pseudocode fragment
-   when it clarifies the transformation. Label proposed code and APIs. Keep this
-   detail under the relevant numbered item. Explain dependencies on earlier items;
-   split substantial work into coherent parts suitable for developer review.
-   Do not add a separate execution-order section or invent detail for trivial edits.
-5. **Result verification.** State concrete signs that the refactoring goal is met
-   and how preservation of behavior will be checked. Select relevant inspections,
-   tests, scenarios or measurements; do not prescribe every check for every change.
-   Describe planned checks as planned, not as executed results.
-6. **Developer decision.** Request acceptance/corrections to the exact solution and
-   identify remaining choices if any. Distinguish accepting the proposal from
-   authorizing implementation; preserve an implementation instruction already given.
+1. **Problem:** the mechanism, its evidence and the development difficulty, with
+   entity/method names and links.
+2. **Goal and preserved behavior:** the structural improvement and the observable
+   results, public contracts or data compatibility to keep.
+3. **Techniques and pattern:** what applies where and why; a custom transformation;
+   the pattern or "none needed"; for a developer plan, whether it fits and what to
+   correct.
+4. **Concrete solutions:** a numbered list in execution order. Each item: a short
+   action title; current → proposed organization of the entities, methods,
+   responsibilities or dependencies; how it resolves the problem; a changed call chain
+   or a short labeled code/pseudocode fragment when it clarifies; dependencies on
+   earlier items. Split large work into reviewable parts; no invented detail for
+   trivial edits.
+5. **Result verification:** signs that the goal is met and the planned checks of
+   preserved behavior (only relevant ones, described as planned).
+6. **Developer decision:** accept or correct the exact solution; remaining choices;
+   implementation is a separate permission.
 
-When evidence or answers are still missing, report the established facts and focused
-questions/next investigation instead of filling a complete proposal with assumptions.
+Without enough evidence, report the established facts, the focused questions and the
+next investigation instead of a proposal built on assumptions.
 
-## Output and Further Work
+## Output and Implementation
 
-Deliver the proposal in chat. No state YAML, report, template, journal or script is
-required. Create a working document only if the developer requests one; update that
-same document on feedback. Temporary tool evidence belongs in ignored `.ai/evidence/`.
-Do not invoke feature/bugfix workflows, Notion or subagents as part of this process.
-When manually invoked within an active feature, preserve its scope and host gates;
-return the proposal to that host without creating another FEAT or workflow state.
+The proposal lives in chat; create a working document only on request and update that
+same document. Temporary evidence goes to ignored `.ai/evidence/`. No workflow state,
+reports, Notion or subagents. Inside an active feature, keep its scope and return the
+proposal to that feature without a new FEAT or state.
 
-If the developer separately authorizes implementation, apply the agreed numbered
-changes within scope, preserve unrelated work and run the agreed applicable checks.
-Follow project Unity integration rules where relevant. A material change to the
-solution returns to the developer before that edit. Report actual changes, achieved
-improvement and verification results/limits; obtain the applicable diff/retest
-acceptance. This skill grants no automatic commit, push, merge or release permission.
+After a separate implementation permission, apply the agreed numbered changes within
+scope, run the applicable checks and report actual changes, the achieved improvement
+and verification results. A material change to the solution goes back to the
+developer before that edit. Commit, push and merge follow [AGENTS.md](../../../AGENTS.md).
