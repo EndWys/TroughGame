@@ -1,5 +1,23 @@
 # Workflow Version History
 
+## CI for Pull Requests — 2026-12-05
+
+- GitHub Actions workflow `Workflow checks` runs on every PR into `main` (and by hand):
+  hook and state tests, `Validate-WorkflowState` (no state files is not an error),
+  `Test-WorkflowTools`, `Validate-Architecture -Mode Strict` and `git diff --check` of the
+  PR. Unity compilation and tests stay local in the connected Editor.
+
+## Spike Track — 2026-12-05
+
+- New manual-only skill `unity-spike`: a standalone, lightweight process for one
+  question (feasibility, tool, technique, feel), separate from feature and bugfix
+  workflows. One stop for the frame, a usage budget read with `get_usage`, compile as
+  the only required check, no reviews or state, a report in `.ai/spikes/<id>/spike.md`.
+- Spike branches (`spike/<task-id>-<name>`, git-flow type `spike`) are pushed for
+  reference and never get a PR into `main`; `guard` denies `gh pr create` from them
+  (`--head`, `-H` in any form, or the current branch; allowed when Git cannot name it).
+  A follow-up task cites the report in its requirements and rebuilds the result.
+
 ## Notion Agents Without Inline MCP Servers — 2026-12-05
 
 - `notion-requirements` and `notion-finalizer` drop the inline `mcpServers` entry, which

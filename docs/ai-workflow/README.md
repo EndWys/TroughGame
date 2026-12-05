@@ -11,6 +11,7 @@ statuses); stage skills own only their specific outputs and response formats.
 | New feature | [unity-feature-development-v2](../../.claude/skills/unity-feature-development-v2/SKILL.md) |
 | Rework after manual check | [unity-feature-rework](../../.claude/skills/unity-feature-rework/SKILL.md) (dispatched by the coordinator or bugfix) |
 | Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md) |
+| Spike (one question, no code for `main`) | [unity-spike](../../.claude/skills/unity-spike/SKILL.md) |
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
@@ -20,7 +21,9 @@ statuses); stage skills own only their specific outputs and response formats.
 ## Start
 
 Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
-with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
+with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`, a spike with `/unity-spike <question>`.
+A spike is a separate lightweight process: no stages or reviews, a usage budget, a
+report in `.ai/spikes/`; its branch is pushed for reference and never gets a PR.
 The feature and bugfix workflows create their branch from `origin/main` themselves and,
 after the developer's "yes", push it and open a PR into `main`; merge stays with the
 developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation
@@ -92,6 +95,10 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.
+- `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
+  hook and state tests, workflow state files, workflow tool checks, architecture rules
+  (Strict) and `git diff --check` of the PR. Unity compilation and tests need the Editor and
+  stay local; CI does not replace `validate-unity.ps1`.
 - Plugin `unity@unity-agent-plugin` (user scope): skill `unity:using-unity` with sub-skills
   `unity-cli`, `unity-pipeline` and `create-ui` (UI Toolkit part).
 

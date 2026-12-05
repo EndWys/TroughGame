@@ -33,6 +33,11 @@ function run(name, input) {
   }
   return { decision, ctx, err: r.stderr.trim(), out: r.stdout.trim() };
 }
+// A Git repository on a spike branch, for `gh pr create` without --head (the guard reads the current branch).
+const SPIKE_REPO = fs.mkdtempSync(path.join(os.tmpdir(), 'trough-spike-'));
+const NO_REPO = fs.mkdtempSync(path.join(os.tmpdir(), 'trough-norepo-'));
+spawnSync('git', ['init', '-q', '-b', 'spike/tg-99-x', SPIKE_REPO]);
+spawnSync('git', ['-C', SPIKE_REPO, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x']);
 const sh = (command, extra = {}, tool = 'Bash') => ({ hook_event_name: 'PreToolUse', tool_name: tool, cwd: ROOT, tool_input: { command }, ...extra });
 const file = (tool, p, extra = {}) => ({ hook_event_name: 'PreToolUse', tool_name: tool, cwd: ROOT, tool_input: { file_path: p }, ...extra });
 const mcp = (tool, agent) => ({ hook_event_name: 'PreToolUse', tool_name: tool, cwd: ROOT, tool_input: {}, ...(agent ? { agent_type: agent } : {}) });
@@ -84,6 +89,13 @@ const cases = [
   ['guard', 'allow', sh('gh pr view -R o/r 12')],
   ['guard', 'allow', sh('gh pr create --base main --head feature/x --title t --body-file b.md')],
   ['guard', 'allow', sh('gh pr comment 12 --body-file r.md')],
+  ['guard', 'deny', sh('gh pr create --base main --head spike/tg-15-net --title t --body-file b.md')],
+  ['guard', 'deny', sh('gh pr create -H spike/x -B main -t t')],
+  ['guard', 'deny', sh('gh pr create --head=EndWys:spike/x --base main')],
+  ['guard', 'allow', sh('gh pr create -H tooling/tg-14-x -B main -t t')],
+  ['guard', 'deny', sh('gh pr create -Hspike/x -B main')],
+  ['guard', 'deny', sh('gh pr create --base main --title t', { cwd: SPIKE_REPO })],
+  ['guard', 'allow', sh('gh pr create --base main --title t', { cwd: NO_REPO })],
   // asset-guard
   ['asset-guard', 'deny', file('Edit', `${R}/Assets/Scenes/Main.unity`)],
   ['asset-guard', 'deny', file('Write', `${R}/Assets/Prefabs/Player.prefab`)],
@@ -345,7 +357,7 @@ for (const [desc, feats, h, input, want] of stateful) {
   const ok = typeof want === 'function' ? want(r) : r.decision === want;
   if (!ok) { fail++; console.log(`FAIL ${h} (${desc}): got ${r.decision} ${r.ctx} ${r.err}`); }
 }
-fs.rmSync(ROOT, { recursive: true, force: true });
+for (const d of [ROOT, SPIKE_REPO, NO_REPO]) fs.rmSync(d, { recursive: true, force: true });
 fail += stateFail;
 const total = cases.length + stateful.length + stateCases.length + 1;
 console.log(fail ? `${fail}/${total} hook and state cases failed` : `All ${total} hook and state cases passed`);
