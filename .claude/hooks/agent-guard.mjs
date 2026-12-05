@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse (Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit), by agent_type:
-// - unity-code-reviewer, unity-acceptance: read-only; no file writes (temp dir only), no Git or asset changes.
+// - unity-code-reviewer, unity-pr-reviewer, unity-acceptance: read-only; no file writes (temp dir only),
+//   no Git or asset changes, `gh` only for read-only queries.
 // - notion-finalizer: may write only a recovery receipt under .ai/notion/operations/.
 // - unity-implementer: no commits/branch changes and no writes to workflow state (.ai/features, .ai/bugs).
 // - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only.
@@ -9,7 +10,7 @@
 // The main session and other agents are not affected. A safety net, not a sandbox.
 import { readStdin, deny, exe, resolveFrom, redirectTargets, under, rel, TEMP_DIRS, ROOT, walkCommand, parseGit, agentName } from './lib/shell.mjs';
 
-const READ_ONLY = new Set(['unity-code-reviewer', 'unity-acceptance']);
+const READ_ONLY = new Set(['unity-code-reviewer', 'unity-pr-reviewer', 'unity-acceptance']);
 const RECEIPTS = `${ROOT}/.ai/notion/operations`;
 const inTemp = (p) => TEMP_DIRS.some((t) => under(p, t)) && !under(p, ROOT);
 
@@ -30,11 +31,22 @@ function gitWrite(tok, dir, set) {
   return null;
 }
 
+// gh queries a read-only agent may run: `gh pr view|diff|checks|list|status`, `gh repo view`, `gh auth status`.
+const GH_READ = { pr: new Set(['view', 'diff', 'checks', 'list', 'status']), repo: new Set(['view']), auth: new Set(['status']) };
+function ghWrite(name, args) {
+  if (name !== 'gh') return null;
+  const words = args.filter((a) => !a.startsWith('-'));
+  if (args.includes('--version') || args.includes('--help')) return null;
+  const [group, sub] = words;
+  return GH_READ[group]?.has(sub) ? null : `gh ${[group, sub].filter(Boolean).join(' ')} may write to GitHub`;
+}
+
 function readOnlyShell(cmd, cwd) {
   for (const t of redirectTargets(cmd)) if (!inTemp(resolveFrom(cwd, t))) return `redirect to ${t}`;
   return walkCommand(cmd, cwd, (tok, dir) => {
     const name = exe(tok[0]); const args = tok.slice(1);
     const g = gitWrite(tok, dir, GIT_WRITE); if (g) return `${g} changes Git state`;
+    const gh = ghWrite(name, args); if (gh) return gh;
     if ((name === 'sed' || name === 'perl') && args.some((a) => /^-[a-z]*i/.test(a) || a.startsWith('--in-place'))) return `${name} -i edits files`;
     if (SH_WRITE.has(name) || PS_WRITE.has(name)) {
       const bad = args.filter((a) => !a.startsWith('-')).find((p) => !inTemp(resolveFrom(dir, p)));

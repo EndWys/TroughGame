@@ -27,6 +27,8 @@ At the start of a new feature ask once, in one AskUserQuestion round:
   `automatic` (proceed without "continue?" questions up to `manual_check`).
 - **Task class**: propose one from the signals below with a one-line reason; the
   developer confirms. The highest matching signal decides.
+- **Task ID** for the branch name (the Notion task number, for example `tg-13`), unless
+  the request already gives it.
 
 | Class | Signals | Route |
 | --- | --- | --- |
@@ -100,15 +102,18 @@ Stop, record the blocker and ask the developer when any of these occurs:
 - checks still fail after 2 fix attempts, or open P0–P2 remain after 2 review rounds;
 - an agent playtest reports `project_changed` (exit 7);
 - UI without a design source;
-- push, PR, merge, release or any Notion write;
+- push or PR without the developer's explicit "yes"; merge, release or any Notion write;
 - a developer checkpoint from `checkpoints`.
 
 ## Dispatch and Transitions
 
 1. Identify the feature and stage from the developer's instruction and local records.
-   New feature: copy the [state template](templates/state.yaml) to
-   `.ai/features/<feature>/state.yaml` with ID, mode, class and authorization. Resume:
-   read state and only the artifacts the stage needs; do not replay accepted work.
+   New feature: after the mode and class answer, create the branch with
+   [git-flow Start](../git-flow/SKILL.md#start), then copy the
+   [state template](templates/state.yaml) to `.ai/features/<feature>/state.yaml` with
+   ID, mode, class, authorization and `git`. Resume: switch to the branch in
+   `git.branch` if needed, read state and only the artifacts the stage needs; do not
+   replay accepted work.
 2. Permission to enter the stage:
    - Manual: the initial invocation permits requirements; later permission must name the
      next stage or clearly authorize continuing. Ask in one question with the options
@@ -142,6 +147,7 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Coverage check | `unity-acceptance` | M/L/XL acceptance; not for S |
 | Notion intake | `notion-requirements` | requirements with a selected Notion source |
 | Notion finalization | `notion-finalizer` | notion_finalization |
+| Pull request review | `unity-pr-reviewer` | after the PR is created by git-flow publish |
 
 Subagent model and effort are set in their frontmatter. Opus only when the developer
 asks for it in this feature: as the per-invocation model of `unity-planner` or by the
@@ -184,8 +190,14 @@ standards by section.
 
 Commit per the AGENTS Git rules and record each commit in state. At completion make one
 final local commit of `.ai/features/<feature>/` only; it needs no separate request.
-Never push.
+
+The whole-feature acceptance question also asks whether to publish the branch. With
+the developer's "yes", after the final records commit run
+[git-flow Publish](../git-flow/SKILL.md#publish): push, PR into `main` and the
+independent PR review; then present the PR URL and the review result. Without it, stop
+with the branch local. Merge is always the developer's.
 
 Complete only after the planned subtasks, whole-feature acceptance, Notion finalization
-or its not-applicable result, run card, retrospective and the final records commit.
-A Notion failure keeps accepted development; retry only the pending finalization.
+or its not-applicable result, run card, retrospective and the final records commit;
+publication follows and does not reopen the feature. A Notion failure keeps accepted
+development; retry only the pending finalization.

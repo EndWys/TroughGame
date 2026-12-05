@@ -13,9 +13,10 @@ the same bug across turns; the developer can return to other work at any time.
 
 ## Start and Records
 
-At start ask once for the mode (Manual or Automatic) and record it with the developer's
-quote; it changes only by developer command. Standalone: one short
-`.ai/bugs/<bug-id>/case.md` (mode, expected/actual, cause and evidence, agreed action,
+At start ask once for the mode (Manual or Automatic) and the task ID, and record them
+with the developer's quote; the mode changes only by developer command. Standalone:
+create the branch with [git-flow Start](../git-flow/SKILL.md#start) (type `bugfix`),
+then one short `.ai/bugs/<bug-id>/case.md` (mode, expected/actual, cause and evidence, agreed action,
 changes, verification); no state YAML. Embedded in a feature (manually requested):
 reuse the feature's artifacts and its bug case; never a new FEAT or duplicate state,
 evidence or checkpoints. On resume keep the existing case, state and approvals as they
@@ -49,7 +50,8 @@ reports.
    results with limits. The developer accepts the diff; a developer retest is needed
    only when the defect concerns feel or something the agent cannot observe, otherwise
    the developer accepts the agent evidence. A failed retest returns to step 1.
-   Standalone: then one scoped local commit (AGENTS.md Git). Embedded: return to the same
+   Standalone: then one scoped local commit (AGENTS.md Git); the same question asks
+   whether to publish, and with "yes" run [git-flow Publish](../git-flow/SKILL.md#publish). Embedded: return to the same
    feature subtask under its gates; commits belong to the feature. A developer
    instruction to fix and continue already authorizes that return.
 

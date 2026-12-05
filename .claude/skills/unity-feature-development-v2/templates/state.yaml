@@ -8,6 +8,10 @@ task_class: M           # S | M | L | XL
 mode_authorization: ''  # quote or message reference of the developer's choice
 # class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
 checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
+git:
+  branch: null          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
+  base: null            # origin/main commit the branch started from
+  # pr: 'https://github.com/<owner>/<repo>/pull/<n>'  # after git-flow publish
 rework:
   round: 0
 

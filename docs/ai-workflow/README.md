@@ -14,12 +14,16 @@ statuses); stage skills own only their specific outputs and response formats.
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
+| Branch, push and PR | [git-flow](../../.claude/skills/git-flow/SKILL.md) (`/git-flow start`, `/git-flow publish`; also run by the coordinator and bugfix) |
+| Pull request review | [unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md) (`unity-pr-reviewer`; review criteria in the [Review Standard](review-standard.md)) |
 
 ## Start
 
 Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
 with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
-These skills are manual-only; the coordinator reads stage skills by path. Invocation
+The feature and bugfix workflows create their branch from `origin/main` themselves and,
+after the developer's "yes", push it and open a PR into `main`; merge stays with the
+developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation
 and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 
 ## Modes and Task Classes
@@ -54,11 +58,11 @@ model (Sonnet recommended; a skill cannot pin it); Opus only on developer reques
 ## Hooks and Permissions (`.claude/`)
 
 `settings.json` allows the validators, `dotnet build` and read-only Git, and denies
-push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
+push to `main`, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 
 | Hook | Rule |
 | --- | --- |
-| `guard` | blocks push, pull, merge, rebase, `reset --hard`, force flags, hook bypass |
+| `guard` | allows only `git push [-u] origin <branch>` to a non-main branch; blocks pull, merge, rebase, `reset --hard`, force flags, hook bypass, `gh pr merge` and PR approval |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
 | `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |

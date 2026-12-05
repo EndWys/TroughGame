@@ -1,5 +1,22 @@
 # Workflow Version History
 
+## Git Flow and Pull Request Review — 2026-12-05
+
+- New skill `git-flow`: `start` creates `<type>/<task-id>-<name>` from `origin/main`;
+  `publish` pushes the branch, opens a PR into `main` from `templates/pr-body.md` and
+  runs the PR review. The coordinator asks for the task ID with mode and class and
+  starts the branch; the acceptance question also asks whether to publish. unity-bugfix
+  uses the same steps. Merge stays with the developer.
+- New process `unity-pr-review` with the read-only `unity-pr-reviewer` subagent: the
+  whole branch against `main`, branch hygiene and the PR description; findings go to
+  chat and are posted as a PR comment only after the developer's "yes".
+- New shared [Review Standard](review-standard.md): what to check, findings and
+  severities for both the subtask review and the PR review.
+- Hooks: `guard` blocks `gh pr merge` and PR approval; `agent-guard` keeps
+  `unity-pr-reviewer` read-only and limits read-only agents to `gh` queries.
+- Allowing the agent to push (`guard`, `settings.json`) is applied by the developer
+  from a prepared patch.
+
 ## Pilot 2 Fixes (camera-look-ahead) — 2026-12-05
 
 - The coordinator asks for the session's permission mode at the start, with `/usage`.
