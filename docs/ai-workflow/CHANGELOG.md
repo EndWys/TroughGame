@@ -1,71 +1,264 @@
 # Workflow Version History
 
-## 1.5-tg.1 — 2026-10-14
+## PR #11 Copilot Review Fixes — 2026-12-05
 
-- Added unity-ui-toolkit for runtime screen/popup/widget design, resources,
-  responsive layout, MVVM, data/input binding and dynamic collections.
-- Runtime UI uses MVVM by default; MVP requires a concrete benefit and acceptance
-  through the existing architecture gate. Each presentation unit has one state/
-  action owner, with common DI/navigation/lifecycle and verification rules.
-- Per-view Other/ViewModels and Other/Presenters naming and validation support.
-- Root common UI owner is `Assets/ProjectCore/Assets`, grouped by resource type;
-  context-private UI is not reused directly across concrete contexts. Defined
-  search/promotion/change rules and font naming/folder checks.
-- Stage-specific UI response forms describe hierarchy, architecture/resources,
-  exact changes, evidence and next actions in the developer's request language.
-- UI specialization reuses host state/approvals/checkpoint; Notion stays isolated.
-  Consolidated UI architecture/resource approval extends the existing host gate.
-- New UI adds visual prototype acceptance before complete logic. This acceptance
-  does not replace final diff review/Play Mode. Targeted bugs keep v1.0 bugfix gates.
+- `agent-guard`: `unity-playtester` no longer runs `unity command test run`; PlayMode
+  regression tests go only through `validate-unity.ps1 -Mode PlayMode [-Filter <name>]`,
+  with a before/after `git status` of `Assets/`, `ProjectSettings/` and `Packages/`.
+- State validator: in Manual mode requirements, planning, acceptance and each
+  subtask's architecture, review and verification count as done only when `accepted`
+  (or `not_applicable`); `complete` and `agent_passed` no longer pass these gates.
+- `Invoke-Playtest.ps1` confirms through `editor status` that Play Mode stopped; an
+  unconfirmed stop returns `not_completed` (exit 6) instead of the scenario verdict.
+  The project snapshot also lists ignored files; edits inside already ignored files
+  remain undetected.
 
-New feature states use 1.5-tg.1. Older active states require an explicit gate
-compatibility decision before adopting the prototype step; no automatic migration.
+## PR #11 Review Fixes — 2026-12-05
 
-## 1.4-tg.1 — 2026-10-12
+- `guard`: option flags before `pr` or `merge` (`-R`, `--repo`) no longer hide
+  `gh pr merge` or PR approval; pushes to tags or other non-branch refs are denied.
+- AGENTS.md: the publish "yes" may be asked with the whole-feature acceptance question,
+  as the coordinator, bugfix and git-flow already do.
+- Bug case template gains mode, branch, base and PR fields; the legacy bug
+  `state.yaml` template is removed.
+- In the Claude desktop app the coordinator reads usage and the permission mode with
+  the app's session tools; it asks the developer only where they are missing or a read
+  fails, and records "unknown" without an answer (PR-11-REV-007).
+- `settings.json` allows read-only `git fetch` and `gh pr view|diff|checks` without a
+  prompt (PR-11-REV-006). A short tag name in `git push origin <name>` stays
+  indistinguishable from a branch for `guard` (PR-11-REV-008, accepted).
+- `Claude outputs/` (local working notes) is ignored by Git.
 
-- Added unity-bugfix v1.0: causal analysis, likelihood/complexity estimates, approved
-  diagnostic probes, and exact fix options.
-- Standard response forms and separate diagnostic/fix/review/retest acceptance gates.
-  Failed retest returns to analysis; existing authorization persists.
-- Embedded bugs reuse host FEAT/interruption/state/checkpoint; standalone bugs have
-  an independent template.
-- Notion adds `prepare_bug_context`/`finalize_bugfix` for exact accepted bug tasks/
-  documents without completing the whole feature.
-- Documentation follows a common structure. All agent instructions, including
-  workflow references, discovery maps, and template instructions, use English.
-  Responses follow the developer's request language; Notion content follows its
-  live project standard. Editorial changes do not alter gates or migrate state.
-- One-off installation reports/historical sources are outside the active rule set.
+## Git Flow and Pull Request Review — 2026-12-05
 
-New feature states use 1.4-tg.1. Introducing embedded diagnostic gates into an older
-active feature requires an explicit decision. See [bugfix-reference.md](bugfix-reference.md).
+- New skill `git-flow`: `start` creates `<type>/<task-id>-<name>` from `origin/main`;
+  `publish` pushes the branch, opens a PR into `main` from `templates/pr-body.md` and
+  runs the PR review. The coordinator asks for the task ID with mode and class and
+  starts the branch; the acceptance question also asks whether to publish. unity-bugfix
+  uses the same steps. Merge stays with the developer.
+- New process `unity-pr-review` with the read-only `unity-pr-reviewer` subagent: the
+  whole branch against `main`, branch hygiene and the PR description; findings go to
+  chat and are posted as a PR comment only after the developer's "yes".
+- New shared [Review Standard](review-standard.md): what to check, findings and
+  severities for both the subtask review and the PR review.
+- Hooks: `guard` blocks `gh pr merge` and PR approval; `agent-guard` keeps
+  `unity-pr-reviewer` read-only and limits read-only agents to `gh` queries.
+- `guard` allows only `git push [-u] origin <branch>` to a named non-main branch (no
+  tags, force or deletion); `settings.json` denies push to `main` and branch deletion.
 
-## 1.3-tg.1 — 2026-10-12
+## Pilot 2 Fixes (camera-look-ahead) — 2026-12-05
 
-- Added separate Notion coordination/intake/publication skills.
-- Bound actual task/feature/document/idea IDs and schemas; use existing Notion
-  documentation standard v1.2.
-- Immutable requests/results and private journals without shared development state.
-- Source refresh, accepted-fact publication, and verified closure preserve approval semantics.
-- Offline helper/tests check retry identity, bounds, and partial outcomes; they do
-  not prove remote writes.
+- The coordinator asks for the session's permission mode at the start, with `/usage`.
+- The end `/usage` values are requested with the whole-feature acceptance question,
+  the last planned developer turn, instead of after completion.
+- The one-line retrospective of class S (and M without process events) checks the run
+  card for `unknown` or empty fields, repeated stages or runs and developer
+  interventions, and names each gap as a `RET-*` proposal.
 
-Active 1.2-tg.1 states are not migrated automatically; introducing Notion sources/
-publication requires an explicit decision.
+## Simplification — 2026-12-05
 
-## 1.2-tg.1 — 2026-10-12
+- Notion: the two Notion skills own dispatch and worker rules; `docs/notion/README.md`
+  is a short overview; `feature-integration.md`, `operation-contract.md` and
+  `documentation-standard.md` removed (Git history keeps them).
+- Invocation: AGENTS.md Skill Selection is the only owner of invocation rules; stage
+  skill descriptions say only which stage dispatches them; bugfix, refactoring and
+  coordinator keep one sentence each; the duplicate CLAUDE.md line is removed.
+- Roles: AGENTS.md lists the authorized roles; the coordinator table says when each is
+  used; model and effort live only in agent frontmatter; the README roles table is a link.
+- Mandatory stops and permission modes: listed only in the coordinator; AGENTS.md,
+  the workflow README and unity-bugfix link to it.
+- `state.yaml` template: the comment block is a field and value list (87 → 63 lines);
+  status meanings stay in the coordinator, stage-rules and verification.
+- unity-ui-toolkit: process rules (gates, approvals, bugfix, Notion, commits) removed;
+  `SKILL.md` maps UI phases to host stages; `workflow-integration.md` removed;
+  `response-formats.md` keeps only UI content tables (4,734 → 3,561 words).
+- unity-refactoring: `SKILL.md` condensed with the same task, response items and
+  permissions (844 → 559 words).
+- unity-bugfix: mode and records merged into Start and Records; acceptance and
+  delivery merged into step 5; general check and Editor rules point to AGENTS.md
+  (690 → 559 words).
+- Coordinator: Stage Route and Behavior by Mode are one table; Feature Files, State and
+  Decisions, Process History, run card and Rework are one Records section; Notion, UI
+  and Commits merged; acceptance rules owned by stage-rules are not repeated
+  (2,233 → 1,740 words).
 
-Initial adaptation of the supplied workflow v1.2 for TroughGame.
+## Process Review Fixes — 2026-12-05
 
-- Preserved stages/gates, developer Play Mode, requirements traceability, audit,
-  retrospective, and knowledge promotion.
-- Selected automatic accepted-subtask commits after review and passed Play Mode;
-  this does not authorize tooling setup commits.
-- Uses ARCHITECTURE_RULES/CONVENTIONS, scene standard, actual project map,
-  Tools/AI, and TROUGHGAME_UNITY_CLI_PATH.
-- Historical DOCX never granted authority; active rules are maintained in Markdown.
-- Connected-Editor validation accounts for rejected commands, string/object responses,
-  explicit project targeting, and inconclusive tests. Cleanup checks bounds and dry-run.
-- Audit is structural; subagent inspection is optional with authorized delegation.
+- Coordinator asks for `/usage` values at the start and before the run card, names the session
+  model and recommends Sonnet once when Opus was not requested; reclassification goes to
+  `class_history`.
+- Manual works in `default` or `acceptEdits`; the `stage-gate` denial explains that `Assets/`
+  edits need permission to enter implementation instead of asking to change the permission mode.
+- Manual asks acceptance and the next-stage permission in one question.
+- State template comments match case owners; requirements no longer names the next stage;
+  review finding IDs are subtask-scoped; README stops include release.
+- `validate-unity.ps1 -Filter` rejects `|` alternatives (one name or prefix per run).
+- Removed the superseded `docs/notion/IMPLEMENTATION_REPORT.md` (kept in Git history).
 
-Discuss changes to gate/state semantics explicitly; editorial changes require no migration.
+## Pilot Fixes (enemy-count-cheat) — 2026-12-05
+
+- `stage-gate` checks only the current feature (named in the branch, else the latest updated
+  state with a mode); schema 1 records without mode never gate.
+- The coordinator makes one final local commit of `.ai/features/<feature>/` at completion;
+  `process-history.md` is committed with the records, never published to Notion.
+- `trough-plain`: self-contained statements (object, action, place; IDs explained).
+- Case owners: `agent` cases (pass/fail criteria) close with `agent_passed`; `developer` cases
+  (feel, UI readability, keyboard/mouse, visuals, audio) wait for one final developer playtest
+  (`manual_check` in Automatic, start of `acceptance` in Manual). Validator rules and tests added.
+- Review and architecture check types against `docs/CONVENTIONS.md` (categories, suffixes, Static).
+- Playtest scenarios build extra test data in memory; nobody writes or mutates assets for a playtest.
+- `dotnet build` is a fallback when the Editor is unavailable (stale Unity-generated csproj).
+- `.gitattributes`: Unity serialized YAML has `-whitespace`, so `git diff --check` ignores the
+  trailing spaces the Editor writes.
+
+## Response Style — 2026-12-04
+
+- Project output style `trough-plain` (`.claude/output-styles/`, `"outputStyle"` in
+  `.claude/settings.json`), adapted from the PNN `pnn-plain` style: answer length by question,
+  strict technical register, result first, tables for files, checks, stages, subtasks, findings,
+  cases and rework remarks, facts with references. Chat answers only; subagents and workflow
+  documents keep their own formats. `stage-rules.md`: the stage defines content, the style form.
+
+## Instruction Audit Fixes — 2026-12-04
+
+- Bugfix playtest scenarios live in `.ai/bugs/<bug-id>/playtest/`; `agent-guard` allows them.
+- Class S: acceptance without `unity-acceptance`; Manual merges it into the verification
+  response, Automatic adds a short coverage table after `manual_check`.
+- Playtest exit 6: a non-compiling scenario is fixed and run once more, otherwise `inconclusive`.
+  Manual: `agent_failed`/`inconclusive` cases go to the developer before their playtest.
+- Any open P0–P2 after the second review round is a mandatory stop (feature and bugfix).
+- Rework remarks are recorded by the coordinator: in state for a feature, in `case.md` for a bugfix.
+- Aligned retrospective (S always one line), run card timing, UI prototype in Automatic, Notion
+  wording (`disable-model-invocation`, no separate Notion dispatcher); playtest tiers are named
+  smoke / case scenario / regression instead of P0–P2.
+
+## Unity Pipeline 1.0.1 — 2026-12-04
+
+- `com.unity.pipeline` 0.7.0-exp.1 → 1.0.1, matching Unity CLI 1.0.1 (the CLI updated itself; with
+  the old package every `unity status` logged an unknown `editor status` command error).
+- Pipeline 1.0 renames commands into groups (`editor status`, `script run`, `console clear`,
+  `editor.playmode start`/`stop`, `script recompile`, `test run`/`status`), uses kebab-case
+  parameters (`--dry-run`, `--async-tests`, `--filter-type`), prints only the result JSON on stdout
+  and reports failures on stderr. `Invoke-Playtest.ps1`, `validate-unity.ps1`, the workflow-tool fake
+  CLI and the playtester read-only list in `agent-guard` follow the new contract.
+- Verified live: `validate-unity` Diagnose and Compile, the smoke playtest (7/7, clean console), and
+  `unity status` no longer writes console errors.
+
+## Playtest Dry Run Fixes — 2026-12-04
+
+- `Invoke-Playtest.ps1`: the compile check passes `--timeout_ms`/`--timeout` and retries one
+  `EDITOR_TIMEOUT` (reported as a timeout, not a compile error); the scenario run gets an Editor-side
+  budget of twice `-TimeoutSeconds` instead of the 30 s default.
+- `Invoke-Playtest.ps1` and `validate-unity.ps1` poll the Pipeline `editor_status` instead of
+  `unity status`: CLI 1.0.1 sends it to Pipeline 0.7.0-exp.1 as an unknown `editor status` command,
+  which logged console errors and failed the playtest console gate.
+- `settings.json` allows `Invoke-Playtest.ps1`, `Validate-WorkflowState.mjs` and `Run-Report.mjs`.
+- Verified: `unity-playtester` ran the smoke scenario end to end (7/7 checks, clean console,
+  project unchanged, no permission prompts).
+
+## Run Card — 2026-12-04
+
+- New `templates/run-card.md`: task, class and mode, executors with actual models, review and
+  agent/developer playtest results, rework, costs and tokens. The coordinator writes
+  `.ai/features/<feature>/run-card.md` before the retrospective (or on an early stop) and asks
+  for `/usage` at the start; the retrospective reads it. Bugfix adds one on request.
+- `Tools/AI/Run-Report.mjs` sums transcript token usage (de-duplicated by message ID) by session,
+  model and agent, with wall and active time, for `--feature`, `--bug`, `--session` or `--latest`.
+
+## Workflow State Validator — 2026-12-04
+
+- `Tools/AI/Validate-WorkflowState.mjs` (logic in `.claude/hooks/lib/state-validate.mjs`) checks
+  schema 2 state: required fields and enums, stage order against results, current subtask,
+  subtask stage order, open P0–P2 after review, case evidence (`input_level`, evidence, developer
+  source), review rounds in Automatic, rework IDs and escalation warnings. Schema 1 only warns.
+- New PostToolUse hook `state-check` returns validation errors after every `state.yaml` edit;
+  `session-start` flags an invalid state. 29 new test cases.
+
+## Shorter Stage Instructions — 2026-12-04
+
+- Removed the completed `CLAUDE_MIGRATION_PLAN.md`, `bugfix-reference.md` (it restated
+  `unity-bugfix`) and the Codex-era CHANGELOG entries; they remain in Git history.
+- New `unity-feature-development-v2/stage-rules.md` holds the rules every stage repeated:
+  entry and ownership, document revisions, default prohibitions, response length by class,
+  statuses and the Automatic self-check. Stage skills now state only their specifics and
+  mark the response items kept for class S; stage skills shrank from about 840 to 550 lines.
+- The coordinator refers to AGENTS for commits and drops the legacy-workflow note.
+
+## Agent Playtest in Verification — 2026-12-04
+
+- New `unity-playtester` (sonnet / medium) runs the agent playtest at verification in both
+  modes: scenarios per `CASE-*` in `.ai/features/<f>/playtest/`, input levels I1/I2/I3, scope by
+  class, statuses `agent_passed`/`agent_failed`/`inconclusive`. `agent-guard` limits it to
+  playtest files, `Invoke-Playtest.ps1` and read-only `unity command` queries.
+- Automatic: `agent_failed` returns the subtask to implementation; `project_changed` is a
+  mandatory stop. Architecture names observable state and, for L/XL, PlayMode regression tests.
+
+## Agent Playtest Harness — 2026-12-04
+
+- Added `Tools/AI/Playtest/`: `Invoke-Playtest.ps1` (exit 0 passed, 1 failed, 4 editor unavailable,
+  5 inconclusive, 6 not completed, 7 project changed), `PlaytestHarness.cs` (scene readiness, Fusion
+  single-player start through `FusionBootstrap`, virtual gamepad input, checks, trace, camera frames,
+  Editor console errors) and the P0 smoke scenario for `Scene_TechnicalPrototype`.
+- Verified live: smoke passed 7/7 in about 40 s; a deliberate failing scenario returned `failed`
+  with the logged error. Workflow stages and roles are not changed yet.
+
+## Task Classes S/M/L/XL and Role Models — 2026-12-04
+
+- Classes are chosen by signals (files, networking, scenes, contracts, design unknowns).
+  New class XL for a whole game system or epic: design-document reference instead of
+  copied requirements, milestones `MS-*` with a developer playtest after each, the first
+  architecture of a milestone always stops, spike subtasks for blocking unknowns.
+- New `unity-planner` (sonnet / high) writes planning and architecture for L/XL;
+  `agent-guard` limits it to those documents. `unity-implementer` effort low → medium.
+  Reviewer gets effort high and a `network` focus pass for Fusion changes in L/XL.
+  The coordinator table lists every role with its model; Opus only on developer request.
+- `stage-gate` denies early `Assets/` edits in Manual mode under `auto`, `acceptEdits`,
+  `dontAsk` or `bypassPermissions`, since those modes may resolve its question unattended.
+
+## Asset Guard Shell Edits — 2026-12-04
+
+- `asset-guard` now asks (not only denies) for in-place shell edits (`sed -i`, `perl -i`,
+  `tee`, redirects, `Set-Content`/`Add-Content`/`Out-File`) of `ProjectSettings/`,
+  `Packages/` and serialized assets, matching `Edit`/`Write`. A deny still wins.
+
+## Notion MCP Connection — 2026-12-04
+
+- The inline `mcpServers` entry in `notion-requirements` / `notion-finalizer` did not give
+  the agents Notion tools. The working setup is a user-scope server
+  (`claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user`) with
+  OAuth through `/mcp`; recorded in `docs/notion/README.md`.
+- Verified live: `notion-requirements` fetched the TroughGame root page; `notion-guard`
+  denied a main-session `notion-search` and a non-read `notion-get-self` from
+  `notion-requirements`. `notion-finalizer` writes were not exercised.
+
+## Unity Plugin Skill Names — 2026-12-04
+
+- Confirmed against `unity@unity-agent-plugin` 0.1.10-beta: the only client skill is
+  `unity:using-unity`; Editor and UI guidance are its sub-skills `unity-cli`,
+  `unity-pipeline` and `create-ui`. Replaced the nonexistent `unity:unity-cli` and
+  `unity:ui-uitk` in `AGENTS.md` and `unity-ui-toolkit`.
+- `validate-unity.ps1` keeps `--caller plugin --skill <task skill>`: per the plugin's
+  `unity-cli` guidance these flags only label the invocation with the calling skill.
+
+## Claude Code Migration — 2026-12-04
+
+- Moved the skill pack from `.agents/skills/` to `.claude/skills/` (Git history kept);
+  removed Codex `agents/openai.yaml`. Manual-only skills use `disable-model-invocation`;
+  `unity-ui-toolkit` keeps automatic selection. Invocation is `/skill-name`.
+- Added `CLAUDE.md` (imports `AGENTS.md`), `.claude/rules/unity-assets.md`, and ignored
+  `CLAUDE.local.md` / `.claude/settings.local.json`.
+- Added Manual and Automatic modes, task classes S/M/L, mandatory stops, the
+  `manual_check` stage and state schema 2 (`agent_passed`, `pending_developer`).
+  Existing schema 1 features are asked for mode and class on resume, not migrated silently.
+- Added `unity-feature-rework` (defect / misread / new); bugfix gained both modes.
+- Added subagents `unity-code-reviewer`, `unity-implementer`, `unity-acceptance`,
+  `notion-requirements`, `notion-finalizer`; Notion handoff uses them instead of `fork_turns`.
+- Added project permissions and hooks (`guard`, `asset-guard`, `agent-guard`,
+  `notion-guard`, `stage-gate`, `session-start`, `rework-reminder`) with tests.
+- Automatic mode may make one local commit per subtask after independent review and
+  green checks; push, PR, merge, release and Notion writes still need an explicit "yes".
+
+## Earlier History
+
+Codex-era versions (1.2-tg.1 to 1.7-tg.1, V2 Activation, Manual Refactoring;
+2026-10-12 to 2026-10-19) and the completed Claude migration plan are in Git history.

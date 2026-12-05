@@ -1,56 +1,98 @@
 # TroughGame Workflows
 
-## Purpose
+The project runs its agent workflows in Claude Code. `AGENTS.md` holds the project
+rules; `CLAUDE.md` imports it and adds only Claude-specific notes. The V2 coordinator
+owns stage routing; [Common Stage Rules](../../.claude/skills/unity-feature-development-v2/stage-rules.md)
+hold what every stage shares (ownership, default prohibitions, response length by class,
+statuses); stage skills own only their specific outputs and response formats.
 
-Feature workflow version: **1.5-tg.1**. Bugfix workflow version: **1.0**.
-Follow the [common standard](DOCUMENTATION_STANDARD.md); version compatibility is
-recorded in [CHANGELOG.md](CHANGELOG.md).
+| Workflow | Entry / reference |
+| --- | --- |
+| New feature | [unity-feature-development-v2](../../.claude/skills/unity-feature-development-v2/SKILL.md) |
+| Rework after manual check | [unity-feature-rework](../../.claude/skills/unity-feature-rework/SKILL.md) (dispatched by the coordinator or bugfix) |
+| Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md) |
+| Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
+| Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
+| Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
+| Branch, push and PR | [git-flow](../../.claude/skills/git-flow/SKILL.md) (`/git-flow start`, `/git-flow publish`; also run by the coordinator and bugfix) |
+| Pull request review | [unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md) (`unity-pr-reviewer`; review criteria in the [Review Standard](review-standard.md)) |
 
-| Workflow | Reference | Skill |
-| --- | --- | --- |
-| New feature | [workflow-reference.md](workflow-reference.md) | [unity-feature-development](../../.agents/skills/unity-feature-development/SKILL.md) |
-| Standalone/embedded bug | [bugfix-reference.md](bugfix-reference.md) | [unity-bugfix](../../.agents/skills/unity-bugfix/SKILL.md) |
-| Runtime UI specialization | [UI_TOOLKIT_STANDARD.md](../UI_TOOLKIT_STANDARD.md) | [unity-ui-toolkit](../../.agents/skills/unity-ui-toolkit/SKILL.md) |
-| Notion sources/publication | [notion/README.md](../notion/README.md) | Coordination, intake, and publication through separate workers |
+## Start
 
-## Invocation and Roles
+Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
+with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
+The feature and bugfix workflows create their branch from `origin/main` themselves and,
+after the developer's "yes", push it and open a PR into `main`; merge stays with the
+developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation
+and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 
-Example: use $unity-feature-development for a new feature, supplying specification
-text/document/Notion URL. Unapproved requirements first become an approval proposal.
-For continuation supply feature ID/state. Notion may prepare the next ready Dev task
-in the current stage after verifying dependencies.
-Use $unity-bugfix with a description or Notion task URL. Embedded defects reuse the
-same FEAT/interruption/state. The developer approves requirements, plan, architecture,
-diff, Play Mode, and readiness. The agent works between gates. Accepted subtasks
-commit after required passed checks/Play Mode. Push/merge/release need separate
-requests. Notion owns independent journals and never receives development state.
+## Modes and Task Classes
 
-Use $unity-ui-toolkit for a screen, popup, widget or UI-related defect. It operates
-inside the current feature/bugfix task with no independent state. Its consolidated
-hierarchy/resource/presentation plan uses the host approval; MVVM is the default
-and justified MVP choices are accepted there. New UI adds visual prototype
-acceptance before complete logic. Stage-specific response forms show architecture,
-changes, evidence and the next action. Tooling installation does not start a task.
+At the start the coordinator asks for the mode and proposes a task class; both are
+recorded in `state.yaml` (schema 2) and change only by developer command.
 
-## Files and Tools
+- **Manual**: the developer accepts every stage, in one answer with permission for the
+  next one.
+- **Automatic**: no "continue?" questions up to `manual_check`, where the developer
+  checks the whole feature; the coordinator's
+  [mandatory stops](../../.claude/skills/unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic)
+  still apply.
+- **Permission modes** for each workflow mode are in the coordinator's
+  [Mode and Task Class](../../.claude/skills/unity-feature-development-v2/SKILL.md#mode-and-task-class).
+- **Classes**: S (1–3 files, short route), M (one mechanism, all stages), L (several
+  systems or networking; requirements always confirmed, `unity-planner` plans),
+  XL (a whole game system or epic: design-document reference, milestones `MS-*` with a
+  playtest after each, spike subtasks for unknowns). Signals and routing are in the coordinator.
 
-`.ai/features/_template/` and `.ai/bugs/_template/` are templates, not started tasks.
-Temporary JSON/logs/reports belong in `.ai/evidence/`; Notion receipts belong in
-independent ignored `.ai/notion/operations/`. Retain active-work facts until authorized
-cleanup. Tools and regression tests are part of the working workflow.
+Remarks after the manual check are recorded verbatim and classified as defect /
+misread / new by `unity-feature-rework`. Features with schema 1 state (for example
+`combat-system`) are asked for mode and class on resume; nothing is migrated silently.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\validate-unity.ps1 -Mode Diagnose
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\validate-unity.ps1 -Mode Compile
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\validate-unity.ps1 -Mode EditMode -Filter ProjectCore
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\workflow-audit.ps1 -Feature <feature-kebab-case>
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\cleanup-feature-evidence.ps1 -Feature <feature-kebab-case> -WhatIf
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\Test-WorkflowTools.ps1
-```
+## Roles (`.claude/agents/`)
 
-`Relevant` compiles/runs Editor tests; `-Filter` narrows selection. Automated `PlayMode`
-does not replace manual scenario acceptance. Use the connected project Editor.
-Resolve CLI through parameter, `TROUGHGAME_UNITY_CLI_PATH`, PATH, or standard Windows
-installation. Unavailable/incomplete results are not `passed`. Structural audit does
-not prove every approval/AC; the agent checks them separately. Cleanup verifies paths
-and supports `-WhatIf`.
+The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
+in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
+model and effort are in each agent's frontmatter. The coordinator runs on the session
+model (Sonnet recommended; a skill cannot pin it); Opus only on developer request.
+
+## Hooks and Permissions (`.claude/`)
+
+`settings.json` allows the validators, `dotnet build` and read-only Git, and denies
+push to `main`, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
+
+| Hook | Rule |
+| --- | --- |
+| `guard` | allows only `git push [-u] origin <branch>` to a non-main branch; blocks pull, merge, rebase, `reset --hard`, force flags, hook bypass, `gh pr merge` and PR approval |
+| `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
+| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
+| `notion-guard` | Notion MCP only from the two Notion agents |
+| `stage-gate` | current feature (named in the branch, else the latest updated schema 2 state; schema 1 never gates) in Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
+| `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
+| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state |
+| `rework-reminder` | at `manual_check`, routes remarks to rework |
+
+Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
+Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
+`node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
+wall and active time for the feature's `run-card.md` (written before the retrospective).
+`node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
+enums, stage order, subtask and case evidence, review rounds and rework escalation.
+Chat answers follow the project output style `.claude/output-styles/trough-plain.md`
+(concise technical register; tables for files, checks, stages, subtasks, findings and cases);
+it applies from the next session and not to subagents or workflow documents.
+Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.local.json`.
+
+## Tools
+
+- `./Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests.
+- `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
+- `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
+- `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected
+  Editor (Play Mode, harness + scenario via `script run`, virtual gamepad input, camera frames,
+  console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
+  `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
+  Run by `unity-playtester` at verification.
+- Plugin `unity@unity-agent-plugin` (user scope): skill `unity:using-unity` with sub-skills
+  `unity-cli`, `unity-pipeline` and `create-ui` (UI Toolkit part).
+
+[CHANGELOG.md](CHANGELOG.md) records workflow changes.

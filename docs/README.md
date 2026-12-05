@@ -12,10 +12,10 @@ owning document when a rule changes; other documents reference that owner.
 | Authored gameplay scene hierarchy | [SCENE_HIERARCHY_STANDARD.md](SCENE_HIERARCHY_STANDARD.md) |
 | Runtime UI Toolkit presentation (MVVM default, scoped MVP), binding and lifetime | [UI_TOOLKIT_STANDARD.md](UI_TOOLKIT_STANDARD.md) |
 | Validator commands, diagnostic codes, fixtures, analysis limits | [Tools/Architecture/README.md](../Tools/Architecture/README.md) |
-| Agent instructions/mandatory checks | [AGENTS.md](../AGENTS.md) |
-| Instruction/skill/template presentation and language | [DOCUMENTATION_STANDARD.md](ai-workflow/DOCUMENTATION_STANDARD.md) |
-| New-feature stages/gates/evidence/commits | [workflow-reference.md](ai-workflow/workflow-reference.md) |
-| Bug diagnosis/accepted fixes/feature interruptions | [bugfix-reference.md](ai-workflow/bugfix-reference.md) |
+| Agent instructions/mandatory checks, workflow modes | [AGENTS.md](../AGENTS.md) |
+| New-feature stages/gates/state, modes, roles | [unity-feature-development-v2](../.claude/skills/unity-feature-development-v2/SKILL.md) |
+| Claude Code specifics, subagents, hooks, permissions | [CLAUDE.md](../CLAUDE.md), [ai-workflow/README.md](ai-workflow/README.md) |
+| Bug diagnosis/accepted fixes/feature interruptions | [unity-bugfix](../.claude/skills/unity-bugfix/SKILL.md) |
 | Workflow discovery/integration | [project-overview.md](project-overview.md), [project-map.md](project-map.md) |
 | Separate Notion workers/documentation/development integration | [notion/README.md](notion/README.md) |
 

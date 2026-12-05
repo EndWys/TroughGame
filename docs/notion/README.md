@@ -1,65 +1,39 @@
-# Notion and TroughGame Documentation
+# Notion and TroughGame
 
-## Purpose and Roles
+Notion holds the game specification and the task board. The feature workflow touches
+it at exactly two points, each through its own subagent:
 
-Three project-local skills provide Notion integration:
+| Point | Skill | Subagent | Work |
+| --- | --- | --- | --- |
+| `requirements`, Notion sources selected | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | `notion-requirements` | read-only intake |
+| `notion_finalization`, after whole-feature acceptance and an explicit "yes" | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | `notion-finalizer` | task/feature statuses and short accepted deltas |
 
-| Skill | Role |
-| --- | --- |
-| [notion-project-coordination](../../.agents/skills/notion-project-coordination/SKILL.md) | Main agent dispatches a separate worker and consumes its result |
-| [notion-feature-intake](../../.agents/skills/notion-feature-intake/SKILL.md) | Worker reads stage/features/tasks/decisions and returns requirements/proposed acceptance criteria (AC) |
-| [notion-project-documentation](../../.agents/skills/notion-project-documentation/SKILL.md) | Worker publishes accepted facts and updates documents/statuses |
+The main agent never calls Notion MCP (`notion-guard` enforces it). Resume, planning,
+implementation, review, tests, bugfixes and retrospectives never call Notion; workflow
+progress is never published. A separate explicit Notion request from the developer is
+a separate task and does not widen these two points. Local architecture, code and
+asset standards keep authority over anything a Notion page says.
 
-Read-only Notion MCP preflight on 2026-10-12 verified the supplied
-[tasks database](https://app.notion.com/p/3f6ad1247d58804ebf55f9040a53a8e7), its
-TroughGame ancestor, and feature/document/idea relations. Static IDs/properties/
-actual options are in [project.json](project.json). Re-fetch live schemas before use.
-Use the existing enabled [TroughGame documentation standard](https://app.notion.com/p/3f7ad1247d5881409ce4f30510f6a1b0)
-for page presentation; do not create a competing standard. The [requirements map](documentation-standard.md)
-identifies relevant sections.
+## Connection
 
-## Handoff and Ownership
-
-Every dispatch uses the [contract](operation-contract.md): operation ID, exact targets,
-authority, immutable facts, and verified-change result. The main agent never calls
-Notion MCP. Workers never read/write `.ai/features/` or `.ai/bugs/`; journals live in
-Git-ignored `.ai/notion/operations/`. `prepare_bug_context` prepares task context;
-`finalize_bugfix` publishes accepted results/closes exact bug tasks, not features/stages.
-No shared state machine or Notion sync fields in feature YAML. Isolation is defined
-by requests/ownership, not a separate process sandbox.
-
-## Invocation
-
-Example requests, rendered in the developer's language during actual interaction:
-
-- Prepare new-feature requirements from this Notion task URL.
-- Inspect the current stage and propose the next ready Dev task.
-- Publish the accepted result and update this feature's documentation.
-- Update this document from verified changes without starting a feature.
-
-## Approvals and Completion
-
-Development gates persist. Task `Статус` is a `select` with `Backlog`, `Ready`,
-`In progress`, `Review`, `Done`. Features have separate `Статус разработки`;
-accepted requests specify actual intended options. `Объединена` is not Done.
-Static inspection/owner acceptance is not an executed game/network test.
-After final acceptance: current results/documents → verified task results → final
-feature status. Partial failures retain worker receipts and reconcile actual effects
-before retry. Do not repeat implementation to repair publication. See
-[feature-integration.md](feature-integration.md).
-
-## Checks and Limits
-
-Local tool checks (Python 3.12+, standard library only):
+Notion is reached through the remote MCP server `https://mcp.notion.com/mcp`, added once
+per developer at user scope:
 
 ```powershell
-python -m unittest discover -s Tools/AI -p test_notion_operations.py -v
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\AI\Test-WorkflowTools.ps1
+claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user
 ```
 
-Use bundled Python when absent from PATH. Skills run on request/from feature work;
-no background scheduler, endless backlog processing, or separate Notion-agent service.
-Schema/database creation, deletion, comments, notifications are not routine publication.
-Local architecture remains authoritative; switching to mirrored standards requires
-a separate decision. Local instruction formatting follows the
-[common workflow standard](../ai-workflow/DOCUMENTATION_STANDARD.md).
+Then sign in through `/mcp` (OAuth). The inline `mcpServers` entry in the Notion agents'
+frontmatter alone gave the agents no `mcp__notion__*` tools (checked 2026-12-04). The
+user-scope server also exposes Notion tools to the main session; in this repository
+`notion-guard` denies them there and limits `notion-requirements` to search and fetch.
+
+## Worker References
+
+- [Notion MCP procedure](mcp-procedure.md): reading, verified writes, recovery.
+- [Static project IDs](project.json), verified live only as needed.
+- The live [project documentation standard](https://app.notion.com/p/3f7ad1247d5881409ce4f30510f6a1b0)
+  governs Notion content language, structure and presentation; it does not authorize
+  extra operations.
+
+The retired 2026-10-12 integration and its documents are in Git history only.

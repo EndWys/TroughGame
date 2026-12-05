@@ -1,2 +1,14 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Unity serialized YAML: the Editor writes trailing spaces (for example empty m_Name values).
+# Skip Git whitespace checks (git diff --check) for these files; they are edited only through Unity.
+*.unity -whitespace
+*.prefab -whitespace
+*.asset -whitespace
+*.mat -whitespace
+*.anim -whitespace
+*.controller -whitespace
+*.overrideController -whitespace
+*.physicMaterial -whitespace
+*.meta -whitespace

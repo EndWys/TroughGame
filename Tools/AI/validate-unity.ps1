@@ -18,6 +18,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# -Filter is one test name or name prefix (for example ProjectCore.TechnicalPrototype.Enemy);
+# alternatives with '|' are not supported by the Pipeline test filter. Run once per filter.
+if ($Filter -and $Filter.Contains('|')) {
+    throw "-Filter accepts one test name or prefix; '|' alternatives are not supported. Run validate-unity once per filter."
+}
+
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
@@ -129,7 +135,11 @@ function Invoke-UnityCli {
     $sequence = '{0:D2}' -f ($script:commandRecords.Count + 1)
     $stdoutPath = Join-Path $runDirectory "$sequence-$Label.stdout.json"
     $stderrPath = Join-Path $runDirectory "$sequence-$Label.stderr.log"
-    & $script:resolvedUnityCliPath @Arguments 1> $stdoutPath 2> $stderrPath
+    # Failures arrive on stderr; keep them as data instead of a terminating NativeCommandError.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $script:resolvedUnityCliPath @Arguments 1> $stdoutPath 2> $stderrPath }
+    finally { $ErrorActionPreference = $previousPreference }
     $exitCode = $LASTEXITCODE
     $record = [pscustomobject][ordered]@{
         label = $Label
@@ -139,17 +149,27 @@ function Invoke-UnityCli {
         stderr_path = $stderrPath
     }
     $script:commandRecords.Add($record)
-    $envelope = Read-JsonFile -Path $stdoutPath
-    if ($exitCode -eq 0 -and (Get-PropertyValue -Object $envelope -Name 'success') -ne $true) {
-        $exitCode = 6
+    # Pipeline 1.0 prints only the result JSON on stdout and the error on stderr; wrap it in the
+    # envelope shape the rest of this script reads.
+    $result = Read-JsonFile -Path $stdoutPath
+    $stderrText = ''
+    if (Test-Path -LiteralPath $stderrPath) { $stderrText = "$(Get-Content -LiteralPath $stderrPath -Raw)" }
+    # CLI-side failures (EDITOR_NOT_RUNNING ...) print an envelope with success=false on stdout.
+    $errors = @()
+    if ((Get-PropertyValue -Object $result -Name 'success') -eq $false) {
+        if ($exitCode -eq 0) { $exitCode = 6 }
+        $errors = @(Get-PropertyValue -Object $result -Name 'errors')
+        $result = $null
     }
+    elseif ($exitCode -ne 0) { $errors = @([pscustomobject]@{ code = 'COMMAND_FAILED'; message = $stderrText.Trim() }) }
+    $envelope = [pscustomobject]@{ success = ($exitCode -eq 0); data = [pscustomobject]@{ result = $result }; errors = $errors }
     return [pscustomobject]@{ ExitCode = $exitCode; Envelope = $envelope }
 }
 
 function Invoke-PipelineCommand {
     param([string]$Label, [string[]]$CommandArguments)
 
-    $arguments = @('command') + $CommandArguments + @('--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-feature-development', '--format', 'json', '--no-banner', '--no-pager')
+    $arguments = @('command') + @($CommandArguments[0] -split ' ') + @($CommandArguments | Select-Object -Skip 1) + @('--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-feature-implementation-v2', '--format', 'json', '--no-banner', '--no-pager')
     return Invoke-UnityCli -Label $Label -Arguments $arguments
 }
 
@@ -166,7 +186,7 @@ function Wait-ForRecompile {
 
     do {
         Start-Sleep -Seconds 1
-        $statusCommand = Invoke-PipelineCommand -Label 'recompile-status' -CommandArguments @('recompile_status')
+        $statusCommand = Invoke-PipelineCommand -Label 'recompile-status' -CommandArguments @('script recompile_status')
         if ($statusCommand.ExitCode -ne 0) { continue }
 
         $payload = Get-PipelinePayload -Envelope $statusCommand.Envelope
@@ -188,7 +208,7 @@ function Wait-ForTests {
 
     do {
         Start-Sleep -Seconds 1
-        $statusCommand = Invoke-PipelineCommand -Label 'test-status' -CommandArguments @('test_status')
+        $statusCommand = Invoke-PipelineCommand -Label 'test-status' -CommandArguments @('test status')
         if ($statusCommand.ExitCode -ne 0) { continue }
 
         $payload = Get-PipelinePayload -Envelope $statusCommand.Envelope
@@ -235,23 +255,14 @@ if ($null -eq $script:resolvedUnityCliPath) {
     Write-ValidationResult -Status 'not_available' -ExitCode 4 -Message 'Unity CLI was not found. Set -UnityCliPath, TROUGHGAME_UNITY_CLI_PATH, or add the Unity CLI executable to PATH.'
 }
 
-$editorStatus = Invoke-UnityCli -Label 'editor-status' -Arguments @('status', '--format', 'json', '--no-banner', '--no-pager')
-if ($editorStatus.ExitCode -ne 0) {
-    $cliError = Get-FirstCliError -Envelope $editorStatus.Envelope
-    $errorCode = Get-PropertyValue -Object $cliError -Name 'code'
-    $errorMessage = Get-PropertyValue -Object $cliError -Name 'message'
-    $message = 'A connected Unity Editor with Pipeline is required; no fallback Editor will be started. Unity CLI status failed'
-    if ($errorCode) { $message += " ($errorCode)" }
-    if ($errorMessage) { $message += ": $errorMessage" }
-    Write-ValidationResult -Status 'editor_unavailable' -ExitCode 4 -Message $message -ResolvedMode 'connected_editor'
-}
-
-$pipelineStatus = Invoke-PipelineCommand -Label 'pipeline-editor-status' -CommandArguments @('editor_status')
+$pipelineStatus = Invoke-PipelineCommand -Label 'pipeline-editor-status' -CommandArguments @('editor status')
 if ($pipelineStatus.ExitCode -ne 0) {
     $cliError = Get-FirstCliError -Envelope $pipelineStatus.Envelope
+    $errorCode = Get-PropertyValue -Object $cliError -Name 'code'
     $errorMessage = Get-PropertyValue -Object $cliError -Name 'message'
-    $message = 'A connected Unity Editor was discovered but its Pipeline commands are unavailable. No fallback Editor will be started.'
-    if ($errorMessage) { $message += " $errorMessage" }
+    $message = 'A connected Unity Editor with Pipeline is required; no fallback Editor will be started. Pipeline ''editor status'' failed'
+    if ($errorCode) { $message += " ($errorCode)" }
+    if ($errorMessage) { $message += ": $errorMessage" }
     Write-ValidationResult -Status 'editor_unavailable' -ExitCode 4 -Message $message -ResolvedMode 'connected_editor'
 }
 
@@ -259,12 +270,12 @@ if ($Mode -eq 'Diagnose') {
     Write-ValidationResult -Status 'available' -ExitCode 0 -Message 'Connected Unity Editor and Pipeline are available.' -ResolvedMode 'connected_editor'
 }
 
-$autotick = Invoke-PipelineCommand -Label 'set-autotick' -CommandArguments @('set_autotick', '--enable', 'true')
+$autotick = Invoke-PipelineCommand -Label 'set-autotick' -CommandArguments @('editor set_auto_tick', '--enabled', 'true')
 if ($autotick.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Could not enable Pipeline auto-tick for the connected Editor.' -ResolvedMode 'connected_editor'
 }
 
-$recompileCommand = Invoke-PipelineCommand -Label 'recompile' -CommandArguments @('recompile')
+$recompileCommand = Invoke-PipelineCommand -Label 'recompile' -CommandArguments @('script recompile')
 if ($recompileCommand.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor did not accept the recompile command.' -ResolvedMode 'connected_editor'
 }
@@ -282,9 +293,9 @@ if ($Mode -eq 'Compile') {
 }
 
 $testMode = if ($Mode -eq 'PlayMode') { 'playmode' } else { 'editor' }
-$testArguments = @('run_tests', '--mode', $testMode, '--async_tests', 'true', '--timeout', $TimeoutSeconds)
+$testArguments = @('test run', '--mode', $testMode, '--async-tests', 'true', '--timeout', $TimeoutSeconds)
 if (-not [string]::IsNullOrWhiteSpace($Filter)) {
-    $testArguments += @('--filter', $Filter, '--filter_type', 'testName')
+    $testArguments += @('--filter', $Filter, '--filter-type', 'TestName')
 }
 
 $testRun = Invoke-PipelineCommand -Label "run-tests-$testMode" -CommandArguments $testArguments

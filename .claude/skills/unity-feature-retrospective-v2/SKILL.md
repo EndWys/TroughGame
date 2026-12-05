@@ -1,0 +1,48 @@
+---
+name: unity-feature-retrospective-v2
+description: Review the completed TroughGame feature-development process and propose a few evidence-based workflow improvements or none. Dispatched by the feature coordinator at the retrospective stage. Do not change rules, reopen implementation, publish to Notion or create reports.
+disable-model-invocation: true
+---
+
+# Feature Retrospective V2
+
+Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
+adds only the retrospective specifics. The stage answers in chat and edits nothing,
+including `process-history.md`.
+
+## Inputs
+
+`.ai/features/<feature>/process-history.md` (primary source, written by the
+coordinator), `run-card.md` (costs, repeated stages, what review and agent playtest
+caught), the compact workflow outcomes, explicit developer feedback and the
+sources the history references. The subject is the process, not the game code.
+
+## Task
+
+1. Find concrete process problems that caused unnecessary work, unclear decisions,
+   repeated corrections, inconsistent responses or avoidable tool or context use.
+   Missing history is not proof of a clean process; state the evidence limit rather
+   than reconstructing events.
+2. Separate a correctable workflow problem from a one-off bug, a resolved issue or an
+   impression. An ignored existing rule may need a targeted clarification, not a copy.
+3. Propose at most three improvements, each with the problem, its evidence, the exact
+   instruction or tool change, the owning file and the expected benefit. Prefer small
+   corrections and removals; no new documents or gates without demonstrated need.
+   With nothing supported, say so.
+
+## Response Standard
+
+1. **Process result:** one sentence: whether improvements were found and how many.
+2. **Proposals:** separate `RET-*` entries (not a table): problem and evidence, the
+   suggested wording or removal and its target, expected effect without invented
+   numbers.
+3. **Developer decision:** which proposals to accept, reject or defer, and whether to
+   finish the workflow. Accepting a proposal does not implement it.
+
+Class S, and class M without process events: no separate stage, but still a short check
+before the one line in the final report. Read `run-card.md` for fields left `unknown`
+or empty, repeated stages or scenario runs and developer interventions, and check that
+the final report has no question the developer still had to raise. Name each gap as a
+one-line `RET-*` proposal with its target file, or write "none, run card complete".
+Automatic mode: no separate stop; append the proposals (or "none") to the final
+feature report. An approved change is separate authorized work, never a self-edit here.

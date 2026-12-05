@@ -27,7 +27,7 @@ adding a competing implementation. `ObjectFactoryFeature` installs the
 context-local `IClassFactory`; runtime construction with injected dependencies
 uses that context's factory.
 
-Runtime UI work uses [unity-ui-toolkit](../.agents/skills/unity-ui-toolkit/SKILL.md)
+Runtime UI work uses [unity-ui-toolkit](../.claude/skills/unity-ui-toolkit/SKILL.md)
 and [the runtime UI standard](UI_TOOLKIT_STANDARD.md). Inspect Template
 ScreenNavigation/Popup READMEs, typed definitions, scene catalogs and their
 UIDocument hosts before adding a screen/popup. MVVM is the default; justified MVP

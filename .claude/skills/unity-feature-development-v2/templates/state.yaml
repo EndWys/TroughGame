@@ -1,0 +1,67 @@
+# V2 feature state. Set the real feature ID.
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: null
+
+mode: manual            # manual | automatic; changed only by developer command
+task_class: M           # S | M | L | XL
+mode_authorization: ''  # quote or message reference of the developer's choice
+# class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
+checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
+git:
+  branch: null          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
+  base: null            # origin/main commit the branch started from
+  # pr: 'https://github.com/<owner>/<repo>/pull/<n>'  # after git-flow publish
+rework:
+  round: 0
+
+stage: requirements
+status: in_progress
+current_subtask: null
+
+results:
+  requirements:
+    status: pending
+  planning:
+    status: pending
+  manual_check:
+    status: pending     # automatic only; not_applicable in manual
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks: {}
+
+next_action:
+  owner: agent
+  description: Prepare requirements.
+
+# Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
+# verification Case Owners). Keep current outcomes, not an event log; optional fields
+# only when needed; no snapshots, copied documents or histories.
+# stage: requirements | planning | architecture | implementation | review | verification |
+#        manual_check | acceptance | notion_finalization | retrospective | complete
+# status: in_progress | waiting_for_approval | blocked | complete
+# results.*.status: pending | in_progress | waiting_for_approval | blocked | complete |
+#        agent_passed | pending_developer | accepted | not_applicable (with its basis)
+# results.*: optional source (message reference or exact quote) and short summary.
+# blocker: optional reason and action needed. next_action.owner: agent | developer;
+#        next_action.authorization: the developer instruction covering an agent action.
+
+# subtasks.<FEAT-ID>, one per planned subtask:
+#   architecture: {status: pending}
+#   implementation: {status: pending}
+#   review: {status: pending, round: 0}
+#   verification: {status: pending}
+#   checks: []            # name, status (passed | failed | not_run | unavailable), source
+#   base_commit, commit   # actual commits, when known
+#   review.findings.<ID>: summary, severity (P0-P3), decision (pending | fix | reject |
+#       defer), solution, status (open | fixed | rejected | deferred), source
+#   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
+#       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
+#       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
+#       status (open | fixed | confirmed | split), affected checks
