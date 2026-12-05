@@ -51,8 +51,9 @@ state. In the same message:
 - record the start usage (5-hour % and weekly %) and the session's permission mode for
   the run card. In the Claude desktop app read them yourself with
   `mcp__ccd_session_mgmt__get_usage` and `mcp__ccd_session_mgmt__get_session` (`self`,
-  `permissionMode`); where these tools are missing (terminal CLI), ask the developer
-  for `/usage` and the permission mode in this message;
+  `permissionMode`); where these tools are missing (terminal CLI) or a read fails, ask
+  the developer for `/usage` and the permission mode in this message, and record
+  "unknown" without an answer; never guess the values;
 - name the session model; if it is an Opus model and the developer did not ask for
   Opus in this feature, recommend switching the session to Sonnet once.
 

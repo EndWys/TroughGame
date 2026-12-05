@@ -9,7 +9,11 @@
 - Bug case template gains mode, branch, base and PR fields; the legacy bug
   `state.yaml` template is removed.
 - In the Claude desktop app the coordinator reads usage and the permission mode with
-  the app's session tools; it asks the developer only where they are missing.
+  the app's session tools; it asks the developer only where they are missing or a read
+  fails, and records "unknown" without an answer (PR-11-REV-007).
+- `settings.json` allows read-only `git fetch` and `gh pr view|diff|checks` without a
+  prompt (PR-11-REV-006). A short tag name in `git push origin <name>` stays
+  indistinguishable from a branch for `guard` (PR-11-REV-008, accepted).
 - `Claude outputs/` (local working notes) is ignored by Git.
 
 ## Git Flow and Pull Request Review — 2026-12-05

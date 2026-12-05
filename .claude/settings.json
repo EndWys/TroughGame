@@ -30,7 +30,17 @@
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",
-      "PowerShell(git show *)"
+      "PowerShell(git show *)",
+      "Bash(git fetch *)",
+      "Bash(git -c safe.directory=D:/Repositories/TroughGame fetch *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "PowerShell(git fetch *)",
+      "PowerShell(git -c safe.directory=D:/Repositories/TroughGame fetch *)",
+      "PowerShell(gh pr view *)",
+      "PowerShell(gh pr diff *)",
+      "PowerShell(gh pr checks *)"
     ],
     "deny": [
       "Bash(git push * main)",
