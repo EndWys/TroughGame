@@ -42,8 +42,9 @@ and actual check results; no implementation document.
 
 ## Technical Checks
 
-Run the AGENTS checks: strict architecture validation, `dotnet build` of the runtime
-project and `git diff --check`. After runtime, source or asset changes run
+Run the AGENTS checks: strict architecture validation and `git diff --check`;
+`dotnet build` only as the AGENTS fallback when the Editor is unavailable. After
+runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the
 relevant tests: EditMode for logic, PlayMode for Unity runtime behavior, filtered to
 the change. Add regression tests where they meaningfully protect it. Keep actual

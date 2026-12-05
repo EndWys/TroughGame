@@ -181,6 +181,7 @@ const FINDING = ['open', 'fixed', 'rejected', 'deferred'];
 const REMARK_CLASS = ['defect', 'misread', 'new'];
 const REMARK_STATUS = ['open', 'fixed', 'confirmed', 'split'];
 const INPUT = ['I1', 'I2', 'I3'];
+const CASE_OWNER = ['agent', 'developer'];
 const FEAT = /^FEAT-\d{2,}$/;
 
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -271,6 +272,7 @@ export function validateState(s, { folder } = {}) {
     if (empty(cur)) err(`current_subtask: required at stage ${s.stage}`);
     else if (!ids.includes(String(cur))) err(`current_subtask: "${cur}" is not in subtasks`);
   }
+  const allCases = [];
   for (const id of ids) {
     const t = subtasks[id]; const at = `subtasks.${id}`;
     if (!FEAT.test(id)) err(`${at}: ID must look like FEAT-01`);
@@ -321,6 +323,8 @@ export function validateState(s, { folder } = {}) {
         if (!/^CASE-\d{2,}$/.test(cid)) err(`${ca}: ID must look like CASE-01`);
         if (!isMap(c)) { err(`${ca}: must be a mapping`); continue; }
         oneOf(`${ca}.status`, c.status, CASE);
+        if (c.owner !== undefined) oneOf(`${ca}.owner`, c.owner, CASE_OWNER);
+        if (c.owner === 'agent' && c.status === 'pending_developer') err(`${ca}: pending_developer on an agent case; hand it to the developer with owner: developer`);
         if (c.status === 'agent_passed') {
           if (!INPUT.includes(c.input_level)) err(`${ca}: agent_passed needs input_level I1 | I2 | I3`);
           if (empty(c.evidence)) err(`${ca}: agent_passed needs an evidence path`);
@@ -328,11 +332,20 @@ export function validateState(s, { folder } = {}) {
         if (['agent_failed', 'inconclusive'].includes(c.status) && empty(c.evidence)) err(`${ca}: ${c.status} needs an evidence path`);
         if (['passed', 'failed'].includes(c.status) && empty(c.source)) err(`${ca}: ${c.status} needs the developer's result as source`);
       }
-      if (ver.status === 'accepted' && isMap(ver.cases)) {
-        const open = Object.entries(ver.cases).filter(([, c]) => isMap(c) && c.status !== 'passed').map(([k]) => k);
-        if (open.length) err(`${at}.verification: accepted while cases are not passed by the developer: ${open.join(', ')}`);
+      if (DONE.includes(ver.status) && isMap(ver.cases)) {
+        // agent cases close with agent_passed; developer cases (feel, keyboard/mouse UI, visuals; owner missing
+        // means developer) are passed by the developer or wait for the final developer playtest.
+        const open = Object.entries(ver.cases).filter(([, c]) => isMap(c) && (c.owner === 'agent'
+          ? !['agent_passed', 'passed'].includes(c.status)
+          : !['passed', 'pending_developer'].includes(c.status))).map(([k]) => k);
+        if (open.length) err(`${at}.verification: "${ver.status}" while cases are open: ${open.join(', ')}`);
       }
+      if (isMap(ver.cases)) for (const [cid, c] of Object.entries(ver.cases)) if (isMap(c)) allCases.push([`${id}.${cid}`, c]);
     }
+  }
+  if (DONE.includes(rs('acceptance'))) {
+    const waiting = allCases.filter(([, c]) => c.status === 'pending_developer').map(([k]) => k);
+    if (waiting.length) err(`results.acceptance: "${rs('acceptance')}" while cases wait for the developer playtest: ${waiting.join(', ')}`);
   }
 
   // rework

@@ -14,7 +14,8 @@ Read the `SKILL.md` at the absolute path the coordinator gives you (normally
 `.claude/skills/unity-feature-verification-v2/SKILL.md`, section "Agent Playtest") and
 follow it with the requirements, the subtask's architecture, the `CASE-*` list and the
 comparison base you are given. Write each scenario from the case's expected result
-before running it; do not tune a scenario until it passes.
+before running it; do not tune a scenario until it passes. Build any extra test data
+in memory inside the scenario; never write or mutate assets.
 
 Write only scenario files under `.ai/features/<feature>/playtest/` (bugfix:
 `.ai/bugs/<bug-id>/playtest/`) and evidence under
