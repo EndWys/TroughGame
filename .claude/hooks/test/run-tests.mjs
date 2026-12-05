@@ -84,6 +84,10 @@ const cases = [
   ['guard', 'allow', sh('gh pr view -R o/r 12')],
   ['guard', 'allow', sh('gh pr create --base main --head feature/x --title t --body-file b.md')],
   ['guard', 'allow', sh('gh pr comment 12 --body-file r.md')],
+  ['guard', 'deny', sh('gh pr create --base main --head spike/tg-15-net --title t --body-file b.md')],
+  ['guard', 'deny', sh('gh pr create -H spike/x -B main -t t')],
+  ['guard', 'deny', sh('gh pr create --head=EndWys:spike/x --base main')],
+  ['guard', 'allow', sh('gh pr create -H tooling/tg-14-x -B main -t t')],
   // asset-guard
   ['asset-guard', 'deny', file('Edit', `${R}/Assets/Scenes/Main.unity`)],
   ['asset-guard', 'deny', file('Write', `${R}/Assets/Prefabs/Player.prefab`)],

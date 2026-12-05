@@ -54,6 +54,9 @@ results, not the implementer's conclusions.
   flow; do not create workflow state for ordinary edits or tooling work.
 - [unity-bugfix](.claude/skills/unity-bugfix/SKILL.md) is manual-only. Defects during
   feature/UI work remain corrections in the active subtask, without automatic invocation.
+- [unity-spike](.claude/skills/unity-spike/SKILL.md) is manual-only and standalone: a
+  lightweight answer to one question on a `spike/*` branch that never enters `main`.
+  Feature and bugfix workflows never start it.
 - [unity-refactoring](.claude/skills/unity-refactoring/SKILL.md) is manual-only.
   Code smells, review findings and developer plans do not trigger it automatically;
   feature/UI/bugfix workflows must not load it without a direct developer request.

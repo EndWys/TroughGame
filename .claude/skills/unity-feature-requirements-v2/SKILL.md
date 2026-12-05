@@ -25,7 +25,9 @@ the repository root, the absolute path of
 source URLs/IDs or titles and only the necessary feature context and questions. An
 ambiguous title needs source selection, not a guess. Incomplete intake may request only
 the missing source; do not re-read usable sources on resume or ordinary edits. Missing
-access blocks source-dependent work. Local documents and developer text need no Notion.
+access blocks source-dependent work. Local documents and developer text need no Notion. An accepted
+spike report (`.ai/spikes/<id>/spike.md` on its `spike/*` branch) is a valid source; cite
+branch, commit and path.
 
 ## Task
 

@@ -11,6 +11,7 @@ statuses); stage skills own only their specific outputs and response formats.
 | New feature | [unity-feature-development-v2](../../.claude/skills/unity-feature-development-v2/SKILL.md) |
 | Rework after manual check | [unity-feature-rework](../../.claude/skills/unity-feature-rework/SKILL.md) (dispatched by the coordinator or bugfix) |
 | Manual bugfix | [unity-bugfix](../../.claude/skills/unity-bugfix/SKILL.md) |
+| Spike (one question, no code for `main`) | [unity-spike](../../.claude/skills/unity-spike/SKILL.md) |
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
@@ -20,7 +21,9 @@ statuses); stage skills own only their specific outputs and response formats.
 ## Start
 
 Start a feature with `/unity-feature-development-v2 <feature or source>`, a bugfix
-with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`.
+with `/unity-bugfix <defect>`, a refactoring with `/unity-refactoring <problem>`, a spike with `/unity-spike <question>`.
+A spike is a separate lightweight process: no stages or reviews, a usage budget, a
+report in `.ai/spikes/`; its branch is pushed for reference and never gets a PR.
 The feature and bugfix workflows create their branch from `origin/main` themselves and,
 after the developer's "yes", push it and open a PR into `main`; merge stays with the
 developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation

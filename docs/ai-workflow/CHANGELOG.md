@@ -1,5 +1,15 @@
 # Workflow Version History
 
+## Spike Track — 2026-12-05
+
+- New manual-only skill `unity-spike`: a standalone, lightweight process for one
+  question (feasibility, tool, technique, feel), separate from feature and bugfix
+  workflows. One stop for the frame, a usage budget read with `get_usage`, compile as
+  the only required check, no reviews or state, a report in `.ai/spikes/<id>/spike.md`.
+- Spike branches (`spike/<task-id>-<name>`, git-flow type `spike`) are pushed for
+  reference and never get a PR into `main`; `guard` denies `gh pr create` from them.
+  A follow-up task cites the report in its requirements and rebuilds the result.
+
 ## Notion Agents Without Inline MCP Servers — 2026-12-05
 
 - `notion-requirements` and `notion-finalizer` drop the inline `mcpServers` entry, which

@@ -2,7 +2,7 @@
 name: git-flow
 description: TroughGame branch and publication steps. start creates the task branch from origin/main; publish pushes it, opens a PR into main and runs the independent PR review. Used by the feature coordinator and unity-bugfix, or started by /git-flow start|publish.
 disable-model-invocation: true
-argument-hint: "start <task-id> <name> [feature|bugfix|tooling] | publish"
+argument-hint: "start <task-id> <name> [feature|bugfix|tooling|spike] | publish"
 ---
 
 # Git Flow
@@ -14,7 +14,7 @@ and release stay with the developer.
 ## Start
 
 Input: task ID (the Notion task number, for example `tg-13`), a short name and the type
-(`feature` by default, `bugfix`, `tooling`). The feature coordinator asks for the task
+(`feature` by default, `bugfix`, `tooling`, `spike`). The feature coordinator asks for the task
 ID together with mode and class; without one, ask once.
 
 1. `git status --porcelain`. Uncommitted tracked changes: stop and ask whether to
@@ -31,6 +31,9 @@ ID together with mode and class; without one, ask once.
    `git.base`), bugfix `case.md`.
 
 ## Publish
+
+A `spike/*` branch is only pushed (step 2) when its report is accepted; it never gets
+a PR into `main` ([unity-spike](../unity-spike/SKILL.md)).
 
 Precondition: the developer's explicit "yes" to publish this branch in the current
 session (the feature coordinator asks for it with the whole-feature acceptance), all
