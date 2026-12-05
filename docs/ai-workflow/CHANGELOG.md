@@ -14,7 +14,8 @@
   workflows. One stop for the frame, a usage budget read with `get_usage`, compile as
   the only required check, no reviews or state, a report in `.ai/spikes/<id>/spike.md`.
 - Spike branches (`spike/<task-id>-<name>`, git-flow type `spike`) are pushed for
-  reference and never get a PR into `main`; `guard` denies `gh pr create` from them.
+  reference and never get a PR into `main`; `guard` denies `gh pr create` from them
+  (`--head`, `-H` in any form, or the current branch; allowed when Git cannot name it).
   A follow-up task cites the report in its requirements and rebuilds the result.
 
 ## Notion Agents Without Inline MCP Servers — 2026-12-05

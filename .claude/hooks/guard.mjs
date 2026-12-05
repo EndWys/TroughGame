@@ -4,7 +4,9 @@
 // force, delete, --all, --mirror or --tags (git-flow publish, after the developer's explicit "yes").
 // Merge and release are the developer's: they run the command themselves.
 // Also blocks `gh pr merge` and PR approval or change requests: merge stays with the developer.
-// `gh pr create` from a `spike/*` branch is blocked: spike code never enters main (unity-spike).
+// `gh pr create` from a `spike/*` branch is blocked: spike code never enters main (unity-spike). The head is
+// `-H`/`--head` (any form) or else the current branch; when Git cannot name it (no repository, detached HEAD)
+// the command is allowed: git-flow publish always runs on a named branch.
 // A safety net, not a sandbox: code run through node -e, python -c or the Unity CLI is not inspected.
 import { execFileSync } from 'node:child_process';
 import { readStdin, deny, walkCommand, parseGit, exe } from './lib/shell.mjs';
@@ -30,13 +32,22 @@ function currentBranch(dir) {
   catch { return ''; }
 }
 
+function prHead(args, dir) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-H' || a === '--head') return args[i + 1] || '';
+    if (a.startsWith('--head=')) return a.slice(7);
+    if (/^-H./.test(a)) return a.slice(2).replace(/^=/, '');
+  }
+  return currentBranch(dir);
+}
+
 function ghReason(tok, dir) {
   const args = tok.slice(1); const words = ghWords(args);
   if (words[0] !== 'pr') return null;
   if (words[1] === 'merge') return 'gh pr merge';
   if (words[1] === 'create') {
-    const i = args.findIndex((a) => a === '-H' || a === '--head' || a.startsWith('--head='));
-    const head = i < 0 ? currentBranch(dir) : (args[i].startsWith('--head=') ? args[i].slice(7) : args[i + 1] || '');
+    const head = prHead(args, dir);
     if (/^([^:]+:)?spike\//i.test(head)) return `gh pr create from ${head} (spike branches never get a PR into main)`;
   }
   if (words[1] === 'review' && args.some((a) => /^(--approve|-a|--request-changes|-r)$/.test(a))) return 'gh pr review approval or change request';
