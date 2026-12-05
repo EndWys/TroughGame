@@ -75,6 +75,13 @@ const cases = [
   ['guard', 'allow', sh('echo "git push is blocked"')],
   ['guard', 'deny', sh('gh pr merge 12 --squash')],
   ['guard', 'deny', sh('gh pr review 12 --approve')],
+  ['guard', 'deny', sh('gh --repo EndWys/TroughGame pr merge 11')],
+  ['guard', 'deny', sh('gh pr -R EndWys/TroughGame merge 11')],
+  ['guard', 'deny', sh('gh pr review -R o/r 12 --approve')],
+  ['guard', 'deny', sh('git push origin tooling/x:refs/tags/v1')],
+  ['guard', 'deny', sh('git push origin refs/tags/v1')],
+  ['guard', 'allow', sh('git push origin feature/x:refs/heads/feature/x')],
+  ['guard', 'allow', sh('gh pr view -R o/r 12')],
   ['guard', 'allow', sh('gh pr create --base main --head feature/x --title t --body-file b.md')],
   ['guard', 'allow', sh('gh pr comment 12 --body-file r.md')],
   // asset-guard

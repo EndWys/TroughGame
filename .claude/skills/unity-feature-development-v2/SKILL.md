@@ -48,8 +48,11 @@ decision, not production code.
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
 state. In the same message:
 
-- ask for the current `/usage` values (session % and weekly %) and the session's
-  permission mode, and record them for the run card; the agent cannot read either;
+- record the start usage (5-hour % and weekly %) and the session's permission mode for
+  the run card. In the Claude desktop app read them yourself with
+  `mcp__ccd_session_mgmt__get_usage` and `mcp__ccd_session_mgmt__get_session` (`self`,
+  `permissionMode`); where these tools are missing (terminal CLI), ask the developer
+  for `/usage` and the permission mode in this message;
 - name the session model; if it is an Opus model and the developer did not ask for
   Opus in this feature, recommend switching the session to Sonnet once.
 
@@ -181,10 +184,10 @@ standards by section.
 - **Run card:** before the retrospective (or when the developer stops the run early),
   `run-card.md` from the [run card template](templates/run-card.md), with the token
   table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed
-  sessions; narrow with `--since` or `--session`), the start values and the end `/usage`
-  values. Ask for the end values in the same message as the last developer decision
-  (the whole-feature acceptance question), not in a separate turn. Facts only,
-  "unknown" where missing.
+  sessions; narrow with `--since` or `--session`), the start values and the end usage,
+  read the same way after the developer's acceptance answer. Without the app tools ask
+  for the end `/usage` in the whole-feature acceptance question, not in a separate turn.
+  Facts only, "unknown" where missing.
 
 ## Commits and Completion
 

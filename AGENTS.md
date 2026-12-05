@@ -107,6 +107,7 @@ changed `.cs` files; otherwise record it `unavailable` (stale csproj).
 - Branches and publication follow [git-flow](.claude/skills/git-flow/SKILL.md): a
   feature or standalone bugfix starts on its own branch from `origin/main`.
 - Push and PR: the agent runs them through git-flow only after the developer manual
-  check and a separate explicit "yes"; never to `main`, never forced. Merge, rebase,
+  check and the developer's explicit "yes" to publish (it may be asked together with the
+  whole-feature acceptance question); never to `main`, never forced. Merge, rebase,
   release and Notion writes stay with the developer (Notion: its subagent after a "yes").
   Tooling commits also need separate developer authorization.

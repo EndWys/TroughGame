@@ -4,6 +4,12 @@
 Standalone: .ai/bugs/<bug-id>/case.md. Embedded: reuse the feature artifact or
 existing case. Do not create state.yaml for new work or invoke this from a defect alone. -->
 
+## Run
+
+- **Mode:** manual / automatic (developer quote)
+- **Branch / base:** `bugfix/<task-id>-<name>` from `origin/main` at `<commit>`
+- **PR:** URL after git-flow publish, or "not published"
+
 ## Expected and Actual
 
 Describe the contract, source, reproducer and observed result.

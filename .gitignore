@@ -84,3 +84,6 @@ crashlytics-build.properties
 # Claude Code personal files
 CLAUDE.local.md
 .claude/settings.local.json
+
+# Local working notes from Claude sessions (not part of the repository)
+Claude outputs/

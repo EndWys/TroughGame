@@ -7,12 +7,24 @@
 // A safety net, not a sandbox: code run through node -e, python -c or the Unity CLI is not inspected.
 import { readStdin, deny, walkCommand, parseGit, exe } from './lib/shell.mjs';
 
-const HINT = 'Ask the developer; they run it themselves after a separate explicit "yes" (allowed push: `git push -u origin <feature branch>`).';
+const HINT = 'Ask the developer; they run it themselves after an explicit "yes". The only allowed push is `git push -u origin <branch name>` (named branch, not HEAD, main or a tag).';
 const isForce = (a) => a === '--force' || a.startsWith('--force-with-lease') || a === '--force-if-includes'
   || (/^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) && !a.startsWith('--'));
 
+// Drops options and the values of gh's option flags (`-R x`, `--repo x`) so flags before `pr` or `merge` hide nothing.
+const GH_VALUE_FLAGS = new Set(['-R', '--repo', '-b', '--body', '-F', '--body-file', '-t', '--title']);
+function ghWords(args) {
+  const words = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('-')) { if (GH_VALUE_FLAGS.has(a)) i++; continue; }
+    words.push(a);
+  }
+  return words;
+}
+
 function ghReason(tok) {
-  const args = tok.slice(1); const words = args.filter((a) => !a.startsWith('-'));
+  const args = tok.slice(1); const words = ghWords(args);
   if (words[0] !== 'pr') return null;
   if (words[1] === 'merge') return 'gh pr merge';
   if (words[1] === 'review' && args.some((a) => /^(--approve|-a|--request-changes|-r)$/.test(a))) return 'gh pr review approval or change request';
@@ -32,6 +44,8 @@ function pushReason(args) {
   const target = dst.replace(/^refs\/heads\//, '').toLowerCase();
   if (!src) return 'git push deleting a remote branch';
   if (src.startsWith('+')) return 'git push +refspec forces the update';
+  if (/^refs\//.test(dst) && !/^refs\/heads\//.test(dst)) return `git push to ${dst} (only branches)`;
+  if (/^refs\/tags\//.test(src)) return `git push of ${src} (only branches)`;
   if (PROTECTED.has(target) || PROTECTED.has(src.toLowerCase())) return `git push to ${dst || src}`;
   return null;
 }

@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## PR #11 Review Fixes — 2026-12-05
+
+- `guard`: option flags before `pr` or `merge` (`-R`, `--repo`) no longer hide
+  `gh pr merge` or PR approval; pushes to tags or other non-branch refs are denied.
+- AGENTS.md: the publish "yes" may be asked with the whole-feature acceptance question,
+  as the coordinator, bugfix and git-flow already do.
+- Bug case template gains mode, branch, base and PR fields; the legacy bug
+  `state.yaml` template is removed.
+- In the Claude desktop app the coordinator reads usage and the permission mode with
+  the app's session tools; it asks the developer only where they are missing.
+- `Claude outputs/` (local working notes) is ignored by Git.
+
 ## Git Flow and Pull Request Review — 2026-12-05
 
 - New skill `git-flow`: `start` creates `<type>/<task-id>-<name>` from `origin/main`;
@@ -14,8 +26,8 @@
   severities for both the subtask review and the PR review.
 - Hooks: `guard` blocks `gh pr merge` and PR approval; `agent-guard` keeps
   `unity-pr-reviewer` read-only and limits read-only agents to `gh` queries.
-- Allowing the agent to push (`guard`, `settings.json`) is applied by the developer
-  from a prepared patch.
+- `guard` allows only `git push [-u] origin <branch>` to a named non-main branch (no
+  tags, force or deletion); `settings.json` denies push to `main` and branch deletion.
 
 ## Pilot 2 Fixes (camera-look-ahead) — 2026-12-05
 
