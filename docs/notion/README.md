@@ -23,8 +23,8 @@ per developer at user scope:
 claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user
 ```
 
-Then sign in through `/mcp` (OAuth). The inline `mcpServers` entry in the Notion agents'
-frontmatter alone gave the agents no `mcp__notion__*` tools (checked 2026-12-04). The
+Then sign in through `/mcp` (OAuth). The Notion agents get their `mcp__notion__*` tools
+from this server through their `tools` list; they declare no server of their own. The
 user-scope server also exposes Notion tools to the main session; in this repository
 `notion-guard` denies them there and limits `notion-requirements` to search and fetch.
 
