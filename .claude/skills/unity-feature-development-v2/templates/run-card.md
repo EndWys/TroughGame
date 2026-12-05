@@ -11,7 +11,7 @@ secrets, dumps or personal data. Generate the token table with Tools/AI/Run-Repo
 | Request (developer's wording, short) | |
 | Class and reason; reclassified? | |
 | Mode; `mode_authorization` | |
-| Permission mode | default / acceptEdits / auto |
+| Permission mode (developer supplies at start) | default / acceptEdits / auto |
 | Subtasks planned / delivered | |
 | Base commit → last commit; branch | |
 | Process snapshot | last commit touching `.claude/` (`git log -1 --format=%h -- .claude`) |
@@ -52,7 +52,7 @@ secrets, dumps or personal data. Generate the token table with Tools/AI/Run-Repo
 | Developer interventions (corrections or redirections, not approvals) | |
 | Mandatory stops in Automatic (which) | |
 | Repeated stages (which, why) | |
-| `/usage` before → after: session % / weekly % (developer supplies) | |
+| `/usage` before → after: session % / weekly % (developer supplies at start and with the acceptance answer) | |
 | Limit hit or model switch | |
 
 ### Tokens
