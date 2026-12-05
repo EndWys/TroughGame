@@ -10,7 +10,7 @@
 
 | Check | Result | Note |
 | --- | --- | --- |
-| <!-- name --> | <!-- passed / failed / not_run / unavailable --> | <!-- evidence --> |
+| <!-- name; CI (Workflow checks) runs by itself, report local checks here --> | <!-- passed / failed / not_run / unavailable --> | <!-- evidence --> |
 
 ## Not verified
 

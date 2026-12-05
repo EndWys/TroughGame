@@ -1,0 +1,51 @@
+# Checks that need no Unity Editor: agent hooks, workflow state, workflow tools,
+# architecture rules and whitespace. Unity compilation and tests stay local
+# (validate-unity.ps1 in the connected Editor).
+name: Workflow checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Hook and state tests
+        run: node ./.claude/hooks/test/run-tests.mjs
+
+      - name: Workflow state files
+        run: |
+          node ./Tools/AI/Validate-WorkflowState.mjs
+          # Exit code 2: no state.yaml on the branch, nothing to check.
+          if ($LASTEXITCODE -eq 2) { exit 0 } else { exit $LASTEXITCODE }
+
+      - name: Workflow tool regression checks
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Test-WorkflowTools.ps1
+
+      - name: Architecture rules (Strict)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/Architecture/Validate-Architecture.ps1 -Mode Strict -SummaryOnly
+
+      - name: Whitespace in the diff
+        if: github.event_name == 'pull_request'
+        run: git diff --check "origin/${{ github.base_ref }}...HEAD"

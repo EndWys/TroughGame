@@ -1,5 +1,12 @@
 # Workflow Version History
 
+## CI for Pull Requests — 2026-12-05
+
+- GitHub Actions workflow `Workflow checks` runs on every PR into `main` (and by hand):
+  hook and state tests, `Validate-WorkflowState` (no state files is not an error),
+  `Test-WorkflowTools`, `Validate-Architecture -Mode Strict` and `git diff --check` of the
+  PR. Unity compilation and tests stay local in the connected Editor.
+
 ## Spike Track — 2026-12-05
 
 - New manual-only skill `unity-spike`: a standalone, lightweight process for one

@@ -95,6 +95,10 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.
+- `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
+  hook and state tests, workflow state files, workflow tool checks, architecture rules
+  (Strict) and `git diff --check` of the PR. Unity compilation and tests need the Editor and
+  stay local; CI does not replace `validate-unity.ps1`.
 - Plugin `unity@unity-agent-plugin` (user scope): skill `unity:using-unity` with sub-skills
   `unity-cli`, `unity-pipeline` and `create-ui` (UI Toolkit part).
 
