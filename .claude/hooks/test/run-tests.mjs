@@ -144,6 +144,12 @@ const cases = [
   ['agent-guard', 'deny', file('Edit', `${R}/.ai/features/f/state.yaml`, as('unity-playtester'))],
   ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario .ai/features/f/playtest/CASE-01.cs', as('unity-playtester'))],
   ['agent-guard', 'deny', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode Compile', as('unity-playtester'))],
+  ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode -Filter ProjectCore.TechnicalPrototype.Enemy', as('unity-playtester'))],
+  ['agent-guard', 'allow', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode', as('unity-playtester'))],
+  ['agent-guard', 'deny', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode -UnityCliPath C:/x.exe', as('unity-playtester'))],
+  ['agent-guard', 'deny', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode -OutputDirectory Assets', as('unity-playtester'))],
+  ['agent-guard', 'deny', sh('unity command "test run" --mode playmode --project-path D:/Repositories/TroughGame', as('unity-playtester'))],
+  ['agent-guard', 'deny', sh('unity command test run --mode editor', as('unity-playtester'))],
   ['agent-guard', 'allow', sh('unity command --project-path D:/Repositories/TroughGame --caller plugin editor status --format json', as('unity-playtester'))],
   ['agent-guard', 'allow', sh('unity command console get --level error --project-path D:/Repositories/TroughGame', as('unity-playtester'))],
   ['agent-guard', 'allow', sh('unity command "scene get_hierarchy" --project-path D:/Repositories/TroughGame', as('unity-playtester'))],
@@ -258,6 +264,14 @@ next_action:
   description: |
     Run the agent playtest.
 `;
+const MANUAL = [
+  ['mode: automatic', 'mode: manual'],
+  ['  requirements: {status: agent_passed, source: requirements.md}', '  requirements: {status: accepted, source: x}'],
+  ['  planning:\n    status: agent_passed', '  planning: {status: accepted, source: x}'],
+  ['  manual_check:\n    status: pending', '  manual_check:\n    status: not_applicable\n    summary: manual mode'],
+  ['    architecture: {status: agent_passed}', '    architecture: {status: accepted, source: x}'],
+  ['      status: agent_passed\n      round: 1', '      status: accepted\n      source: x\n      round: 1'],
+].reduce((t, [from, to]) => { if (!t.includes(from)) throw new Error(`fixture text not found: ${from}`); return t.replace(from, to); }, VALID);
 const sub = (from, to) => { if (!VALID.includes(from)) throw new Error(`fixture text not found: ${from}`); return VALID.replace(from, to); };
 const stateCases = [
   ['valid automatic state', VALID, null],
@@ -285,6 +299,11 @@ const stateCases = [
   ['blocked needs blocker', sub('status: in_progress\ncurrent_subtask', 'status: blocked\ncurrent_subtask'), /no blocker/],
   ['remark without quote', sub('quote: "Attack misses # on gamepad", ', ''), /quote/],
   ['L requires developer-accepted requirements', sub('task_class: M', 'task_class: L'), /class L requires developer acceptance/],
+  ['manual: accepted stages pass', MANUAL, null],
+  ['manual: planning complete is not acceptance', MANUAL.replace('  planning: {status: accepted, source: x}', '  planning: {status: complete}'), /results\.planning is "complete", expected accepted \(manual mode\)/],
+  ['manual: requirements agent_passed is not acceptance', MANUAL.replace('  requirements: {status: accepted, source: x}', '  requirements: {status: agent_passed}'), /results\.requirements is "agent_passed", expected accepted/],
+  ['manual: architecture agent_passed blocks review', MANUAL.replace('    architecture: {status: accepted, source: x}', '    architecture: {status: agent_passed}'), /architecture is "agent_passed", expected accepted/],
+  ['manual: review complete blocks verification', MANUAL.replace('      status: accepted\n      source: x\n      round: 1', '      status: complete\n      round: 1'), /review is "complete", expected accepted/],
   ['manual mode has no manual_check stage', sub('mode: automatic', 'mode: manual').replace('stage: verification', 'stage: manual_check'), /only automatic mode/],
   ['YAML error is reported', sub('  planning:\n', '  planning\n'), /^YAML: line \d+/],
   ['duplicate key', sub('checkpoints: []', 'checkpoints: []\ncheckpoints: []'), /duplicate key/],

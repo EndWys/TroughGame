@@ -173,6 +173,9 @@ const OVERALL = ['in_progress', 'waiting_for_approval', 'blocked', 'complete'];
 const RESULT = ['pending', 'in_progress', 'waiting_for_approval', 'blocked', 'complete',
   'agent_passed', 'agent_failed', 'pending_developer', 'accepted', 'not_applicable'];
 const DONE = ['accepted', 'agent_passed', 'complete', 'not_applicable'];
+// Manual mode: these stages end only with the developer's acceptance.
+const MANUAL_ACCEPTED = new Set(['requirements', 'planning', 'acceptance', 'architecture', 'review', 'verification']);
+const ACCEPTED = ['accepted', 'not_applicable'];
 const CASE = ['pending', 'pending_developer', 'agent_passed', 'agent_failed', 'inconclusive', 'passed', 'failed'];
 const CHECK = ['passed', 'failed', 'not_run', 'unavailable'];
 const SEVERITY = ['P0', 'P1', 'P2', 'P3'];
@@ -246,8 +249,11 @@ export function validateState(s, { folder } = {}) {
 
   // stage order
   const stageIdx = STAGES.indexOf(s.stage);
+  const manualGate = (k) => s.mode === 'manual' && MANUAL_ACCEPTED.has(k);
+  const doneFor = (k) => (manualGate(k) ? ACCEPTED : DONE);
+  const expected = (k) => (manualGate(k) ? 'accepted (manual mode)' : 'accepted or agent_passed');
   const needDone = (k, upto) => {
-    if (stageIdx > STAGES.indexOf(upto) && !DONE.includes(rs(k))) err(`stage ${s.stage}: results.${k} is "${rs(k) ?? 'missing'}", expected accepted or agent_passed first`);
+    if (stageIdx > STAGES.indexOf(upto) && !doneFor(k).includes(rs(k))) err(`stage ${s.stage}: results.${k} is "${rs(k) ?? 'missing'}", expected ${expected(k)} first`);
   };
   needDone('requirements', 'requirements');
   needDone('planning', 'planning');
@@ -284,11 +290,11 @@ export function validateState(s, { folder } = {}) {
     // order inside a subtask: a later stage cannot be done before an earlier one
     for (let i = 1; i < SUBTASK_STAGES.length; i++) {
       const prev = t[SUBTASK_STAGES[i - 1]]?.status; const now = t[SUBTASK_STAGES[i]]?.status;
-      if (DONE.includes(now) && now !== 'not_applicable' && !DONE.includes(prev)) err(`${at}.${SUBTASK_STAGES[i]}: "${now}" while ${SUBTASK_STAGES[i - 1]} is "${prev}"`);
+      if (DONE.includes(now) && now !== 'not_applicable' && !doneFor(SUBTASK_STAGES[i - 1]).includes(prev)) err(`${at}.${SUBTASK_STAGES[i]}: "${now}" while ${SUBTASK_STAGES[i - 1]} is "${prev}"`);
     }
     if (String(cur) === id && SUBTASK_STAGES.includes(s.stage)) {
       const before = SUBTASK_STAGES.slice(0, SUBTASK_STAGES.indexOf(s.stage));
-      for (const st of before) if (!DONE.includes(t[st]?.status)) err(`stage ${s.stage}: ${at}.${st} is "${t[st]?.status}", expected done first`);
+      for (const st of before) if (!doneFor(st).includes(t[st]?.status)) err(`stage ${s.stage}: ${at}.${st} is "${t[st]?.status}", expected ${manualGate(st) ? 'accepted (manual mode)' : 'done'} first`);
     }
     if (t.checks !== undefined) {
       if (!Array.isArray(t.checks)) err(`${at}.checks: must be a list`);

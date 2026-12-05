@@ -83,7 +83,10 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
   observable. M: smoke and one case scenario per agent case. L/XL: as M, plus the
   PlayMode regression tests for key `AC-*` that the architecture planned and
-  implementation added. Network cases need the network test tooling; until it exists
+  implementation added, run only as `Tools/AI/validate-unity.ps1 -Mode PlayMode
+  [-Filter <name>]`. Before and after the tests record
+  `git status --porcelain --ignored -- Assets ProjectSettings Packages`; any difference
+  stops verification as `project_changed`. Network cases need the network test tooling; until it exists
   they go to the developer with that reason.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)

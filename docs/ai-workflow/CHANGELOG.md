@@ -1,5 +1,18 @@
 # Workflow Version History
 
+## PR #11 Copilot Review Fixes — 2026-12-05
+
+- `agent-guard`: `unity-playtester` no longer runs `unity command test run`; PlayMode
+  regression tests go only through `validate-unity.ps1 -Mode PlayMode [-Filter <name>]`,
+  with a before/after `git status` of `Assets/`, `ProjectSettings/` and `Packages/`.
+- State validator: in Manual mode requirements, planning, acceptance and each
+  subtask's architecture, review and verification count as done only when `accepted`
+  (or `not_applicable`); `complete` and `agent_passed` no longer pass these gates.
+- `Invoke-Playtest.ps1` confirms through `editor status` that Play Mode stopped; an
+  unconfirmed stop returns `not_completed` (exit 6) instead of the scenario verdict.
+  The project snapshot also lists ignored files; edits inside already ignored files
+  remain undetected.
+
 ## PR #11 Review Fixes — 2026-12-05
 
 - `guard`: option flags before `pr` or `merge` (`-R`, `--repo`) no longer hide

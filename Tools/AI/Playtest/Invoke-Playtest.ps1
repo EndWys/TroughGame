@@ -19,7 +19,8 @@ param(
 )
 
 # Agent playtest driver: Edit mode -> Play Mode -> one in-memory `script run` (harness + scenario) -> Edit mode,
-# then proves the project was not changed. Exit codes: 0 passed, 1 failed, 4 editor_unavailable,
+# then checks that Git sees no change under Assets/, ProjectSettings/ and Packages/: tracked, untracked
+# and ignored files appearing or disappearing (edits inside already ignored files are not detected). Exit codes: 0 passed, 1 failed, 4 editor_unavailable,
 # 5 inconclusive, 6 not_completed, 7 project_changed.
 
 Set-StrictMode -Version Latest
@@ -149,14 +150,27 @@ function Get-PlayMode {
 }
 
 function Get-ProjectSnapshot {
-    $status = & git -c "safe.directory=$($projectRoot -replace '\\','/')" -C $projectRoot status --porcelain --untracked-files=all -- Assets ProjectSettings Packages 2>$null
+    $status = & git -c "safe.directory=$($projectRoot -replace '\\','/')" -C $projectRoot status --porcelain --untracked-files=all --ignored -- Assets ProjectSettings Packages 2>$null
     return (@($status) -join "`n")
 }
 
+# Stops Play Mode and confirms through 'editor status' that the Editor is back in Edit mode;
+# $script:playModeStopped stays $false when the stop is not confirmed.
 function Stop-PlayModeSafely {
     if (-not $script:enteredPlayMode) { return }
-    [void](Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @())
-    [void](Wait-EditorReady)
+    $stop = Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @()
+    $ready = Wait-EditorReady
+    $deadline = (Get-Date).AddSeconds(30)
+    $state = $null
+    do {
+        $state = Get-PlayMode
+        if ($state -and $state.PlayMode -eq 'stopped') { break }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $deadline)
+    $script:playModeStopped = [bool]($state -and $state.PlayMode -eq 'stopped')
+    if (-not $script:playModeStopped) {
+        $script:stopProblem = "stop exit code $($stop.ExitCode), editor ready $ready, play mode '$(if ($state) { $state.PlayMode } else { 'unreachable' })'"
+    }
     $script:enteredPlayMode = $false
 }
 
@@ -202,6 +216,8 @@ if ($compile.ExitCode -ne 0) {
 $play = Invoke-Pipeline -Name 'editor.playmode start' -Arguments @()
 if ($play.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not enter play mode.' }
 $script:enteredPlayMode = $true
+$script:playModeStopped = $false
+$script:stopProblem = $null
 
 $scenarioResult = $null
 $message = $null
@@ -235,6 +251,9 @@ $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
 $projectCheck = [ordered]@{ unchanged = ($before -eq $after -and -not $strayAssets); before = $before; after = $after; stray_assets_ai = $strayAssets }
 if (-not $projectCheck.unchanged) {
     Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message 'Assets/, ProjectSettings/ or Packages/ changed during the playtest; review before continuing.' -Scenario $scenarioResult -Project $projectCheck
+}
+if (-not $script:playModeStopped) {
+    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Play Mode did not stop after the scenario ($($script:stopProblem)); stop it in the Editor before the next run. The scenario verdict is not reported." -Scenario $scenarioResult -Project $projectCheck
 }
 if ($null -eq $scenarioResult) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message $message -Project $projectCheck }
 
