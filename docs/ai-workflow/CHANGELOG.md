@@ -1,5 +1,11 @@
 # Workflow Version History
 
+## Notion Agents Without Inline MCP Servers — 2026-12-05
+
+- `notion-requirements` and `notion-finalizer` drop the inline `mcpServers` entry, which
+  gave them no tools; both use the user-scope `notion` server through their `tools`
+  list. `docs/notion/README.md` describes only that setup.
+
 ## PR #11 Copilot Review Fixes — 2026-12-05
 
 - `agent-guard`: `unity-playtester` no longer runs `unity command test run`; PlayMode

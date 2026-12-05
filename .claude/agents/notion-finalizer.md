@@ -4,10 +4,6 @@ description: Notion finalization worker for a whole accepted TroughGame feature.
 model: sonnet
 effort: low
 tools: Read, Grep, Glob, Write, mcp__notion__*
-mcpServers:
-  - notion:
-      type: http
-      url: https://mcp.notion.com/mcp
 color: purple
 ---
 

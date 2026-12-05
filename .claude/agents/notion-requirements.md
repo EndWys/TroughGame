@@ -4,10 +4,6 @@ description: Read-only Notion intake for TroughGame feature requirements. Use on
 model: sonnet
 effort: low
 tools: Read, Grep, Glob, mcp__notion__notion-search, mcp__notion__notion-fetch
-mcpServers:
-  - notion:
-      type: http
-      url: https://mcp.notion.com/mcp
 color: purple
 ---
 
