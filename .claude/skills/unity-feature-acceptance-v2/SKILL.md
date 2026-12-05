@@ -38,7 +38,8 @@ review or playtest.
 3. **Gaps or agreed limitations:** remaining behavior, impact and needed decision,
    required work separated from deferred items. *(S)*
 4. **Developer decision:** accept the whole feature or name behavior to correct; with
-   gaps, ask only for the missing result or scope decision. *(S)*
+   gaps, ask only for the missing result or scope decision. In the same message ask
+   for the current `/usage` values for the run card. *(S)*
 
 ## Independent Coverage and Modes
 
