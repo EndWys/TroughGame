@@ -39,6 +39,10 @@ sources the history references. The subject is the process, not the game code.
 3. **Developer decision:** which proposals to accept, reject or defer, and whether to
    finish the workflow. Accepting a proposal does not implement it.
 
-Class S, and class M without process events: one line in the final report instead of this
-stage. Automatic mode: no separate stop; append the proposals (or "none") to the final
+Class S, and class M without process events: no separate stage, but still a short check
+before the one line in the final report. Read `run-card.md` for fields left `unknown`
+or empty, repeated stages or scenario runs and developer interventions, and check that
+the final report has no question the developer still had to raise. Name each gap as a
+one-line `RET-*` proposal with its target file, or write "none, run card complete".
+Automatic mode: no separate stop; append the proposals (or "none") to the final
 feature report. An approved change is separate authorized work, never a self-edit here.
