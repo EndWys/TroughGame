@@ -90,16 +90,24 @@ node ./Tools/AI/Validate-WorkflowState.mjs
 git diff --check
 ```
 
+`dotnet build` uses the Unity-generated, ignored `ProjectCore.Runtime.csproj`, which lists
+files explicitly and goes stale when files are added. It is a fallback only: when
+`validate-unity.ps1` compiled in the connected Editor, record `dotnet build` as `not_run`
+(Editor compile is authoritative). Without an Editor, run it only if the csproj lists the
+changed `.cs` files; otherwise record it `unavailable` (stale csproj).
+
 ## Git
 
 - Preserve user work and unrelated staged changes. Never revert them without instruction.
 - Preserve Unity GUIDs and keep `.meta` files with their assets during moves/renames.
 - One scoped local commit per feature subtask or standalone bugfix, staging only its
   paths and related records:
-  - Manual: after developer diff acceptance, required playtest/retest acceptance and
-    passing applicable checks.
+  - Manual: after developer diff acceptance, accepted subtask verification and passing
+    applicable checks.
   - Automatic: after independent review with no open P0–P2 findings and passing
     applicable checks.
+- At feature completion, one final local commit of the feature's workflow records
+  (`.ai/features/<feature>/` only) without a separate request.
 - Push, PR, merge, release and Notion writes happen only after the developer manual
   check and a separate explicit "yes". Tooling commits also need separate developer
   authorization.

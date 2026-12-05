@@ -45,11 +45,17 @@ review or playtest.
 For classes M, L and XL the coordinator may dispatch the read-only `unity-acceptance`
 subagent with this skill's path, `requirements.md`, `feature-plan.md` and the state
 file; it returns the coverage table built from recorded facts only. Class S skips the
-subagent. Manual S: the verification response of the single subtask adds the coverage
-table, and one developer confirmation records both verification and acceptance.
-Automatic S: a short coverage table after `manual_check`, then the developer decision.
+subagent. Manual S: the verification response of the single subtask also carries the
+final developer playtest and the coverage table; one developer answer records
+verification, the developer cases and acceptance. Automatic S: a short coverage table
+after `manual_check`, then the developer decision.
+
+Manual mode: this stage starts with the final developer playtest (see
+[verification](../unity-feature-verification-v2/SKILL.md), Final Developer Playtest) of
+every `pending_developer` case; remarks go to rework before the coverage summary.
 
 In Automatic mode this stage starts after `manual_check` and uses the developer's
-manual-check results; cases still `pending_developer` or only `agent_passed` are
+manual-check results. Agent cases closed with `agent_passed` count as coverage; cases
+still `pending_developer` or agent cases that did not pass are
 limitations, not coverage. Whole-feature acceptance is always the developer's decision
 and does not itself publish to Notion or authorize another transition.

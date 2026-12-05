@@ -70,7 +70,7 @@ push, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
 | `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
-| `stage-gate` | Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
+| `stage-gate` | current feature (named in the branch, else the latest updated schema 2 state; schema 1 never gates) in Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
 | `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state |
 | `rework-reminder` | at `manual_check`, routes remarks to rework |

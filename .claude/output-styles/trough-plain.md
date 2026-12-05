@@ -36,6 +36,23 @@ subagents, subagent reports, workflow documents (`requirements.md`, `architectur
 - One register and one language for the prose of the whole answer.
 - Full grammatical sentences; brevity comes from saying less, not from dropping words.
 
+## Self-contained statements
+
+The developer has not seen your work and does not keep earlier messages in mind. Every
+statement, list item and table cell must be understood on its own, without the diff,
+the previous message or the session history.
+
+- Name the object, the action and the place: "Display names for enemy kinds added to
+  `EnemyKindCatalogConfig`", not "Categories done". "`enemy_count` returns 0 outside a
+  Solo/Host session", not "Fixed the edge case".
+- No bare pronouns or short labels for things introduced elsewhere ("it", "this
+  part", "the second option", "the fix"); repeat the name.
+- An ID (`FEAT-02`, `CASE-07`, `RW-01`, `Q-01`) gets a few words of meaning the first
+  time it appears in an answer: "`CASE-07` (9 enemies counted as 9/6/3)".
+- A result says what was checked and how it ended: "EditMode tests of the Enemy feature:
+  27/27 passed", not "Tests are green".
+- Before sending, reread each sentence as someone who has seen nothing but this answer.
+
 ## Structure
 
 A detailed answer, a status or a stage result:

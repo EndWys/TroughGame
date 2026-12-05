@@ -30,6 +30,8 @@ prerequisites exist. Owned document:
    assets, dependency direction, significant data and contracts. Show signatures or
    serialized fields where they determine integration, and short illustrative code for
    key decisions; no full implementations. Name the owning context and feature.
+   Place and name every proposed type by `docs/CONVENTIONS.md` Script Categories and
+   Suffixes (for example `Validate*` only in static `*Validation` classes).
 4. Cover relevant runtime details: DI and initialization, readiness and cleanup,
    subscriptions and async work, network authority and peer roles, serialized
    references, UI state ownership. For runtime UI use `unity-ui-toolkit` for the

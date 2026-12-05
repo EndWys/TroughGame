@@ -14,6 +14,7 @@ Read the `SKILL.md` at the absolute path the coordinator gives you (normally
 `requirements.md`, `feature-plan.md` and `state.yaml`.
 
 Return one table: each `RQ-*`/`AC-*`, the supporting subtask and `CASE-*`, and status
-`accepted` (developer result recorded), `agent_passed`, `pending_developer` or `gap`.
+`passed` (developer result recorded), `agent_passed` (agent case: covered),
+`pending_developer` (waits for the final developer playtest) or `gap`.
 Do not infer coverage from code, task flags or the existence of a document. Do not
 write files or decide acceptance; the developer decides.

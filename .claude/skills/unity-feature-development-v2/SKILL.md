@@ -70,7 +70,7 @@ Never migrate silently.
 | `architecture` | `unity-feature-architecture-v2` | Technical solution for the current subtask |
 | `implementation` | `unity-feature-implementation-v2` | Implemented subtask and actual technical check results |
 | `review` | `unity-feature-review-v2` (via `unity-code-reviewer`) | Findings resolved; diff accepted (Manual) or no open P0–P2 (Automatic) |
-| `verification` | `unity-feature-verification-v2` (agent playtest via `unity-playtester`) | Manual: playtest accepted. Automatic: cases collected, agent playtest and available checks run |
+| `verification` | `unity-feature-verification-v2` (agent playtest via `unity-playtester`) | Agent cases closed by the agent playtest; developer cases collected for the final developer playtest; Manual: subtask verification accepted |
 | `manual_check` | this skill (Automatic only) | Developer manual check of the whole feature |
 | `acceptance` | `unity-feature-acceptance-v2` | Whole-feature coverage and developer readiness acceptance |
 | `notion_finalization` | `notion-feature-finalization` (via `notion-finalizer`) | Verified synchronization or not applicable |
@@ -89,9 +89,9 @@ developer decision; do not add a plan-update stage.
 | planning, architecture | developer accepts the document | write it (L/XL: `unity-planner`), self-check RQ/AC coverage, set `agent_passed`, continue; XL: the first architecture of each milestone stops |
 | implementation | permission to enter | implement and run all technical checks |
 | review | developer decides each finding | independent reviewer; fix P0–P2, record P3; at most 2 rounds; then local commit |
-| verification | agent playtest first, then the developer playtests the subtask | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation; collect `CASE-*` as `pending_developer` |
-| manual_check | — | **stop**: all pending cases, what was not verified, list of commits |
-| acceptance | developer acceptance | independent coverage summary + developer decision after manual check |
+| verification | agent playtest of agent cases; developer accepts the subtask verification; developer cases wait for the final developer playtest | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation; developer cases recorded as `pending_developer` |
+| manual_check | — | **stop**: final developer playtest of all developer cases, what was not verified, list of commits |
+| acceptance | final developer playtest of all developer cases, then developer acceptance | independent coverage summary + developer decision after manual check |
 | notion_finalization | permission to enter | only after acceptance and a separate explicit "yes" |
 | retrospective | developer decides proposals | short proposals in the final report, no separate stop, no self-editing of the process |
 
@@ -167,12 +167,15 @@ returned result in state; subagents do not write workflow state.
 ## Commits
 
 Commit per the AGENTS Git rules (one scoped local commit per subtask; Manual after
-developer diff and playtest acceptance, Automatic after review with no open P0–P2) and
-record the commit in state.
+developer diff and verification acceptance, Automatic after review with no open P0–P2) and
+record the commit in state. At completion make one final local commit of
+`.ai/features/<feature>/` (state, run card, process history, playtest scenarios), staging
+only that folder; it needs no separate request. Never push.
 
 ## Rework After Manual Check
 
-Developer remarks after `manual_check` (or after verification in Manual) go to
+Developer remarks after the final developer playtest (`manual_check` in Automatic, start of
+`acceptance` in Manual) go to
 [unity-feature-rework](../unity-feature-rework/SKILL.md): record them verbatim,
 classify as defect / misread / new, repeat only affected checks.
 
@@ -210,7 +213,8 @@ process event. Record developer-reported instruction/response problems, avoidabl
 returns or repeated corrections, consequential tool blockers, mandatory stops in
 Automatic and agreed process adjustments. Do not log routine commands, code edits,
 successful checks, normal approval waits or approvals recorded elsewhere.
-The coordinator is the sole writer; retrospective reads it. Keep it local.
+The coordinator is the sole writer; retrospective reads it. It is committed with the feature
+records and never published to Notion.
 
 ## Notion, UI and Completion
 
@@ -225,5 +229,6 @@ listed sessions; narrow with `--since` or `--session`) and the developer's `/usa
 values; also when the developer stops the run early. Facts only, "unknown" where missing.
 
 Complete only after the planned subtasks, whole-feature acceptance, finalization or
-its explicit not-applicable result, run card and retrospective are finished. Preserve accepted
-development on publication failure; retry only the pending finalization.
+its explicit not-applicable result, run card, retrospective and the final records
+commit are finished. Preserve accepted development on publication failure; retry only
+the pending finalization.

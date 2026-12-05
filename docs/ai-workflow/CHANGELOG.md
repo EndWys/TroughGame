@@ -1,5 +1,21 @@
 # Workflow Version History
 
+## Pilot Fixes (enemy-count-cheat) — 2026-12-05
+
+- `stage-gate` checks only the current feature (named in the branch, else the latest updated
+  state with a mode); schema 1 records without mode never gate.
+- The coordinator makes one final local commit of `.ai/features/<feature>/` at completion;
+  `process-history.md` is committed with the records, never published to Notion.
+- `trough-plain`: self-contained statements (object, action, place; IDs explained).
+- Case owners: `agent` cases (pass/fail criteria) close with `agent_passed`; `developer` cases
+  (feel, UI readability, keyboard/mouse, visuals, audio) wait for one final developer playtest
+  (`manual_check` in Automatic, start of `acceptance` in Manual). Validator rules and tests added.
+- Review and architecture check types against `docs/CONVENTIONS.md` (categories, suffixes, Static).
+- Playtest scenarios build extra test data in memory; nobody writes or mutates assets for a playtest.
+- `dotnet build` is a fallback when the Editor is unavailable (stale Unity-generated csproj).
+- `.gitattributes`: Unity serialized YAML has `-whitespace`, so `git diff --check` ignores the
+  trailing spaces the Editor writes.
+
 ## Response Style — 2026-12-04
 
 - Project output style `trough-plain` (`.claude/output-styles/`, `"outputStyle"` in

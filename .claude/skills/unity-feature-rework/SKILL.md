@@ -11,8 +11,8 @@ edits code and records within the existing scope and commits under the active mo
 
 ## Entry and Inputs
 
-Run when the developer reports remarks at `manual_check` (Automatic), after a subtask
-playtest (Manual), or after a bugfix retest. Inputs are the feature or bug ID, the
+Run when the developer reports remarks at the final developer playtest (`manual_check`
+in Automatic, start of `acceptance` in Manual), or after a bugfix retest. Inputs are the feature or bug ID, the
 developer's message, `requirements.md`, `feature-plan.md`, state and the commits made.
 Rework never starts a new workflow and never changes accepted scope by itself.
 
@@ -33,7 +33,7 @@ Rework never starts a new workflow and never changes accepted scope by itself.
 3. After corrections, repeat only the affected checks: the relevant automated checks,
    an independent re-review of the changed code, an agent playtest of the affected
    `CASE-*` items by `unity-playtester` (re-running their existing scenarios), and those
-   items, which return to the developer as `pending_developer`. Make one scoped local commit per
+   developer cases, which return to the developer as `pending_developer`. Make one scoped local commit per
    rework round under the active mode's commit rule.
 4. Increment the round once per developer feedback round (`rework.round` in state, or
    the round number in `case.md`).

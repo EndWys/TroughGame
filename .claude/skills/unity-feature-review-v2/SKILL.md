@@ -36,9 +36,15 @@ recipient scope and late-join/reconnect behavior; findings share the subtask's I
    redundant replication and recipient scope. Check allocations and algorithmic cost
    against call frequency. Base performance findings on concrete code, never on
    invented measurements.
-4. Examine check results and test coverage: missing required evidence is a gap, and
+4. Check every new or changed type and asset against `docs/CONVENTIONS.md` (read the
+   matching sections): Script Categories and Suffixes (folder and suffix match the
+   role; Static: `Validate*` only in static `*Validation` classes, stateless helpers as
+   specifically named `*Utility`), Naming, Member Order, Access Modifiers, Unity
+   Resource Naming. `Validate-Architecture` does not cover all of these; a deviation
+   is a finding even when the architecture document proposed it.
+5. Examine check results and test coverage: missing required evidence is a gap, and
    compilation alone does not prove correctness. Live asset inspection is read-only.
-5. Keep only evidence-backed findings; no speculative bugs, invented requirements or
+6. Keep only evidence-backed findings; no speculative bugs, invented requirements or
    unrelated refactoring. On re-review inspect the correction and affected
    interactions and keep unresolved findings.
 

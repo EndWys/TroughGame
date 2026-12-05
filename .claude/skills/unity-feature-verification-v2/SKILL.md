@@ -1,10 +1,10 @@
 ---
 name: unity-feature-verification-v2
-description: Prepare observable Play Mode scenarios for one reviewed TroughGame subtask, have the independent unity-playtester run them as an agent playtest, and obtain the developer's playtest result. Run only when explicitly dispatched at the new workflow's verification stage or directly requested. Do not fix code or start another stage.
+description: Verify one reviewed TroughGame subtask: split its cases between the agent (pass/fail criteria) and the developer (feel and what the agent cannot observe), have the independent unity-playtester run the agent cases, and collect developer cases for the final developer playtest. Run only when explicitly dispatched at the new workflow's verification stage or directly requested. Do not fix code or start another stage.
 disable-model-invocation: true
 ---
 
-# Developer Playtest V2
+# Subtask Verification V2
 
 Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
 adds only the verification stage specifics. Editor control happens only through the
@@ -17,57 +17,87 @@ Feature ID, selected `FEAT-*`, accepted requirements, plan, architecture and the
 reviewed implementation. Technical checks from implementation and review are not
 repeated here.
 
+## Case Owners
+
+The developer's playtest is the final check of how the feature feels, not a re-run of
+criteria a script can decide. Every case has an `owner`:
+
+| Owner | Cases | Closed by |
+| --- | --- | --- |
+| `agent` | a pass/fail criterion the agent can observe at I1–I3: state, counts, outputs, errors, reactions to gamepad input | `agent_passed` with evidence |
+| `developer` | feel (impact, speed, responsiveness, weight), readability and convenience of UI or tools, animation, camera, visuals, audio, balance; keyboard/mouse input; anything the agent cannot observe | the developer's result at the final developer playtest |
+
+An agent case that ends `inconclusive` or cannot run (Editor or network tooling
+unavailable) moves to `owner: developer` with the reason. Do not give the developer a
+case only to confirm what the agent already verified.
+
 ## Task
 
 1. Derive a focused set of cases from the subtask's agreed behavior and criteria, with
    adjacent, edge and network-role cases only where needed. Inspect the
    implementation to find the actual controls, scene and observable output; do not
    test behavior later subtasks will add.
-2. Give each case starting conditions, developer actions and a mandatory observable
-   expected result, preferably visible game or UI behavior. For intermediate subtasks
+2. Give each case an owner, starting conditions, actions and a mandatory observable
+   expected result. Developer cases name what to judge ("enemy hit reads as heavy",
+   "count is readable at a glance"), not only what to see. For intermediate subtasks
    existing debug visualization or logs are valid: name the signal and where to look,
    after checking that it exists. With no observation available, report the gap.
-3. Run the agent playtest (below); it is evidence for the developer, not their result.
-   Manual: present an `agent_failed` or `inconclusive` case with its evidence first; the
-   developer decides whether the subtask returns to implementation before their playtest.
-   Present the cases with the agent status per case and wait. Confirmation that all
-   cases match is acceptance. For a mismatch, identify the case, expected and reported
-   behavior, ask only for missing information and return it to the coordinator without
-   diagnosing or fixing. After a correction, present only the affected cases.
+3. Run the agent playtest (below) for the agent cases. `agent_failed` returns the
+   subtask to implementation; Manual: present the failing case with its evidence and
+   the developer decides. Never diagnose or fix here.
+4. Record developer cases as `pending_developer`. They are played once at the end of
+   the feature: Automatic at `manual_check`, Manual at the start of `acceptance`. A
+   developer checkpoint in `checkpoints` (or an XL milestone) moves them earlier.
+5. Manual: present the result and ask for acceptance of this subtask's verification.
+   Automatic: record it and continue.
 
 ## Response Standard
 
-For each case:
+1. **Agent cases:** a table of `CASE-*` with a short name, expected result, status with
+   input level and evidence link. *(S)*
+2. **Developer cases:** a table of `CASE-*`, what to judge and how to reach it; marked
+   for the final developer playtest. *(S)*
+3. **Not verified:** what neither the agent cases nor the developer cases cover, and
+   why. *(S)*
+4. **Decision:** Manual: accept this subtask's verification, or name the case to
+   correct. *(S)*
 
-- **Case ID and name:** stable `CASE-01`, preserved through retests.
-- **Starting conditions:** scene, setup and peer roles as needed.
-- **Actions:** short ordered steps.
-- **Expected result:** concrete visible behavior, or the exact debug signal and its
-  location.
-- **Agent playtest:** status with input level and evidence link, and what the run did
-  not verify; ask the developer to focus on unverified and failed parts.
+No request to re-check agent cases, no build summary. Ask for screenshots or logs only
+to clarify a failure.
 
-End with one request: confirm that all cases match, or name the failing case IDs and
-what happened instead. Ask for screenshots or logs only to clarify a failure; no
-results table or build summary. Class S: the same items, one line each.
+## Final Developer Playtest
+
+At `manual_check` (Automatic) or the start of `acceptance` (Manual) the coordinator
+lists every `pending_developer` case of the feature, grouped by scene or setup, each
+with starting conditions, actions and what to judge, plus what the agent verified and
+what it could not. The developer answers once: all fine, or the case IDs and what felt
+or looked wrong. Matching cases become `passed`; remarks go to
+[unity-feature-rework](../unity-feature-rework/SKILL.md).
 
 ## Agent Playtest
 
 The coordinator dispatches the independent `unity-playtester` subagent with this
 skill's path, the feature and subtask IDs, class, requirements, `architecture.md`, the
-`CASE-*` list and the comparison base. It never runs in the implementer's context.
+agent `CASE-*` list and the comparison base. It never runs in the implementer's context.
 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
-  observable. M: smoke and one case scenario per `CASE-*`. L/XL: as M, plus the PlayMode
-  regression tests for key `AC-*` that the architecture planned and implementation added.
-  Network cases need the network test tooling; until it exists they are
-  `inconclusive` with that reason.
+  observable. M: smoke and one case scenario per agent case. L/XL: as M, plus the
+  PlayMode regression tests for key `AC-*` that the architecture planned and
+  implementation added. Network cases need the network test tooling; until it exists
+  they go to the developer with that reason.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
   and `Scenarios/Smoke-TechnicalPrototype.cs`). Write it from the expected result
   before the first run; every claim is a `pt.Check(...)`. Start through the player's
   path (`pt.StartSinglePlayer()`) or note the shortcut.
+- **Temporary data.** A case that needs extra data (a new kind, config entry or
+  object) builds it inside the scenario at runtime: `ScriptableObject.CreateInstance`,
+  `Object.Instantiate` copies or the feature's own API. Never write under `Assets/` and
+  never mutate loaded asset objects: in the Editor such changes persist and can be
+  saved. Nobody prepares assets on disk for a playtest. When the behavior needs an
+  authored asset on disk (Inspector or import workflow), cover it with an EditMode test
+  at implementation or make it a developer case.
 - **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
@@ -79,23 +109,17 @@ skill's path, the feature and subtask IDs, class, requirements, `architecture.md
   this is a mandatory stop.
 - **Flaky result.** Re-run a failure once; differing outcomes are `inconclusive` with
   both evidence paths.
-- **Never verified by the agent:** feel (responsiveness, weight, readability),
-  animation and camera quality, audio, balance. These stay `pending_developer` even
-  when the mechanics are `agent_passed`.
 
-Case statuses recorded by the coordinator: `agent_passed` (with input level),
-`agent_failed`, `inconclusive`, `pending_developer`, and `passed`/`failed` only from
-the developer's result.
+Case statuses recorded by the coordinator: `agent_passed` (with input level and
+evidence), `agent_failed`, `inconclusive`, `pending_developer`, and `passed`/`failed`
+only from the developer's result.
 
 ## Automatic Mode
 
-The coordinator does not stop here:
-
-- Derive the same `CASE-*` list and record each case as `pending_developer`.
-- Run the agent playtest and the available automated checks (EditMode/PlayMode tests
-  through `./Tools/AI/validate-unity.ps1`); record actual statuses, including
-  `unavailable`. A passing check marks a case `agent_passed` only when it exercises
-  that case's expected behavior. `agent_failed` returns the subtask to implementation
-  (at most 2 attempts, then a mandatory stop).
-- Never present automated results as the developer playtest; every case still goes to
-  the `manual_check` list.
+The coordinator does not stop here: it runs the agent cases and the available
+automated checks (EditMode/PlayMode tests through `./Tools/AI/validate-unity.ps1`),
+records actual statuses including `unavailable`, and collects developer cases for
+`manual_check`. A passing test marks a case `agent_passed` only when it exercises that
+case's expected behavior. `agent_failed` returns the subtask to implementation (at most
+2 attempts, then a mandatory stop). Never present agent results as the developer
+playtest.

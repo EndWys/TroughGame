@@ -35,10 +35,12 @@ to resume it. The developer can return to ordinary feature work at any time.
    check affected adjacent behavior. When the defect is observable in Play Mode, the
    `unity-playtester` subagent reproduces the original case as a scenario in
    `.ai/bugs/<bug-id>/playtest/` (embedded: the host feature's `playtest/`) before the
-   developer retest (see the Agent Playtest section of
-   [unity-feature-verification-v2](../unity-feature-verification-v2/SKILL.md)). Review the final diff and report actual results
-   and limitations. Obtain developer diff acceptance and required retest/Play Mode
-   acceptance; one response can cover both when its evidence is explicit. Failed
+   developer decision (see the Agent Playtest and Case Owners sections of
+   [unity-feature-verification-v2](../unity-feature-verification-v2/SKILL.md)). Review the
+   final diff and report actual results and limitations. Obtain developer diff
+   acceptance; a developer retest is needed only when the defect concerns feel or
+   something the agent cannot observe, otherwise the developer accepts the agent
+   evidence. One response can cover both when its evidence is explicit. Failed
    retest returns to analysis. Compilation alone does not prove the defect fixed.
 5. **Deliver.** Summarize cause, correction and verification. For an embedded fix,
    return to the same feature subtask/checkpoint under its existing gates. A developer
@@ -77,5 +79,5 @@ developer's quote in the case. Change it only by developer command.
   coordinator (new package or `.asmdef`, unavailable Editor, push/PR/Notion) stops for
   the developer. After the fix, run the checks and an independent review by the
   `unity-code-reviewer` subagent (fix P0–P2, max 2 rounds; open P0–P2 after round 2 stops), make one scoped local
-  commit, then **stop for the developer retest**. Remarks from the retest are recorded
+  commit, then **stop for the developer decision** (retest only as in step 4). Remarks are recorded
   verbatim in `case.md` and handled as in [unity-feature-rework](../unity-feature-rework/SKILL.md).
