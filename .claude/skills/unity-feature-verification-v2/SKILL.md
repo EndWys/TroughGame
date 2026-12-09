@@ -86,8 +86,16 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   implementation added, run only as `Tools/AI/validate-unity.ps1 -Mode PlayMode
   [-Filter <name>]`. Before and after the tests record
   `git status --porcelain --ignored -- Assets ProjectSettings Packages`; any difference
-  stops verification as `project_changed`. Network cases need the network test tooling; until it exists
-  they go to the developer with that reason.
+  stops verification as `project_changed`.
+- **Network cases.** A case about replication, roles or latency runs with `-Network`:
+  host in the main Editor, client in the MPPM virtual player, the same scenario file in
+  both (`pt.Role`, `pt.IsHost`/`pt.IsClient`). Start with `pt.StartNetwork()`; exchange
+  steps and values with `pt.Signal`/`pt.WaitSignal` and `pt.Publish`/`pt.WaitValue`; the
+  side that observes the replicated result makes the `pt.Check`. Latency or loss is
+  `-NetworkProfile lag<ms>[loss<percent>]` (default `none`). Example:
+  `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`. One run is one MPPM
+  start; never restart a Fusion session inside a scenario. A run takes minutes (the
+  clone Editor starts each time).
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
@@ -104,7 +112,8 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
-- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`.
+- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`
+  (network case: add `-Network [-NetworkProfile <profile>]`; the verdict covers both roles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
   (report `unavailable`, never start an Editor); 6 not completed: a scenario that does
   not compile is fixed and run once more, any other reason (Editor busy or already in

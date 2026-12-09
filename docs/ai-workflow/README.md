@@ -94,6 +94,9 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   Editor (Play Mode, harness + scenario via `script run`, virtual gamepad input, camera frames,
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
+  `-Network [-NetworkProfile none|lag<ms>[loss<percent>]]`: host in the main Editor and client in a
+  Multiplayer Play Mode virtual player (scenario `Assets/Settings/PlayMode/AgentNetTest.asset`), one
+  scenario file in both roles; example `Scenarios/Network-Move-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.
 - `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
   hook and state tests, workflow state files, workflow tool checks, architecture rules

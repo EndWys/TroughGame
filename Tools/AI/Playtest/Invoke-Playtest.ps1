@@ -15,13 +15,26 @@ param(
     [ValidateRange(10, 1800)]
     [int]$TimeoutSeconds = 120,
 
-    [string]$UnityCliPath
+    [string]$UnityCliPath,
+
+    # Network mode: runs the scenario at once as host (main Editor) and client (MPPM virtual player).
+    [switch]$Network,
+
+    # Network conditions for -Network, applied in memory in both processes: none, lag<ms>, lag<ms>loss<percent>.
+    [ValidatePattern('^(none|lag\d+(loss\d+)?)$')]
+    [string]$NetworkProfile = 'none',
+
+    # MPPM Play Mode Scenario with the main Editor and one clone, made active before the run.
+    [string]$MppmScenario = 'Assets/Settings/PlayMode/AgentNetTest.asset'
 )
 
 # Agent playtest driver: Edit mode -> Play Mode -> one in-memory `script run` (harness + scenario) -> Edit mode,
 # then checks that Git sees no change under Assets/, ProjectSettings/ and Packages/: tracked, untracked
 # and ignored files appearing or disappearing (edits inside already ignored files are not detected). Exit codes: 0 passed, 1 failed, 4 editor_unavailable,
 # 5 inconclusive, 6 not_completed, 7 project_changed.
+# -Network: the MPPM scenario starts the main Editor and one virtual player (clone); the same scenario file
+# runs in both at once (each `script run` only starts its role; results come back as files), then the MPPM scenario
+# stops. One run = one MPPM start: restarting a Fusion session inside one Play session breaks the game's input.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -52,6 +65,8 @@ function Write-PlaytestResult {
         scenario_file = $scenarioPath
         expected_scene = $Scene
         label = $Label
+        mode = $(if ($Network) { 'network' } else { 'single' })
+        network_profile = $(if ($Network) { $NetworkProfile } else { $null })
         scenario = $Scenario
         project_check = $Project
         evidence_directory = $runDirectory
@@ -85,13 +100,21 @@ function Get-Prop {
 # Pipeline 1.0 (CLI 1.0.1): command names are space-separated groups ('editor status', 'script run'),
 # parameters are kebab-case, stdout carries only the result JSON and failures go to stderr with a
 # non-zero exit code.
+# A clone is addressed by its own project path (Library/VP/<vpId>): resolving `--instance <name>` goes
+# through the main Editor, which stays busy for the whole host scenario run.
+function Get-TargetArguments {
+    param([string]$Instance)
+    $target = if ($Instance) { @('--project-path', $Instance) } else { @('--project-path', $projectRoot) }
+    return $target + @('--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager')
+}
+
 function Invoke-Pipeline {
-    param([string]$Name, [string[]]$Arguments)
+    param([string]$Name, [string[]]$Arguments, [string]$Instance)
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
-    $slug = $Name -replace '[^A-Za-z0-9]+', '_'
+    $slug = $(if ($Instance) { 'clone-' } else { '' }) + ($Name -replace '[^A-Za-z0-9]+', '_')
     $out = Join-Path $logDirectory "$seq-$slug.json"
     $err = Join-Path $logDirectory "$seq-$slug.stderr.log"
-    $all = @('command') + @($Name -split ' ') + $Arguments + @('--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager')
+    $all = @('command') + @($Name -split ' ') + $Arguments + (Get-TargetArguments $Instance)
     # Failures arrive on stderr; keep them as data instead of a terminating NativeCommandError.
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -111,10 +134,25 @@ function Invoke-Pipeline {
         if (-not $stderrText.Trim()) { $stderrText = "$(Get-Prop $cliErrors[0] 'code'): $(Get-Prop $cliErrors[0] 'message')" }
         $payload = $null
     }
-    $script:commandRecords.Add([pscustomobject][ordered]@{ command = $Name; exit_code = $code; stdout = $out })
+    $script:commandRecords.Add([pscustomobject][ordered]@{ command = $(if ($Instance) { "$Name (clone $Instance)" } else { $Name }); exit_code = $code; stdout = $out })
     $errorCode = $null
     if ($code -ne 0) { $errorCode = if ($stderrText -match '(?i)timed? ?out') { 'EDITOR_TIMEOUT' } else { 'COMMAND_FAILED' } }
-    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; ErrorCode = $errorCode; Error = $stderrText.Trim() }
+    return [pscustomobject]@{ ExitCode = $code; Payload = $payload; ErrorCode = $errorCode; Error = $stderrText.Trim(); Raw = (@($stdout) -join "`n") }
+}
+
+# Instances from 'editor.playmode list_instances' (one JSON object per line or an array).
+function Get-Instances {
+    $list = Invoke-Pipeline -Name 'editor.playmode list_instances' -Arguments @()
+    if ($list.ExitCode -ne 0) { return @() }
+    try { return @($list.Raw | ConvertFrom-Json) } catch { }
+    return @($list.Raw -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } })
+}
+
+function Get-ClonePlayMode {
+    param([string]$Instance)
+    $s = Invoke-Pipeline -Name 'editor status' -Arguments @() -Instance $Instance
+    if ($s.ExitCode -ne 0) { return $null }
+    return [string](Get-Prop $s.Payload 'playMode')
 }
 
 # Polls the Pipeline command 'editor status' until the Editor is reachable and neither compiling nor
@@ -210,6 +248,131 @@ if ($compile.ExitCode -ne 0) {
         Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
     }
     Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile: $($compile.Error)" -Scenario (Get-Prop $compile.Payload 'diagnostics')
+}
+
+if ($Network) {
+    # MPPM scenario: the commands exist only with com.unity.multiplayer.playmode (after an Editor restart).
+    $status = Invoke-Pipeline -Name 'editor.playmode get_scenario_status' -Arguments @()
+    if ($status.ExitCode -ne 0) {
+        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "MPPM scenario commands are unavailable ($($status.Error)); com.unity.multiplayer.playmode must be installed and the Editor restarted once after the install."
+    }
+    if ([string](Get-Prop (Get-Prop $status.Payload 'active') 'path') -ne $MppmScenario) {
+        $activate = Invoke-Pipeline -Name 'editor.playmode set_active_scenario' -Arguments @('--path', $MppmScenario)
+        if ($activate.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Could not activate the MPPM scenario $($MppmScenario): $($activate.Error)" }
+        $status = Invoke-Pipeline -Name 'editor.playmode get_scenario_status' -Arguments @()
+    }
+    $clonePlayers = @(Get-Prop $status.Payload 'players' | Where-Object { (Get-Prop $_ 'type') -eq 'clone' })
+    if ($clonePlayers.Count -lt 1) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario $MppmScenario declares no virtual player (clone)." }
+
+    # A clone kept running from an earlier run keeps its console; clear it so only this run counts.
+    foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
+        [void](Invoke-Pipeline -Name 'console clear' -Arguments @() -Instance ([string](Get-Prop $instance 'projectPath')))
+    }
+    [void](Invoke-Pipeline -Name 'console clear' -Arguments @())
+    $start = Invoke-Pipeline -Name 'editor.playmode start_scenario' -Arguments @()
+    if ($start.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not start: $($start.Error)" }
+    $script:enteredPlayMode = $true
+    $script:playModeStopped = $false
+    $script:stopProblem = $null
+
+    $hostResult = $null; $clientResult = $null; $message = $null; $cloneId = $null
+    try {
+        [void](Wait-EditorReady)
+        # A clone's first launch can take minutes; later launches reuse the clone Editor.
+        $deadline = (Get-Date).AddSeconds(240)
+        $hostPlaying = $false; $clonePlaying = $false
+        do {
+            if (-not $hostPlaying) { $state = Get-PlayMode; $hostPlaying = [bool]($state -and $state.PlayMode -eq 'playing') }
+            if (-not $cloneId) {
+                $clone = Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' } | Select-Object -First 1
+                if ($clone) { $cloneId = [string](Get-Prop $clone 'projectPath') }
+            }
+            if ($cloneId -and -not $clonePlaying) { $clonePlaying = (Get-ClonePlayMode $cloneId) -eq 'playing' }
+            if ($hostPlaying -and $clonePlaying) { break }
+            Start-Sleep -Seconds 3
+        } while ((Get-Date) -lt $deadline)
+        if (-not $hostPlaying) { throw 'The main Editor did not enter play mode within 240 seconds.' }
+        if (-not $clonePlaying) { throw "The MPPM virtual player did not reach play mode within 240 seconds (clone '$cloneId')." }
+
+        # The clone compiles the scenario on its own; a fresh clone Editor compiles slowly the first time.
+        $cloneCompile = Invoke-Pipeline -Name 'script run' -Arguments @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '240') -Instance $cloneId
+        if ($cloneCompile.ExitCode -ne 0) { throw "The scenario does not compile in the virtual player: $($cloneCompile.Error)" }
+
+        $runPath = $runDirectory -replace '\\', '/'
+        $room = 'agent-' + $runId
+        # Each role's `script run` only starts the scenario (PlaytestEntry.StartNetwork) and returns: two long
+        # `script run` calls in parallel are serialized by the CLI. The roles then run at once and each writes
+        # <role>/scenario-result.json, polled here. The host also waits up to 300 s for the client to start.
+        $runBudgetSeconds = 2 * $TimeoutSeconds + 300
+        foreach ($role in @('client', 'host')) {
+            $argsJson = ConvertTo-Json -Compress -InputObject @($runPath, $Scene, [double]$TimeoutSeconds, $role, $NetworkProfile, $room)
+            if ($PSVersionTable.PSVersion.Major -lt 7) { $argsJson = $argsJson -replace '"', '\"' }
+            $target = if ($role -eq 'client') { $cloneId } else { $null }
+            $launch = Invoke-Pipeline -Name 'script run' -Instance $target -Arguments @('--file', $combinedPath, '--entry', 'PlaytestEntry.StartNetwork', '--args', $argsJson, '--timeout', '240')
+            if ($launch.ExitCode -ne 0) { throw "The $role scenario did not start: $($launch.Error)" }
+        }
+        $resultFiles = @{ host = (Join-Path $runDirectory 'host\scenario-result.json'); client = (Join-Path $runDirectory 'client\scenario-result.json') }
+        $deadline = (Get-Date).AddSeconds($runBudgetSeconds)
+        while ((Get-Date) -lt $deadline -and -not ((Test-Path -LiteralPath $resultFiles.host) -and (Test-Path -LiteralPath $resultFiles.client))) { Start-Sleep -Seconds 2 }
+        $problems = @()
+        foreach ($role in @('host', 'client')) {
+            $parsed = $null
+            if (Test-Path -LiteralPath $resultFiles[$role]) { try { $parsed = (Get-Content -LiteralPath $resultFiles[$role] -Raw) | ConvertFrom-Json } catch { } }
+            if ($null -eq $parsed) { $problems += "$($role): no scenario result within $runBudgetSeconds s" }
+            if ($role -eq 'host') { $hostResult = $parsed } else { $clientResult = $parsed }
+        }
+        if ($problems.Count -gt 0) { $message = $problems -join ' | ' }
+    }
+    catch { $message = [string]$_ }
+    finally {
+        # Stop the whole MPPM scenario and confirm both Editors are back in Edit mode.
+        if ($script:enteredPlayMode) {
+            $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()
+            $ready = Wait-EditorReady
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+                $state = Get-PlayMode
+                $hostStopped = [bool]($state -and $state.PlayMode -eq 'stopped')
+                # An unreachable clone (closed) counts as stopped.
+                $cloneMode = if ($cloneId) { Get-ClonePlayMode $cloneId } else { $null }
+                $cloneStopped = (-not $cloneMode) -or $cloneMode -eq 'stopped'
+                if ($hostStopped -and $cloneStopped) { break }
+                Start-Sleep -Seconds 2
+            } while ((Get-Date) -lt $deadline)
+            $script:playModeStopped = $hostStopped -and $cloneStopped
+            if (-not $script:playModeStopped) {
+                $script:stopProblem = "stop_scenario exit code $($stop.ExitCode), editor ready $ready, main '$(if ($state) { $state.PlayMode } else { 'unreachable' })', clone '$cloneMode'"
+            }
+            $script:enteredPlayMode = $false
+        }
+    }
+
+    $roles = @(@($hostResult, $clientResult) | Where-Object { $null -ne $_ })
+    $combinedStatus = if ($null -eq $hostResult -or $null -eq $clientResult) { $null }
+        elseif (@($roles | Where-Object { $_.status -eq 'inconclusive' }).Count -gt 0) { 'inconclusive' }
+        elseif (@($roles | Where-Object { $_.status -eq 'failed' }).Count -gt 0) { 'failed' }
+        elseif (@($roles | Where-Object { $_.status -ne 'passed' }).Count -gt 0) { 'inconclusive' }
+        else { 'passed' }
+    $scenarioResult = $null
+    if ($roles.Count -gt 0) {
+        $scenarioResult = [pscustomobject][ordered]@{ status = $combinedStatus; clone = $cloneId; host = $hostResult; client = $clientResult }
+    }
+
+    $after = Get-ProjectSnapshot
+    $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
+    $projectCheck = [ordered]@{ unchanged = ($before -eq $after -and -not $strayAssets); before = $before; after = $after; stray_assets_ai = $strayAssets }
+    if (-not $projectCheck.unchanged) {
+        Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message 'Assets/, ProjectSettings/ or Packages/ changed during the playtest; review before continuing.' -Scenario $scenarioResult -Project $projectCheck
+    }
+    if (-not $script:playModeStopped) {
+        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not stop ($($script:stopProblem)); stop it in the Editor before the next run. The scenario verdict is not reported." -Scenario $scenarioResult -Project $projectCheck
+    }
+    if ($null -eq $combinedStatus) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message $message -Scenario $scenarioResult -Project $projectCheck }
+    switch ($combinedStatus) {
+        'passed' { Write-PlaytestResult -Status 'passed' -ExitCode 0 -Message 'All checks passed in host and client with clean consoles.' -Scenario $scenarioResult -Project $projectCheck }
+        'failed' { Write-PlaytestResult -Status 'failed' -ExitCode 1 -Message 'A check failed or a console has errors (host or client).' -Scenario $scenarioResult -Project $projectCheck }
+        default { Write-PlaytestResult -Status 'inconclusive' -ExitCode 5 -Message 'Host or client could not establish a verdict.' -Scenario $scenarioResult -Project $projectCheck }
+    }
 }
 
 [void](Invoke-Pipeline -Name 'console clear' -Arguments @())

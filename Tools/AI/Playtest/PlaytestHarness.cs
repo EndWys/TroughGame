@@ -3,6 +3,9 @@
 // A scenario defines: public static class PlaytestScenario { public static async Task Run(Playtest pt) { ... } }
 // Rules: no asset, scene or settings changes; wait on conditions, not on fixed time where possible;
 // every claim goes through pt.Check(...) so the verdict is built from recorded facts.
+// Network mode (Invoke-Playtest.ps1 -Network): the same scenario runs at once in the host (main Editor)
+// and the client (MPPM virtual player); pt.Role tells them apart, pt.StartNetwork() connects them, and
+// pt.Signal/WaitSignal and pt.Publish/WaitValue exchange steps and values through files in the run directory.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -27,6 +30,16 @@ public sealed class Playtest
     public string InputLevel = "none";
     public string StartPath = "none";
 
+    /// "solo" (single Editor), "host" (main Editor) or "client" (MPPM virtual player).
+    public readonly string Role;
+    public readonly string NetworkProfile;
+    public bool IsHost => Role == "host";
+    public bool IsClient => Role == "client";
+    private readonly string _syncDirectory;
+    private readonly string _room;
+    // Fields of NetworkProjectConfig.Global.NetworkConditions before the run (the type is a class, so a copy).
+    private static double[] _originalConditions;
+
     private readonly List<string> _checks = new List<string>();
     private readonly List<string> _trace = new List<string>();
     private readonly List<string> _notes = new List<string>();
@@ -35,11 +48,20 @@ public sealed class Playtest
     private VirtualPad _pad;
 
     public Playtest(string evidenceDirectory, string expectedScene, float timeoutSeconds)
+        : this(evidenceDirectory, expectedScene, timeoutSeconds, "solo", "none", null, null) { }
+
+    public Playtest(string evidenceDirectory, string expectedScene, float timeoutSeconds,
+        string role, string networkProfile, string syncDirectory, string room)
     {
         EvidenceDirectory = evidenceDirectory;
         ExpectedScene = expectedScene;
         TimeoutSeconds = timeoutSeconds;
+        Role = role;
+        NetworkProfile = networkProfile;
+        _syncDirectory = syncDirectory;
+        _room = room;
         Directory.CreateDirectory(evidenceDirectory);
+        if (syncDirectory != null) Directory.CreateDirectory(syncDirectory);
     }
 
     public int Failed => _failed;
@@ -96,6 +118,127 @@ public sealed class Playtest
         Check("start.single_player", ok, $"stage={bootstrap.CurrentStage} running={Runner != null && Runner.IsRunning}");
         return ok;
     }
+
+    /// Network mode: applies the network profile, starts the host (main Editor) or, after the host
+    /// signals, the client (virtual player) in the run's own room, and waits until both see 2 players.
+    public async Task<bool> StartNetwork(int expectedPlayers = 2)
+    {
+        if (Role == "solo") { Check("start.network", false, "StartNetwork needs Invoke-Playtest.ps1 -Network"); return false; }
+        var bootstrap = Object.FindFirstObjectByType<FusionBootstrap>();
+        if (bootstrap == null) { Check("start.network", false, "FusionBootstrap not found"); return false; }
+        if (!ApplyNetworkProfile()) return false;
+        bootstrap.DefaultRoomName = _room;
+        if (IsHost)
+        {
+            // The clone compiles and starts its scenario later than the main Editor; start only when it runs.
+            if (!await WaitSignal("entered.client", Math.Max(TimeoutSeconds, 300f))) { Check("start.network", false, "the client scenario did not start"); return false; }
+            StartPath = "FusionBootstrap.StartHost";
+            bootstrap.StartHost();
+            // The client may join only after the host finished its own network scene load; an earlier join
+            // makes the client load the gameplay scene a second time (duplicate entities, broken input).
+            bool hostUp = await Until(() => bootstrap.CurrentStage == FusionBootstrap.Stage.AllConnected &&
+                Runner != null && Runner.IsRunning && !SceneManagerBusy() && Object.FindFirstObjectByType<SceneContext>() != null, TimeoutSeconds);
+            if (!hostUp) { Check("start.network", false, $"host did not start, stage={bootstrap.CurrentStage}"); return false; }
+            await Seconds(1f);
+            Signal("net.host_started");
+        }
+        else
+        {
+            if (!await WaitSignal("net.host_started")) { Check("start.network", false, "host did not signal net.host_started"); return false; }
+            // With AutoConnectVirtualInstances the host's FusionBootstrap sends the room to the MPPM virtual
+            // player, which joins by itself (the player's path); a second StartClient would add a second client.
+            if (bootstrap.AutoConnectVirtualInstances && FusionMppm.Status == FusionMppmStatus.VirtualInstance)
+                StartPath = "FusionBootstrap MPPM auto-connect";
+            else
+            {
+                StartPath = "FusionBootstrap.StartClient";
+                bootstrap.StartClient();
+            }
+        }
+        bool ok = await Until(() => Runner != null && Runner.IsRunning && Runner.ActivePlayers.Count() >= expectedPlayers, TimeoutSeconds);
+        int runners = NetworkRunner.Instances.Count(r => r != null && r.IsRunning);
+        Check("start.network", ok && runners == 1, $"role={Role} path={StartPath} runners={runners} stage={bootstrap.CurrentStage} players={(Runner != null && Runner.IsRunning ? Runner.ActivePlayers.Count() : 0)} expected={expectedPlayers} profile={NetworkProfile}");
+        ok = ok && runners == 1;
+        if (ok) { Signal("net.ready." + Role); ok = await WaitSignal("net.ready." + (IsHost ? "client" : "host")); }
+        return ok;
+    }
+
+    private bool SceneManagerBusy() => Runner?.SceneManager is NetworkSceneManagerDefault manager && manager.IsBusy;
+
+    /// "none", "lag<ms>" or "lag<ms>loss<percent>", e.g. lag150 or lag150loss5. Set in memory only and
+    /// restored in Finish(), so the NetworkProjectConfig asset is never changed.
+    private bool ApplyNetworkProfile()
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(NetworkProfile ?? "none", @"^(none|lag(\d+)(?:loss(\d+))?)$");
+        if (!match.Success) { Check("network.profile", false, $"unknown profile '{NetworkProfile}'"); return false; }
+        var conditions = NetworkProjectConfig.Global.NetworkConditions;
+        if (_originalConditions == null)
+            _originalConditions = new[] { conditions.Enabled ? 1 : 0, conditions.DelayMin, conditions.DelayMax,
+                conditions.AdditionalJitter, conditions.LossChanceMin, conditions.LossChanceMax };
+        if (NetworkProfile == "none") conditions.Enabled = false;
+        else
+        {
+            double delay = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) / 1000.0;
+            double loss = match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) / 100.0 : 0;
+            conditions.Enabled = true;
+            conditions.DelayMin = delay;
+            conditions.DelayMax = delay;
+            conditions.AdditionalJitter = 0;
+            conditions.LossChanceMin = loss;
+            conditions.LossChanceMax = loss;
+        }
+        Note($"network profile {NetworkProfile}: enabled={conditions.Enabled} delay={conditions.DelayMin} loss={conditions.LossChanceMin}");
+        return true;
+    }
+
+    private static void RestoreNetworkConditions()
+    {
+        if (_originalConditions == null) return;
+        var c = NetworkProjectConfig.Global.NetworkConditions;
+        var o = _originalConditions;
+        c.Enabled = o[0] != 0; c.DelayMin = o[1]; c.DelayMax = o[2]; c.AdditionalJitter = o[3]; c.LossChanceMin = o[4]; c.LossChanceMax = o[5];
+        _originalConditions = null;
+    }
+
+    /// Round-trip time of this peer in seconds (0 on the host).
+    public double Rtt => Runner != null && Runner.IsRunning ? Runner.GetPlayerRtt(Runner.LocalPlayer) : -1;
+
+    // ---------- network sync (files in the run directory; both processes run on one machine) ----------
+
+    public void Signal(string name) => File.WriteAllText(SyncPath("signal." + name), Role);
+
+    public async Task<bool> WaitSignal(string name, float timeoutSeconds = -1)
+    {
+        string path = SyncPath("signal." + name);
+        return await Until(() => File.Exists(path), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+    }
+
+    public void Publish(string key, object value) =>
+        File.WriteAllText(SyncPath("value." + key), Convert.ToString(value, CultureInfo.InvariantCulture));
+
+    public string Read(string key)
+    {
+        string path = SyncPath("value." + key);
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
+    public async Task<string> WaitValue(string key, float timeoutSeconds = -1)
+    {
+        await Until(() => Read(key) != null, timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        return Read(key);
+    }
+
+    private string SyncPath(string name)
+    {
+        if (_syncDirectory == null) throw new InvalidOperationException("Signals and values need Invoke-Playtest.ps1 -Network.");
+        foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+        return Path.Combine(_syncDirectory, name);
+    }
+
+    /// The network object whose input authority is the given player id (P1 = host, P2 = first client).
+    public NetworkObject PlayerObject(int playerId) =>
+        Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None)
+            .FirstOrDefault(o => o.InputAuthority.IsRealPlayer && o.InputAuthority.PlayerId == playerId);
 
     public NetworkRunner Runner => Object.FindFirstObjectByType<NetworkRunner>();
     public int Tick => Runner != null && Runner.IsRunning ? Runner.Tick.Raw : -1;
@@ -217,13 +360,14 @@ public sealed class Playtest
     public string Finish(string error)
     {
         _pad?.Dispose();
+        RestoreNetworkConditions();
         var console = ConsoleErrors();
         string status = error != null ? "inconclusive"
             : _failed > 0 || console.Count > 0 ? "failed"
             : _checks.Count == 0 ? "inconclusive" : "passed";
         var sb = new StringBuilder();
         sb.Append("{");
-        sb.Append($"\"status\":{Json(status)},");
+        sb.Append($"\"status\":{Json(status)},\"role\":{Json(Role)},\"network_profile\":{Json(NetworkProfile)},");
         sb.Append($"\"error\":{(error == null ? "null" : Json(error))},");
         sb.Append($"\"input_level\":{Json(InputLevel)},\"start_path\":{Json(StartPath)},");
         sb.Append($"\"checks\":[{string.Join(",", _checks)}],");
@@ -299,6 +443,36 @@ public static class PlaytestEntry
         catch (Exception e)
         {
             error = e.GetType().Name + ": " + e.Message;
+        }
+        return pt.Finish(error);
+    }
+
+    /// Network mode entry: one call per process (role "host" in the main Editor, "client" in the clone).
+    /// Returns at once; the scenario keeps running in Play Mode and writes <role>/scenario-result.json.
+    /// (Two long `script run` calls in parallel are serialized by the CLI, so the driver polls files.)
+    public static string StartNetwork(string runDirectory, string expectedScene, float timeoutSeconds,
+        string role, string networkProfile, string room)
+    {
+        _ = RunNetwork(runDirectory, expectedScene, timeoutSeconds, role, networkProfile, room);
+        return "started " + role;
+    }
+
+    public static async Task<string> RunNetwork(string runDirectory, string expectedScene, float timeoutSeconds,
+        string role, string networkProfile, string room)
+    {
+        var pt = new Playtest(Path.Combine(runDirectory, role), expectedScene, timeoutSeconds,
+            role, networkProfile, Path.Combine(runDirectory, "sync"), room);
+        string error = null;
+        try
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Play Mode is not running.");
+            pt.Signal("entered." + role);
+            await PlaytestScenario.Run(pt);
+        }
+        catch (Exception e)
+        {
+            error = e.GetType().Name + ": " + e.Message;
+            try { pt.Signal("failed." + role); } catch { }
         }
         return pt.Finish(error);
     }

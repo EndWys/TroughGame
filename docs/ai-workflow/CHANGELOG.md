@@ -1,5 +1,21 @@
 # Workflow Version History
 
+## Network Playtest — 2026-12-09
+
+- `Invoke-Playtest.ps1 -Network` runs one scenario at once as host (main Editor) and client
+  (Multiplayer Play Mode virtual player): it activates the MPPM scenario
+  `Assets/Settings/PlayMode/AgentNetTest.asset`, starts it, compiles the scenario in the
+  clone, starts both roles (each `script run` returns at once; results come back as files,
+  because the CLI serializes long parallel calls), stops the scenario and checks both
+  consoles. The client joins through `FusionBootstrap`'s own MPPM auto-connect. One verdict
+  for both roles; the same exit codes.
+- `-NetworkProfile none|lag<ms>[loss<percent>]` applies Fusion network conditions in memory
+  in both processes and restores them after the run.
+- Harness: `pt.Role`, `pt.StartNetwork()`, `pt.Signal`/`WaitSignal`, `pt.Publish`/`WaitValue`,
+  `pt.PlayerObject(id)`, `pt.Rtt`. Example `Scenarios/Network-Move-TechnicalPrototype.cs`.
+- Project: package `com.unity.multiplayer.playmode` 2.0.2 (Editor-only) and its
+  `ProjectSettings/VirtualProjectsConfig.json`. Based on spikes tg-15 and tg-16.
+
 ## CI for Pull Requests — 2026-12-05
 
 - GitHub Actions workflow `Workflow checks` runs on every PR into `main` (and by hand):
