@@ -9,8 +9,11 @@
   because the CLI serializes long parallel calls), stops the scenario and checks both
   consoles. The client joins through `FusionBootstrap`'s own MPPM auto-connect. One verdict
   for both roles; the same exit codes.
-- `-NetworkProfile none|lag<ms>[loss<percent>]` applies Fusion network conditions in memory
-  in both processes and restores them after the run.
+- `-NetworkProfile` applies Fusion network conditions in memory in both processes and
+  restores them after the run: `ideal` (none), `good` (40 ms, jitter 10 ms), `typical`
+  (100 ms, jitter 20 ms, loss 1%), `poor` (200 ms, jitter 50 ms, loss 5%) or
+  `lag<ms>[jit<ms>][loss<percent>]`. `standard` runs the four named profiles one after
+  another with one verdict; verification requires it for every network case.
 - Harness: `pt.Role`, `pt.StartNetwork()`, `pt.Signal`/`WaitSignal`, `pt.Publish`/`WaitValue`,
   `pt.PlayerObject(id)`, `pt.Rtt`. Example `Scenarios/Network-Move-TechnicalPrototype.cs`.
 - Project: package `com.unity.multiplayer.playmode` 2.0.2 (Editor-only) and its

@@ -20,8 +20,9 @@ param(
     # Network mode: runs the scenario at once as host (main Editor) and client (MPPM virtual player).
     [switch]$Network,
 
-    # Network conditions for -Network, applied in memory in both processes: none, lag<ms>, lag<ms>loss<percent>.
-    [ValidatePattern('^(none|lag\d+(loss\d+)?)$')]
+    # Network conditions for -Network, applied in memory in both processes: standard (ideal, good, typical
+    # and poor one after another, one verdict), one of those names, none (= ideal) or lag<ms>[jit<ms>][loss<percent>].
+    [ValidatePattern('^(standard|none|ideal|good|typical|poor|lag\d+(jit\d+)?(loss\d+)?)$')]
     [string]$NetworkProfile = 'none',
 
     # MPPM Play Mode Scenario with the main Editor and one clone, made active before the run.
@@ -217,6 +218,35 @@ if (-not $script:cli) { Write-PlaytestResult -Status 'editor_unavailable' -ExitC
 if (-not (Test-Path -LiteralPath $scenarioPath -PathType Leaf)) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario file not found: $scenarioPath" }
 if ($scenarioPath.StartsWith((Join-Path $projectRoot 'Assets'), [StringComparison]::OrdinalIgnoreCase)) {
     Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'Scenario files must live outside Assets/.'
+}
+
+# -NetworkProfile standard: one child run per standard profile (each its own MPPM start), one combined verdict.
+if ($Network -and $NetworkProfile -eq 'standard') {
+    $exe = (Get-Process -Id $PID).Path
+    $severity = @{ 7 = 6; 4 = 5; 6 = 4; 1 = 3; 5 = 2; 0 = 1 }
+    $worst = 0
+    $profiles = @()
+    foreach ($profileName in @('ideal', 'good', 'typical', 'poor')) {
+        $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $profileName,
+            '-Scenario', $scenarioPath, '-Scene', $Scene, '-Label', "$Label/$profileName", '-OutputDirectory', $outputRoot,
+            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario)
+        if ($UnityCliPath) { $childArgs += @('-UnityCliPath', $UnityCliPath) }
+        $text = & $exe @childArgs | Out-String
+        $code = $LASTEXITCODE
+        $child = $null
+        try { $child = $text | ConvertFrom-Json } catch { }
+        $profiles += [pscustomobject][ordered]@{
+            profile = $profileName; status = $(if ($child) { $child.status } else { 'not_completed' }); exit_code = $code
+            message = $(if ($child) { $child.message } else { "no result: $($text.Trim())" })
+            evidence_directory = $(if ($child) { $child.evidence_directory } else { $null })
+        }
+        if ($severity[$code] -gt $severity[$worst]) { $worst = $code }
+        # A changed project or a missing Editor makes the remaining profiles meaningless.
+        if ($code -eq 7 -or $code -eq 4) { break }
+    }
+    $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
+    $summary = ($profiles | ForEach-Object { "$($_.profile)=$($_.status)" }) -join ', '
+    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Standard network profiles: $summary." -Scenario ([pscustomobject]@{ profiles = $profiles })
 }
 
 $state = Get-PlayMode

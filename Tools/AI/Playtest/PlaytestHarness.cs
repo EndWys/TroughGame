@@ -13,6 +13,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Fusion;
 using UnityEngine;
@@ -165,29 +166,41 @@ public sealed class Playtest
 
     private bool SceneManagerBusy() => Runner?.SceneManager is NetworkSceneManagerDefault manager && manager.IsBusy;
 
-    /// "none", "lag<ms>" or "lag<ms>loss<percent>", e.g. lag150 or lag150loss5. Set in memory only and
-    /// restored in Finish(), so the NetworkProjectConfig asset is never changed.
+    /// Standard profiles: ideal (no simulation), good (40 ms, jitter 10 ms), typical (100 ms, jitter 20 ms,
+    /// loss 1%), poor (200 ms, jitter 50 ms, loss 5%); "none" equals ideal. Custom: lag<ms>[jit<ms>][loss<percent>],
+    /// e.g. lag150jit20loss5. Set in memory only and restored in Finish(); the asset is never changed.
+    public static readonly string[] StandardProfiles = { "ideal", "good", "typical", "poor" };
+
     private bool ApplyNetworkProfile()
     {
-        var match = System.Text.RegularExpressions.Regex.Match(NetworkProfile ?? "none", @"^(none|lag(\d+)(?:loss(\d+))?)$");
+        string spec = NetworkProfile ?? "none";
+        switch (spec)
+        {
+            case "ideal": spec = "none"; break;
+            case "good": spec = "lag40jit10"; break;
+            case "typical": spec = "lag100jit20loss1"; break;
+            case "poor": spec = "lag200jit50loss5"; break;
+        }
+        var match = Regex.Match(spec, @"^(none|lag(\d+)(?:jit(\d+))?(?:loss(\d+))?)$");
         if (!match.Success) { Check("network.profile", false, $"unknown profile '{NetworkProfile}'"); return false; }
         var conditions = NetworkProjectConfig.Global.NetworkConditions;
         if (_originalConditions == null)
             _originalConditions = new[] { conditions.Enabled ? 1 : 0, conditions.DelayMin, conditions.DelayMax,
                 conditions.AdditionalJitter, conditions.LossChanceMin, conditions.LossChanceMax };
-        if (NetworkProfile == "none") conditions.Enabled = false;
+        if (spec == "none") conditions.Enabled = false;
         else
         {
-            double delay = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) / 1000.0;
-            double loss = match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) / 100.0 : 0;
+            double Ms(Group g) => g.Success ? int.Parse(g.Value, CultureInfo.InvariantCulture) / 1000.0 : 0;
+            double delay = Ms(match.Groups[2]);
+            double loss = match.Groups[4].Success ? int.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) / 100.0 : 0;
             conditions.Enabled = true;
             conditions.DelayMin = delay;
             conditions.DelayMax = delay;
-            conditions.AdditionalJitter = 0;
+            conditions.AdditionalJitter = Ms(match.Groups[3]);
             conditions.LossChanceMin = loss;
             conditions.LossChanceMax = loss;
         }
-        Note($"network profile {NetworkProfile}: enabled={conditions.Enabled} delay={conditions.DelayMin} loss={conditions.LossChanceMin}");
+        Note($"network profile {NetworkProfile} ({spec}): enabled={conditions.Enabled} delay={F((float)conditions.DelayMin)} jitter={F((float)conditions.AdditionalJitter)} loss={F((float)conditions.LossChanceMin)}");
         return true;
     }
 
