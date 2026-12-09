@@ -6,7 +6,7 @@
 - **Branch / base:** current branch `tooling/tg-17-mppm-network-playtest` (no separate bugfix
   branch). Developer: «работаем в текущей ветке tooling/tg-17-mppm-network-playtest, новую ветку
   не создаём (моё решение: исправление должно войти в main вместе с сетевым плейтестом).»
-- **PR:** not published (published together with tg-17).
+- **PR:** #14 https://github.com/EndWys/TroughGame/pull/14 (together with tg-17, branch `tooling/tg-17-mppm-network-playtest`).
 - **Limits (developer):** Fusion SDK (`Assets/ThirdParty/Photon`) unchanged; stop and ask if the fix
   needs scene/asset changes or changes to the Initialization Flow rules in
   `docs/ARCHITECTURE_RULES.md`.
@@ -91,3 +91,8 @@ required `Scene_TechnicalPrototype` change.
   directly), keyboard/mouse input, host leaving first, single-peer leave with immediate rejoin.
 - Developer manual check and acceptance, 2026-12-09: «Исправления работают» and «Окей, исправление
   достойное и мы можем сделать коммит в ветку». Fix commit: `e82b8d5`.
+- PR review (`unity-pr-reviewer`, PR #14): no P0-P2; two P3 accepted as is by the developer,
+  2026-12-09 («Да, принять»): PR-14-REV-001 (a failed scene reload in `LeaveAsync` leaves no
+  session and no bootstrap; debug path, `IsTransitioning` pre-check covers the common cause) and
+  PR-14-REV-002 (`INetworkSessionService` takes the SDK type `FusionBootstrap`; TechnicalPrototype
+  only). Review not posted to the PR.
