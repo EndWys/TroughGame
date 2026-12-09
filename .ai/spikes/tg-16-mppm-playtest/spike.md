@@ -37,13 +37,61 @@ blocked by the game's DI and scene initialization).
    MPPM_AVAILABLE`). `Library/ScriptAssemblies/Unity.Pipeline.Editor.dll` was last built at 17:11,
    before the install, so the Pipeline editor assembly was not rebuilt with the define.
    Next step: an Editor restart by the developer (agents do not start or restart the Editor).
+3. **Editor restart fixed it.** After the developer restarted the Editor, the group lists
+   `create_scenario, add_player, set_active_scenario, start_scenario, get_scenario_status,
+   stop_scenario, list_players, list_scenarios, remove_player`.
+4. **Scenario and clone.** `create_scenario --name AgentNetTest` → `Assets/Settings/PlayMode/AgentNetTest.asset`,
+   `set_active_scenario`, `add_player --type clone`. `start_scenario` → clone `Player 2`
+   (vpId `mppmf004d65e`, `Library/VP/mppmf004d65e`) listed by `list_instances` and
+   `playMode: playing`, `runInBackground: true` within ~2 min. MPPM also created the untracked
+   `ProjectSettings/VirtualProjectsConfig.json` (`PlayerTags: []`, version).
+5. **Host + client across processes, no conditions.** `script eval` on the main Editor:
+   `FusionBootstrap.DefaultRoomName="agent-tg16"; StartHost()`; on the clone (`--instance mppmf004d65e`):
+   same room, `StartClient()`. Both reach `AllConnected`; host `GameMode=Host`, client `Client`;
+   `NetworkEntityRegistry` (resolved from the `SceneContext` container) has 2 players in **each**
+   process; client RTT 0.030 s. The tg-15 DI blocker does not occur: each process has one scene
+   initialized by the normal flow.
+6. **Client input replicates.** A virtual gamepad (`InputSystem.AddDevice<Gamepad>("AgentPad")` +
+   `QueueStateEvent` with left stick) in the clone moves the client player P2 from x=1.60 to x=4.21;
+   the host shows the same position; host player P1 unchanged. Device lookup must iterate
+   `InputSystem.devices` by name (`GetDevice<Gamepad>(name)` returned null for the second call).
+7. **Session restart inside one Play session breaks the game.** `FusionBootstrap.Shutdown()` then
+   `StartHost/StartClient` again in the same Play session: both reconnect, but both consoles fill
+   with `InvalidOperationException: LocalInputProvider is not initialized` every frame and client
+   input no longer moves the player. A fresh `stop_scenario` / `start_scenario` clears it.
+   Each network test run therefore needs its own scenario start.
+8. **Network conditions.** Fresh scenario start, then on each process before starting:
+   `NetworkProjectConfig.Global.NetworkConditions` = enabled, delay 0.15 s, loss 5% (in memory).
+   Client RTT 0.180–0.198 s (vs 0.030 s without); client movement P2 1.60 → 4.21 seen in both
+   processes; 0 console errors in both.
+9. **Attack not testable on `main`.** No attack code exists on `main` (combat is on the paused
+   `combat-system` branch). Replacement check: replicated `CurrentState` of
+   `ProjectCore.TechnicalPrototype.PlayerNetworkEntityComponent` under conditions:
+   Idle → Locomotion (stick held) → Idle in **both** processes, same order; P1 stays Idle.
+   A jump via gamepad South did not change state (jump binding or state not on this player; not
+   investigated).
+10. **Cleanup.** `stop_scenario` → `Idle`. Clone Editor stays running (MPPM keeps it active).
 
 ## Report
 
-- **Answer:**
-- **Evidence:**
-- **Learned:**
-- **Risks:**
-- **Recommendation:**
-- **Usage spent:**
+- **Answer:** yes, with one limit. MPPM 2.0.2 + Pipeline 1.0.1 let the agent start a host in the
+  main Editor and a client in a clone, drive client input, read replicated state in both
+  processes, and run with simulated latency/loss, without game code changes. Limit: each run
+  needs a fresh scenario start (finding 7). The attack criterion was replaced by replicated
+  movement state, because `main` has no attack (finding 9).
+- **Evidence:** command outputs in this session (findings 4–9); no evidence files were saved.
+- **Learned:** installing MPPM needs an Editor restart before the Pipeline scenario commands
+  appear; clones are addressed with `--instance <vpId>`; in-memory `NetworkConditions` work per
+  process; registry access via `SceneContext.Container.Resolve<NetworkEntityRegistry>()` works.
+- **Risks:** clone start ~1–2 min per scenario start; extra RAM for a second Editor; the
+  `LocalInputProvider` failure after a Fusion restart is a real game defect (also affects a
+  player who leaves and rejoins), outside this spike; `ProjectSettings/VirtualProjectsConfig.json`
+  ownership in `main` undecided.
+- **Recommendation:** choose path B (MPPM) instead of the class L Multi-Peer refactoring. Next: a
+  tooling task (class M): MPPM package + scenario asset in `main`; an `Invoke-Playtest` network
+  mode that starts the scenario, assigns host/client roles, runs scenario steps per instance by
+  `--instance`, applies a network profile and stops the scenario; verification rules for network
+  `CASE-*`. Separately, a bugfix candidate: `LocalInputProvider is not initialized` after a Fusion
+  session restart (developer decides).
+- **Usage spent:** 16% → 24% of the 5-hour limit (8%); weekly 63% → 64%.
 - **Report accepted:**
