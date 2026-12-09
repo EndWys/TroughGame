@@ -94,4 +94,4 @@ blocked by the game's DI and scene initialization).
   `CASE-*`. Separately, a bugfix candidate: `LocalInputProvider is not initialized` after a Fusion
   session restart (developer decides).
 - **Usage spent:** 16% → 24% of the 5-hour limit (8%); weekly 63% → 64%.
-- **Report accepted:**
+- **Report accepted:** developer, 2026-12-09: «Да, пуш»
