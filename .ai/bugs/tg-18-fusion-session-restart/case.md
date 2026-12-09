@@ -89,4 +89,5 @@ required `Scene_TechnicalPrototype` change.
   (`evidence/tg-18/CASE-02-r2/`); Editor compile passed; Strict 0/0; `git diff --check` clean.
 - Not verified by the agent: the "Leave Session" button click and its look (service called
   directly), keyboard/mouse input, host leaving first, single-peer leave with immediate rejoin.
-- Developer acceptance: pending.
+- Developer manual check and acceptance, 2026-12-09: «Исправления работают» and «Окей, исправление
+  достойное и мы можем сделать коммит в ветку». Fix commit: `e82b8d5`.
