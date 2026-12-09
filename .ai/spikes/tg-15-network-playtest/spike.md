@@ -72,4 +72,4 @@ Branch: `spike/tg-15-network-playtest` from `origin/main` at `108bd9e`.
   clients start, per-peer access and input (`ProvideInput`), a `-Network` profile in
   `Invoke-Playtest.ps1`, verification rules for network `CASE-*`. Fusion update: not needed.
 - **Usage spent:** 4% of the 5-hour limit (8% → 12%); weekly 62% → 62%.
-- **Report accepted:**
+- **Report accepted:** developer, 2026-12-09: «Окей, сделаем пуш».
