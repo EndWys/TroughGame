@@ -19,6 +19,7 @@ namespace ProjectCore.TechnicalPrototype
             AddFeatureFromComponent<ScreenNavigationFeature>();
             AddFeatureFromComponent<PopupFeature>();
             AddFeature<GameCoreFeatureGroup>();
+            AddFeature<NetworkSessionFeature>();
             AddFeatureFromComponent<PlayerFeature>();
             AddFeatureFromComponent<EnemyFeature>();
             AddFeatureFromComponent<LocalCameraFeature>();
