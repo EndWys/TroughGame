@@ -86,8 +86,24 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   implementation added, run only as `Tools/AI/validate-unity.ps1 -Mode PlayMode
   [-Filter <name>]`. Before and after the tests record
   `git status --porcelain --ignored -- Assets ProjectSettings Packages`; any difference
-  stops verification as `project_changed`. Network cases need the network test tooling; until it exists
-  they go to the developer with that reason.
+  stops verification as `project_changed`.
+- **Network cases.** A case about replication, roles or latency runs with `-Network`:
+  host in the main Editor, client in the MPPM virtual player, the same scenario file in
+  both (`pt.Role`, `pt.IsHost`/`pt.IsClient`). Start with `pt.StartNetwork()`; exchange
+  steps and values with `pt.Signal`/`pt.WaitSignal` and `pt.Publish`/`pt.WaitValue`; the
+  side that observes the replicated result makes the `pt.Check`. Example:
+  `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`. One run is one MPPM
+  start; never restart a Fusion session inside a scenario. A run takes minutes (the
+  clone Editor starts each time).
+- **Network profiles.** Players have different connections, so the final run of every
+  network case is `-NetworkProfile standard`: `ideal` (no simulation), `good` (40 ms,
+  jitter 10 ms), `typical` (100 ms, jitter 20 ms, loss 1%) and `poor` (200 ms, jitter
+  50 ms, loss 5%), one verdict. `agent_passed` only when all four pass; a case that passes
+  `ideal` and fails `poor` is a finding (the mechanic is not ready for a bad connection),
+  never a reason to drop the profile or loosen the check; record the failing profile.
+  Compare replicated values by waiting for agreement within a tolerance, not at one
+  instant. While writing a scenario a single profile (`ideal`, `poor` or
+  `lag<ms>[jit<ms>][loss<percent>]`) is enough.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
@@ -104,7 +120,8 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
-- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`.
+- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`
+  (network case: add `-Network -NetworkProfile standard`; the verdict covers both roles and all profiles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
   (report `unavailable`, never start an Editor); 6 not completed: a scenario that does
   not compile is fixed and run once more, any other reason (Editor busy or already in
