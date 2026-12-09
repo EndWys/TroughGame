@@ -28,7 +28,7 @@
 
 **Confirmed mechanism** (reproduced 2026-12-09, scenario
 `playtest/Restart-SinglePlayer-TechnicalPrototype.cs`, evidence
-`playtest/evidence/tg-18/repro-before/20261209-195530-3a7957/`):
+`.ai/evidence/playtest/tg-18/repro-before/20261209-195530-3a7957/`):
 
 1. `FusionBootstrap.ShutdownAll()` (also called by the Fusion debug GUI "Shutdown" button) stops the
    runners and calls `SceneManager.LoadSceneAsync(_initialScenePath)`; `_initialScenePath` is the
@@ -76,7 +76,7 @@ required `Scene_TechnicalPrototype` change.
   (`FusionBootstrap.cs:538`, `ShutdownAll`) still reload outside Scene Flow (SDK unchanged). While a
   start never reaches `AllConnected`, no in-game leave exists (debug-only; exit Play Mode).
 - Self-check before review: `playtest/Restart-Leave-SinglePlayer-TechnicalPrototype.cs` passed
-  (`dx` 2.081 then 1.927, 0 console errors; evidence `playtest/evidence/tg-18/leave-self-check/`).
+  (`dx` 2.081 then 1.927, 0 console errors; evidence `.ai/evidence/playtest/tg-18/leave-self-check/`).
 - Checks: Editor compile passed; Validate-Architecture Strict 0/0; `git diff --check` clean.
 - Independent playtest (`unity-playtester`), before the review fixes: CASE-01 single-player
   leave/restart passed (dx 1.885 after rejoin, 0 errors); CASE-02 network leave/rejoin
@@ -85,8 +85,8 @@ required `Scene_TechnicalPrototype` change.
   passed (4 profiles); CASE-04 stock `Smoke-TechnicalPrototype.cs` does not compile on this branch
   (references attack API absent from the code; not caused by tg-18), adapted copy
   `playtest/Smoke-NoAttack-TechnicalPrototype.cs` passed.
-- After the review fixes: CASE-01 passed (`evidence/tg-18/CASE-01-r2/`), CASE-02 ideal passed
-  (`evidence/tg-18/CASE-02-r2/`); Editor compile passed; Strict 0/0; `git diff --check` clean.
+- After the review fixes: CASE-01 passed (`.ai/evidence/playtest/tg-18/CASE-01-r2/`), CASE-02 ideal passed
+  (`.ai/evidence/playtest/tg-18/CASE-02-r2/`); Editor compile passed; Strict 0/0; `git diff --check` clean.
 - Not verified by the agent: the "Leave Session" button click and its look (service called
   directly), keyboard/mouse input, host leaving first, single-peer leave with immediate rejoin.
 - Developer manual check and acceptance, 2026-12-09: «Исправления работают» and «Окей, исправление
