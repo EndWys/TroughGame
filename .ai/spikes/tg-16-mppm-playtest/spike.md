@@ -25,7 +25,18 @@ blocked by the game's DI and scene initialization).
 
 ## Findings
 
-<!-- In order, as they appear: what was tried, what happened, evidence path. -->
+1. **Package installed.** `unity command package add --name com.unity.multiplayer.playmode@2.0.2`
+   (the only registry version found): applied, `requiresRecompile: true`; committed on the spike
+   branch (`Packages/manifest.json`, `packages-lock.json`).
+2. **Scenario commands not registered.** After the install, a forced `script recompile` and
+   `unity status --until-ready`, `unity command editor.playmode` still lists only
+   `list_instances, pause, set_run_in_background, start, stop`; `list_scenarios` and
+   `get_scenario_status` fail as unknown commands. Pipeline 1.0.1 docs
+   (`Documentation~/commands/multiplayer-play-mode.md`) say the group needs Unity 6000.3+ and
+   MPPM, gated by the asmdef version define `MPPM_AVAILABLE` (`#if UNITY_6000_3_OR_NEWER &&
+   MPPM_AVAILABLE`). `Library/ScriptAssemblies/Unity.Pipeline.Editor.dll` was last built at 17:11,
+   before the install, so the Pipeline editor assembly was not rebuilt with the define.
+   Next step: an Editor restart by the developer (agents do not start or restart the Editor).
 
 ## Report
 
