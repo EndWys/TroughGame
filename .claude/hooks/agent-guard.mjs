@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // PreToolUse (Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit), by agent_type:
 // - unity-code-reviewer, unity-pr-reviewer, unity-acceptance: read-only; no file writes (temp dir only),
-//   no Git or asset changes, `gh` only for read-only queries.
+//   no Git or asset changes, `gh` only for read-only queries, `unity` only for read-only queries (UNITY_READ).
 // - notion-finalizer: may write only a recovery receipt under .ai/notion/operations/.
 // - unity-implementer: no commits/branch changes and no writes to workflow state (.ai/features, .ai/bugs).
-// - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only.
+// - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only (as above).
 // - unity-playtester: writes only playtest scenarios/evidence; Play Mode only via Invoke-Playtest.ps1 and
 //   PlayMode tests only via validate-unity.ps1 -Mode PlayMode [-Filter <name>];
 //   other `unity command` calls must be read-only queries.
@@ -53,7 +53,7 @@ function readOnlyShell(cmd, cwd) {
       const bad = args.filter((a) => !a.startsWith('-')).find((p) => !inTemp(resolveFrom(dir, p)));
       if (bad) return `${tok[0]} ${bad} changes files`;
     }
-    if (name === 'unity' && args.some((a) => /^(command|exec|eval|run|execute|import|refresh|build|test)$/i.test(a))) return 'Unity CLI command may change the project';
+    if (name === 'unity') return unityReadReason(args);
     return null;
   });
 }
@@ -89,6 +89,14 @@ function unityCommandName(args) {
   return words.length ? words.slice(0, 2).join(' ') : null;
 }
 
+// null for `unity status`, `--help`, `--version` and read-only `unity command <group> <name>` queries; otherwise the reason.
+function unityReadReason(args) {
+  if (args[0] === 'status' || args.includes('--help') || args.includes('--version')) return null;
+  if (args[0] !== 'command') return `unity ${args[0] || ''} is not a read-only query`;
+  const sub = unityCommandName(args);
+  return sub && UNITY_READ.has(sub) ? null : `unity command ${sub || ''} is not a read-only query`;
+}
+
 function playtesterShell(cmd, cwd) {
   const ok = (p) => isPlaytestPath(p) || inTemp(p);
   for (const t of redirectTargets(cmd)) if (!ok(resolveFrom(cwd, t))) return `redirect to ${t}`;
@@ -102,10 +110,8 @@ function playtesterShell(cmd, cwd) {
     }
     if (PLAYTEST_SCRIPT.test(tok[0])) return null;
     if (name === 'unity') {
-      if (args[0] === 'status' || args.includes('--help')) return null;
-      if (args[0] !== 'command') return `unity ${args[0] || ''} is not a read-only query`;
-      const sub = unityCommandName(args);
-      return sub && UNITY_READ.has(sub) ? null : `unity command ${sub || ''} is not a read-only query; run Play Mode through Invoke-Playtest.ps1`;
+      const r = unityReadReason(args);
+      return r ? `${r}; run Play Mode through Invoke-Playtest.ps1` : null;
     }
     const g = gitWrite(tok, dir, GIT_WRITE); if (g) return `${g} changes Git state`;
     if ((name === 'sed' || name === 'perl') && args.some((a) => /^-[a-z]*i/.test(a) || a.startsWith('--in-place'))) return `${name} -i edits files`;

@@ -24,7 +24,6 @@ Write only scenario files under `.ai/features/<feature>/playtest/` (bugfix:
 (network cases with `-Network -NetworkProfile standard` for the final verdict) and PlayMode regression tests only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode [-Filter <name>]`;
 other `unity command` calls are read-only queries. Never edit code, assets, scenes,
-settings, requirements or state; never commit; never call Notion; never start a
-fallback Editor. Return, per case: status (`agent_passed` with input level I1/I2/I3,
+settings, requirements or state; never commit; never call Notion. Return, per case: status (`agent_passed` with input level I1/I2/I3,
 `agent_failed`, `inconclusive`), the checks behind it, evidence path, and what the run
 could not verify (feel, visuals, audio, keyboard/mouse bindings).

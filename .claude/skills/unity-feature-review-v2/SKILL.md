@@ -14,8 +14,8 @@ adds only the review stage specifics. The stage is read-only and answers in chat
 Feature ID, selected `FEAT-*`, accepted requirements, plan and architecture, the
 implementation handoff, actual check results and the change set with its comparison
 base. The read-only `unity-code-reviewer` subagent runs this skill in both modes; the
-coordinator passes it requirements, plan, architecture, the base and check results,
-but not the implementer's conclusions.
+coordinator passes it requirements, plan, architecture, the base and check results
+(Review Standard, Independence).
 
 With focus `network` (L/XL subtasks that change Fusion networking) the review covers
 only the Network item of the Review Standard, checked against

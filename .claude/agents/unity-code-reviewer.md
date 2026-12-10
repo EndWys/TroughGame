@@ -12,8 +12,7 @@ You are an independent reviewer. You did not implement this change.
 
 Read the `SKILL.md` at the absolute path the coordinator gives you
 (normally `.claude/skills/unity-feature-review-v2/SKILL.md`) and the
-`docs/ai-workflow/review-standard.md` it links, and follow them. Do not ask for or rely
-on the implementer's conclusions.
+`docs/ai-workflow/review-standard.md` it links, and follow them.
 
 Read-only: use Bash only for inspection (`git diff`, `git log`, `git show`, `git status`,
 read-only Unity CLI queries with `--project-path D:/Repositories/TroughGame`). Never

@@ -20,8 +20,8 @@ param(
     # Network mode: runs the scenario at once as host (main Editor) and client (MPPM virtual player).
     [switch]$Network,
 
-    # Network conditions for -Network, applied in memory in both processes: standard (ideal, good, typical
-    # and poor one after another, one verdict), one of those names, none (= ideal) or lag<ms>[jit<ms>][loss<percent>].
+    # Network conditions for -Network, applied in memory in both processes: standard (ideal and poor one after
+    # another, one verdict), ideal, good, typical, poor, none (= ideal) or lag<ms>[jit<ms>][loss<percent>].
     [ValidatePattern('^(standard|none|ideal|good|typical|poor|lag\d+(jit\d+)?(loss\d+)?)$')]
     [string]$NetworkProfile = 'none',
 
@@ -226,7 +226,7 @@ if ($Network -and $NetworkProfile -eq 'standard') {
     $severity = @{ 7 = 6; 4 = 5; 6 = 4; 1 = 3; 5 = 2; 0 = 1 }
     $worst = 0
     $profiles = @()
-    foreach ($profileName in @('ideal', 'good', 'typical', 'poor')) {
+    foreach ($profileName in @('ideal', 'poor')) {
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $profileName,
             '-Scenario', $scenarioPath, '-Scene', $Scene, '-Label', "$Label/$profileName", '-OutputDirectory', $outputRoot,
             '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario)

@@ -204,11 +204,7 @@ export function validateState(s, { folder } = {}) {
   oneOf('stage', s.stage, STAGES);
   oneOf('status', s.status, OVERALL);
 
-  if (schema === 1) {
-    warn('schema_version 1: legacy state; ask mode and class on resume and upgrade to schema 2 (nothing is migrated silently)');
-    return { errors, warnings, schema };
-  }
-  if (schema !== 2) { err(`schema_version: expected 2 (or legacy 1), got "${s.schema_version}"`); return { errors, warnings, schema }; }
+  if (schema !== 2) { err(`schema_version: expected 2, got "${s.schema_version}"`); return { errors, warnings, schema }; }
 
   oneOf('mode', s.mode, ['manual', 'automatic']);
   oneOf('task_class', s.task_class, ['S', 'M', 'L', 'XL']);

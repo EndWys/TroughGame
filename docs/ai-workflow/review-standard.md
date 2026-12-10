@@ -9,7 +9,8 @@ Each review skill adds only its scope, inputs, response and completion.
 
 The reviewer did not write the change. It judges from the diff against the given base,
 the requirements, the architecture, the check results and the connected code; it does
-not ask for or rely on the implementer's conclusions. It is read-only: no edits, no
+not ask for or rely on the implementer's conclusions. The caller passes only these
+inputs: never the implementer's conclusions or earlier review findings. It is read-only: no edits, no
 index, branch or asset changes, no GitHub writes.
 
 ## What to Check

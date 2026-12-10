@@ -15,8 +15,8 @@ pack is not an invocation. Once started, continue the same feature across turns.
 This skill owns routing, mode, task class, the compact `state.yaml`, optional
 `decisions.md` and `process-history.md`. Rules shared by all stages (ownership,
 documents, default prohibitions, response length by class, statuses) are in
-[Common Stage Rules](stage-rules.md). Stage skills are manual-only: read the stage
-`SKILL.md` by path, never through the Skill tool. After context compaction, re-read
+[Common Stage Rules](stage-rules.md). Stage skills have model invocation disabled:
+read the stage `SKILL.md` by path, never through the Skill tool. After context compaction, re-read
 `state.yaml` and the current stage `SKILL.md` before continuing.
 
 ## Mode and Task Class
@@ -32,8 +32,8 @@ At the start of a new feature ask once, in one AskUserQuestion round:
 
 | Class | Signals | Route |
 | --- | --- | --- |
-| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report after the run card check of the retrospective skill |
-| M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line (same check) unless `process-history.md` has events |
+| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report after the short check of the retrospective skill; no run card unless the developer asks |
+| M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line (same check) unless `process-history.md` has events; no run card unless the developer asks |
 | L | several systems; network authority or replication; new contracts or data; scene changes | all stages; requirements always confirmed by the developer; planning and architecture by `unity-planner`; network review pass for Fusion changes |
 | XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus milestones (below) |
 
@@ -48,8 +48,8 @@ decision, not production code.
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
 state. In the same message:
 
-- record the start usage (5-hour % and weekly %) and the session's permission mode for
-  the run card. In the Claude desktop app read them yourself with
+- when a run card is due (class L/XL, or the developer asked for one), record the start
+  usage (5-hour % and weekly %) and the session's permission mode for it. In the Claude desktop app read them yourself with
   `mcp__ccd_session_mgmt__get_usage` and `mcp__ccd_session_mgmt__get_session` (`self`,
   `permissionMode`); where these tools are missing (terminal CLI) or a read fails, ask
   the developer for `/usage` and the permission mode in this message, and record
@@ -62,15 +62,11 @@ scope grows and record it in `class_history`. Developer-added stops go to `check
 (for example "playtest after FEAT-02"). For class L, propose such a checkpoint when the
 next subtask depends on unverified network behavior.
 
-Permission mode: Manual works in `default` or `acceptEdits`; Automatic in
-`acceptEdits` or `auto`; never `bypassPermissions`. Before implementation the
-`stage-gate` hook asks for `Assets/` edits of the current Manual feature, or denies
-them under a permission mode that could approve without the developer. A denial means
-the stage has no permission for `Assets/` yet, not that the permission mode must change.
-
-Existing features with `schema_version: 1` (for example `combat-system`): on resume
-ask mode and class, add the schema 2 fields, keep every accepted result and decision.
-Never migrate silently.
+Permission mode: Manual runs in `default`; Automatic in `acceptEdits` or `auto`; never
+`bypassPermissions`. Before implementation the `stage-gate` hook asks before `Assets/`
+edits of the current Manual feature; under `auto`, `acceptEdits`, `dontAsk` and
+`bypassPermissions` it denies them, because those modes could approve without the developer. A denial means the stage has no
+permission for `Assets/` yet.
 
 ## Stage Route
 
@@ -115,7 +111,9 @@ Stop, record the blocker and ask the developer when any of these occurs:
    New feature: after the mode and class answer, create the branch with
    [git-flow Start](../git-flow/SKILL.md#start), then copy the
    [state template](templates/state.yaml) to `.ai/features/<feature>/state.yaml` with
-   ID, mode, class, authorization and `git`. Resume: switch to the branch in
+   ID, mode, class, authorization and `git`. The feature folder name and `feature` ID
+   equal the branch name without its type prefix (`feature/tg-13-camera-look-ahead` →
+   `tg-13-camera-look-ahead`); the hooks find the current feature by it. Resume: switch to the branch in
    `git.branch` if needed, read state and only the artifacts the stage needs; do not
    replay accepted work.
 2. Permission to enter the stage:
@@ -153,14 +151,14 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Notion finalization | `notion-finalizer` | notion_finalization |
 | Pull request review | `unity-pr-reviewer` | after the PR is created by git-flow publish |
 
-Subagent model and effort are set in their frontmatter. Opus only when the developer
-asks for it in this feature: as the per-invocation model of `unity-planner` or by the
-developer switching the session model; never escalate on your own.
+Subagent model and effort are set in their frontmatter. When the developer asks for
+Opus in this feature (CLAUDE.md), apply it as the per-invocation model of
+`unity-planner` or by the developer switching the session model.
 
 A subagent starts with an empty context: pass the absolute path of the stage
-`SKILL.md`, feature/subtask IDs, mode, class and the artifact paths it needs. The
-reviewer gets requirements, architecture, the comparison base and check results, not
-the implementer's conclusions. The coordinator presents `unity-planner` documents as
+`SKILL.md`, feature/subtask IDs, mode, class and the artifact paths it needs; reviewer
+inputs follow the [Review Standard](../../../docs/ai-workflow/review-standard.md#independence).
+The coordinator presents `unity-planner` documents as
 its own and records every returned result; subagents never write workflow state.
 
 ## Records
@@ -182,7 +180,8 @@ standards by section.
   developer-reported instruction or response problem, avoidable return or repeated
   correction, consequential tool blocker, mandatory stop or agreed process adjustment;
   also a model override or substituted role. The coordinator is the only writer.
-- **Run card:** before the retrospective (or when the developer stops the run early),
+- **Run card:** class L/XL, or any class on developer request: before the retrospective
+  (or when the developer stops the run early),
   `run-card.md` from the [run card template](templates/run-card.md), with the token
   table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed
   sessions; narrow with `--since` or `--session`), the start values and the end usage,
@@ -198,10 +197,11 @@ final local commit of `.ai/features/<feature>/` only; it needs no separate reque
 The whole-feature acceptance question also asks whether to publish the branch. With
 the developer's "yes", after the final records commit run
 [git-flow Publish](../git-flow/SKILL.md#publish): push, PR into `main` and the
-independent PR review; then present the PR URL and the review result. Without it, stop
-with the branch local. Merge is always the developer's.
+independent PR review; then record the PR URL (`git.pr`) and the review result
+(`run-card.md` when present, else `git.pr_review`) in one records commit, push it under the same "yes" and present both.
+Without it, stop with the branch local. Merge is always the developer's.
 
 Complete only after the planned subtasks, whole-feature acceptance, Notion finalization
-or its not-applicable result, run card, retrospective and the final records commit;
+or its not-applicable result, run card (when due), retrospective and the final records commit;
 publication follows and does not reopen the feature. A Notion failure keeps accepted
 development; retry only the pending finalization.

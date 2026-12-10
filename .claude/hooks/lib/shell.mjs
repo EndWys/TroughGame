@@ -29,9 +29,18 @@ export function segments(cmd) {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
+// Redirections (`2>&1`, `> file`, `>>log`, `< in`) are not arguments; redirectTargets() checks their files.
+const REDIRECT_ALONE = /^(\d*|&)(>>?|<)$/;
+const REDIRECT_JOINED = /^(\d*|&)(>>?|<).+$/;
 export function tokens(seg) {
-  const out = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
-  while ((m = re.exec(seg))) out.push(m[1] ?? m[2] ?? m[3]);
+  const out = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; let skip = false;
+  while ((m = re.exec(seg))) {
+    const plain = m[3];
+    if (skip) { skip = false; continue; }
+    if (plain !== undefined && REDIRECT_ALONE.test(plain)) { skip = true; continue; }
+    if (plain !== undefined && REDIRECT_JOINED.test(plain)) continue;
+    out.push(m[1] ?? m[2] ?? plain);
+  }
   while (out.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(out[0])) out.shift();
   while (out.length && ['sudo', 'command', 'exec', 'time', '&', '.'].includes(out[0])) out.shift();
   return out;

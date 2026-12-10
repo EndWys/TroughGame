@@ -27,7 +27,7 @@ A spike is a separate lightweight process: no stages or reviews, a usage budget,
 report in `.ai/spikes/`; its branch is pushed for reference and never gets a PR.
 The feature and bugfix workflows create their branch from `origin/main` themselves and,
 after the developer's "yes", push it and open a PR into `main`; merge stays with the
-developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation
+developer. These skills are developer-invoked only; the coordinator reads stage skills by path. Invocation
 and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 
 ## Modes and Task Classes
@@ -49,36 +49,36 @@ recorded in `state.yaml` (schema 2) and change only by developer command.
   playtest after each, spike subtasks for unknowns). Signals and routing are in the coordinator.
 
 Remarks after the manual check are recorded verbatim and classified as defect /
-misread / new by `unity-feature-rework`. Features with schema 1 state (for example
-`combat-system`) are asked for mode and class on resume; nothing is migrated silently.
+misread / new by `unity-feature-rework`.
 
 ## Roles (`.claude/agents/`)
 
 The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
 in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
 model and effort are in each agent's frontmatter. The coordinator runs on the session
-model (Sonnet recommended; a skill cannot pin it); Opus only on developer request.
+model (Sonnet recommended; a skill cannot pin it); model limits are in `CLAUDE.md`.
 
 ## Hooks and Permissions (`.claude/`)
 
-`settings.json` allows the validators, `dotnet build` and read-only Git, and denies
-push to `main`, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
+`settings.json` allows the validators, hook tests, `dotnet build` and read-only Git, and
+denies push to `main`, branch deletion, force and `reset --hard` as a fallback for the
+`guard` hook, which owns the full Git policy. Hooks in `hooks/`:
 
 | Hook | Rule |
 | --- | --- |
 | `guard` | allows only `git push [-u] origin <branch>` to a non-main branch; blocks pull, merge, rebase, `reset --hard`, force flags, hook bypass, `gh pr merge` and PR approval |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
-| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
+| `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
-| `stage-gate` | current feature (named in the branch, else the latest updated schema 2 state; schema 1 never gates) in Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
+| `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first, denied under `auto`, `acceptEdits`, `dontAsk` and `bypassPermissions` |
 | `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
-| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state |
-| `rework-reminder` | at `manual_check`, routes remarks to rework |
+| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state; the bugfix case of the current branch |
+| `rework-reminder` | at the final developer playtest (`manual_check` in Automatic, `acceptance` in Manual), routes remarks to rework |
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
 `node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
-wall and active time for the feature's `run-card.md` (written before the retrospective).
+wall and active time for the feature's `run-card.md` (class L/XL or on developer request, written before the retrospective).
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
 enums, stage order, subtask and case evidence, review rounds and rework escalation.
 Chat answers follow the project output style `.claude/output-styles/trough-plain.md`
@@ -96,7 +96,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   `-Network [-NetworkProfile standard|ideal|good|typical|poor|lag<ms>[jit<ms>][loss<percent>]]`
-  (`standard` runs the four named profiles, required for a network case's verdict): host in the main Editor and client in a
+  (`standard` runs `ideal` and `poor`, required for a network case's verdict): host in the main Editor and client in a
   Multiplayer Play Mode virtual player (scenario `Assets/Settings/PlayMode/AgentNetTest.asset`), one
   scenario file in both roles; example `Scenarios/Network-Move-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.

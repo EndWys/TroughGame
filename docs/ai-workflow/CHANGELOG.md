@@ -1,5 +1,36 @@
 # Workflow Version History
 
+## Harness Review Fixes — 2026-12-10
+
+- `agent-guard`: reviewers, `unity-acceptance` and `unity-planner` may run read-only
+  `unity command` queries (the playtester's list), as their instructions say.
+- `settings.json`: deny rules keep only push to `main`, branch deletion, force and
+  `reset --hard` as a fallback for `guard`; merge/rebase/`-f` patterns removed (they
+  blocked `git merge --abort`). Hook tests are allowed.
+- Publication: one records commit (PR URL, PR review result) after git-flow publish,
+  pushed under the same "yes" (`AGENTS.md`, coordinator, `git-flow`, `unity-pr-review`).
+- `rework-reminder` also fires at Manual `acceptance`, where the final developer
+  playtest happens.
+- Permission mode: Manual runs in `default`; one wording in the coordinator,
+  `stage-gate` and the README.
+- `AGENTS.md`: spike exceptions (commits on `spike/*`, `unity-playtester` only),
+  "developer-invoked only" replaces "manual-only", `Validate-WorkflowState` exit 2 means
+  nothing to check.
+- Schema 1 state support and the `combat-system` references removed (no such records
+  remain). Feature folder and bug ID equal the branch name without its type prefix.
+- Bug case template moved to `.claude/skills/unity-bugfix/templates/case.md` and linked;
+  `session-start` shows the bugfix case of the current branch.
+- Single owners for repeated rules: reviewer inputs in `review-standard.md`
+  (Independence), no fallback Editor in `AGENTS.md`, model limits in `CLAUDE.md`; copies
+  in agents, skills and the README are replaced by references or removed.
+- Run card only for class L/XL or on developer request; S/M retrospective checks state
+  and the conversation; the PR review result goes to `git.pr_review` without a run card.
+- Automatic mode: stage responses before `manual_check` give only the *(S)* items.
+- `-NetworkProfile standard` runs `ideal` and `poor` (two MPPM starts instead of four);
+  `good` and `typical` stay for diagnosis.
+- Hook command parsing ignores redirections (`2>&1`, `> file`): `guard` no longer blocks
+  `git push -u origin <branch> 2>&1`. Read-only agents may run `unity --version`.
+
 ## Network Code Standard — 2026-12-10
 
 - `docs/NETWORK_STANDARD.md`: rules for Fusion 2 code: roles and authority, the tick and

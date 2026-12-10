@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// PreToolUse (Edit|Write|MultiEdit|NotebookEdit): while the current feature (lib/state.mjs current(): named in the
-// branch, else the latest updated schema 2 state; schema 1 records without mode never gate) runs in Manual mode
+// PreToolUse (Edit|Write|MultiEdit|NotebookEdit): while the current feature (lib/state.mjs current(): the folder
+// named by the branch, else the latest updated state; a state without mode never gates) runs in Manual mode
 // at a stage before implementation (requirements, planning, architecture), an edit under Assets/ asks first.
 // Under a permission mode that may resolve "ask" without the developer (auto, acceptEdits, dontAsk,
-// bypassPermissions) the same edit is denied: Manual mode expects the `default` permission mode.
+// bypassPermissions) the same edit is denied: Manual mode runs in the `default` permission mode (coordinator).
 import { readStdin, ask, deny, resolveFrom, rel } from './lib/shell.mjs';
 import { current } from './lib/state.mjs';
 

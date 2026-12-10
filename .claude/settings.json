@@ -8,6 +8,8 @@
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Test-WorkflowTools.ps1)",
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 *)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 *)",
+      "Bash(node ./.claude/hooks/test/run-tests.mjs)",
+      "PowerShell(node ./.claude/hooks/test/run-tests.mjs)",
       "Bash(node ./Tools/AI/Validate-WorkflowState.mjs)",
       "Bash(node ./Tools/AI/Validate-WorkflowState.mjs *)",
       "PowerShell(node ./Tools/AI/Validate-WorkflowState.mjs)",
@@ -51,11 +53,6 @@
       "Bash(git * reset --hard *)",
       "Bash(git * --force *)",
       "Bash(git * --force-with-lease *)",
-      "Bash(git * -f *)",
-      "Bash(git merge *)",
-      "Bash(git * merge *)",
-      "Bash(git rebase *)",
-      "Bash(git * rebase *)",
       "PowerShell(git push * main)",
       "PowerShell(git * push * main)",
       "PowerShell(git push * --delete *)",
@@ -63,12 +60,7 @@
       "PowerShell(git reset --hard *)",
       "PowerShell(git * reset --hard *)",
       "PowerShell(git * --force *)",
-      "PowerShell(git * --force-with-lease *)",
-      "PowerShell(git * -f *)",
-      "PowerShell(git merge *)",
-      "PowerShell(git * merge *)",
-      "PowerShell(git rebase *)",
-      "PowerShell(git * rebase *)"
+      "PowerShell(git * --force-with-lease *)"
     ]
   },
   "hooks": {

@@ -96,9 +96,10 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   start; never restart a Fusion session inside a scenario. A run takes minutes (the
   clone Editor starts each time).
 - **Network profiles.** Players have different connections, so the final run of every
-  network case is `-NetworkProfile standard`: `ideal` (no simulation), `good` (40 ms,
-  jitter 10 ms), `typical` (100 ms, jitter 20 ms, loss 1%) and `poor` (200 ms, jitter
-  50 ms, loss 5%), one verdict. `agent_passed` only when all four pass; a case that passes
+  network case is `-NetworkProfile standard`: `ideal` (no simulation) and `poor` (200 ms,
+  jitter 50 ms, loss 5%), the bounds of the expected range, one verdict. `agent_passed`
+  only when both pass; `good` (40 ms) and `typical` (100 ms, loss 1%) are for diagnosing
+  a failure, not required. A case that passes
   `ideal` and fails `poor` is a finding (the mechanic is not ready for a bad connection),
   never a reason to drop the profile or loosen the check; record the failing profile.
   Compare replicated values by waiting for agreement within a tolerance, not at one
@@ -121,9 +122,9 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
 - **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`
-  (network case: add `-Network -NetworkProfile standard`; the verdict covers both roles and all profiles).
+  (network case: add `-Network -NetworkProfile standard`; the verdict covers both roles and both profiles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
-  (report `unavailable`, never start an Editor); 6 not completed: a scenario that does
+  (report `unavailable`); 6 not completed: a scenario that does
   not compile is fixed and run once more, any other reason (Editor busy or already in
   Play Mode) is `inconclusive` with that reason; 7 project changed: stop and report,
   this is a mandatory stop.

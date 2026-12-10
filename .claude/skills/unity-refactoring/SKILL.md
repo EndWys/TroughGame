@@ -1,6 +1,6 @@
 ---
 name: unity-refactoring
-description: Investigate a TroughGame refactoring problem or assess the developer's proposed plan and agree a concrete solution. Manual-only, started by /unity-refactoring.
+description: Investigate a TroughGame refactoring problem or assess the developer's proposed plan and agree a concrete solution. Developer-invoked only, started by /unity-refactoring.
 disable-model-invocation: true
 argument-hint: "[problem or proposed plan]"
 ---

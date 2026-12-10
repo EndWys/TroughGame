@@ -1,8 +1,8 @@
 # Bug Case
 
-<!-- Optional short template for a developer-invoked unity-bugfix process.
-Standalone: .ai/bugs/<bug-id>/case.md. Embedded: reuse the feature artifact or
-existing case. Do not create state.yaml for new work or invoke this from a defect alone. -->
+<!-- Template of .ai/bugs/<bug-id>/case.md for a standalone unity-bugfix run.
+Embedded: reuse the feature artifact or existing case. Do not create state.yaml.
+Remove this comment in the copy. -->
 
 ## Run
 

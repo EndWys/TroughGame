@@ -25,7 +25,7 @@ A spike must cost clearly less than a feature of the same size:
 - read only the code and documents the question needs; `docs/` standards, CONVENTIONS
   and architecture rules are not applied or checked;
 - the main session runs on Sonnet (a skill cannot pin the model; recommend it once at
-  the start if the session runs on another model); Opus only on developer request;
+  the start if the session runs on another model);
 - short answers to the developer: the frame, the stops and the report, nothing else.
 
 ## Start

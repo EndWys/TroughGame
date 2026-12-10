@@ -166,10 +166,10 @@ public sealed class Playtest
 
     private bool SceneManagerBusy() => Runner?.SceneManager is NetworkSceneManagerDefault manager && manager.IsBusy;
 
-    /// Standard profiles: ideal (no simulation), good (40 ms, jitter 10 ms), typical (100 ms, jitter 20 ms,
-    /// loss 1%), poor (200 ms, jitter 50 ms, loss 5%); "none" equals ideal. Custom: lag<ms>[jit<ms>][loss<percent>],
+    /// Profiles: ideal (no simulation), good (40 ms, jitter 10 ms), typical (100 ms, jitter 20 ms,
+    /// loss 1%), poor (200 ms, jitter 50 ms, loss 5%); "none" equals ideal. Standard (the verdict) = ideal and poor. Custom: lag<ms>[jit<ms>][loss<percent>],
     /// e.g. lag150jit20loss5. Set in memory only and restored in Finish(); the asset is never changed.
-    public static readonly string[] StandardProfiles = { "ideal", "good", "typical", "poor" };
+    public static readonly string[] StandardProfiles = { "ideal", "poor" };
 
     private bool ApplyNetworkProfile()
     {
