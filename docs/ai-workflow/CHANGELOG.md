@@ -28,6 +28,8 @@
 - Automatic mode: stage responses before `manual_check` give only the *(S)* items.
 - `-NetworkProfile standard` runs `ideal` and `poor` (two MPPM starts instead of four);
   `good` and `typical` stay for diagnosis.
+- Hook command parsing ignores redirections (`2>&1`, `> file`): `guard` no longer blocks
+  `git push -u origin <branch> 2>&1`. Read-only agents may run `unity --version`.
 
 ## Network Code Standard — 2026-12-10
 

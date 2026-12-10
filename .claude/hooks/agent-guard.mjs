@@ -89,9 +89,9 @@ function unityCommandName(args) {
   return words.length ? words.slice(0, 2).join(' ') : null;
 }
 
-// null for `unity status`, `--help` and read-only `unity command <group> <name>` queries; otherwise the reason.
+// null for `unity status`, `--help`, `--version` and read-only `unity command <group> <name>` queries; otherwise the reason.
 function unityReadReason(args) {
-  if (args[0] === 'status' || args.includes('--help')) return null;
+  if (args[0] === 'status' || args.includes('--help') || args.includes('--version')) return null;
   if (args[0] !== 'command') return `unity ${args[0] || ''} is not a read-only query`;
   const sub = unityCommandName(args);
   return sub && UNITY_READ.has(sub) ? null : `unity command ${sub || ''} is not a read-only query`;

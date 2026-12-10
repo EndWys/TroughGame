@@ -27,7 +27,7 @@ A spike is a separate lightweight process: no stages or reviews, a usage budget,
 report in `.ai/spikes/`; its branch is pushed for reference and never gets a PR.
 The feature and bugfix workflows create their branch from `origin/main` themselves and,
 after the developer's "yes", push it and open a PR into `main`; merge stays with the
-developer. These skills are manual-only; the coordinator reads stage skills by path. Invocation
+developer. These skills are developer-invoked only; the coordinator reads stage skills by path. Invocation
 and Git permissions are defined in [AGENTS.md](../../AGENTS.md).
 
 ## Modes and Task Classes
@@ -70,7 +70,7 @@ denies push to `main`, branch deletion, force and `reset --hard` as a fallback f
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
 | `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
-| `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first under `default`, denied under any other permission mode |
+| `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first, denied under `auto`, `acceptEdits`, `dontAsk` and `bypassPermissions` |
 | `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state; the bugfix case of the current branch |
 | `rework-reminder` | at the final developer playtest (`manual_check` in Automatic, `acceptance` in Manual), routes remarks to rework |

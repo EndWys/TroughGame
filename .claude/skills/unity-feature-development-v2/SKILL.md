@@ -64,8 +64,8 @@ next subtask depends on unverified network behavior.
 
 Permission mode: Manual runs in `default`; Automatic in `acceptEdits` or `auto`; never
 `bypassPermissions`. Before implementation the `stage-gate` hook asks before `Assets/`
-edits of the current Manual feature; under any other permission mode it denies them,
-because that mode could approve without the developer. A denial means the stage has no
+edits of the current Manual feature; under `auto`, `acceptEdits`, `dontAsk` and
+`bypassPermissions` it denies them, because those modes could approve without the developer. A denial means the stage has no
 permission for `Assets/` yet.
 
 ## Stage Route
