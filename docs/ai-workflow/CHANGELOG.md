@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Network Code Standard — 2026-12-10
+
+- `docs/NETWORK_STANDARD.md`: rules for Fusion 2 code: roles and authority, the tick and
+  render split, resimulation (what rolls back, guarding side effects), replicated state
+  (types, models, accessor/mutator contracts, timers), change detection, input
+  (`NetworkButtons`), RPCs, entities and spawning, statics, session and scene lifetime,
+  verification, and known deviations of current code.
+- New specialization skill `unity-networking` with guides: new network entity,
+  replicated state, network input, RPCs and events, network state machines, network
+  testing; checklist before review.
+- Wiring: `AGENTS.md` (standard and skill selection), `ARCHITECTURE_RULES.md`,
+  architecture/implementation/development/review skills, `review-standard.md` Network
+  item, docs maps.
+
 ## Network Playtest — 2026-12-09
 
 - `Invoke-Playtest.ps1 -Network` runs one scenario at once as host (main Editor) and client

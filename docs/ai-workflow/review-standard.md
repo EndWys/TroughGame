@@ -31,9 +31,11 @@ index, branch or asset changes, no GitHub writes.
    specifically named `*Utility`), Naming, Member Order, Access Modifiers, Unity Resource
    Naming. `Validate-Architecture` does not cover all of these; a deviation is a finding
    even when the architecture document proposed it.
-5. **Network** (Fusion changes): authority and peer roles, RPCs and their frequency,
-   replicated state size, redundant replication, recipient scope, late join and
-   reconnect.
+5. **Network** (Fusion changes), against [NETWORK_STANDARD.md](../NETWORK_STANDARD.md):
+   authority and peer roles, simulation in the tick vs render, state that does not
+   survive resimulation, unguarded side effects, input handling, RPCs and their
+   frequency, replicated state size, redundant replication, recipient scope, statics,
+   despawn cleanup, late join and reconnect.
 6. **Performance.** Allocations and algorithmic cost against call frequency, from
    concrete code, never from invented measurements.
 7. **Evidence.** Check results and test coverage: missing required evidence is a gap;

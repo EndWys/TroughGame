@@ -14,6 +14,7 @@ statuses); stage skills own only their specific outputs and response formats.
 | Spike (one question, no code for `main`) | [unity-spike](../../.claude/skills/unity-spike/SKILL.md) |
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
+| Fusion network code specialization | [unity-networking](../../.claude/skills/unity-networking/SKILL.md) |
 | Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
 | Branch, push and PR | [git-flow](../../.claude/skills/git-flow/SKILL.md) (`/git-flow start`, `/git-flow publish`; also run by the coordinator and bugfix) |
 | Pull request review | [unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md) (`unity-pr-reviewer`; review criteria in the [Review Standard](review-standard.md)) |

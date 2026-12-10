@@ -12,7 +12,7 @@ Technology snapshot verified on 2026-10-12; runtime UI workflow added on 2026-10
 | --- | --- |
 | Editor | Unity `6000.3.14f1`, `ProjectSettings/ProjectVersion.txt` |
 | DI | Zenject, context installers under `Assets/ProjectCore/Contexts/` |
-| Networking | Photon Fusion, `GameCore/Features/NetworkEntities` |
+| Networking | Photon Fusion 2.0.9, `GameCore/Features/NetworkEntities`; [network standard](NETWORK_STANDARD.md) and [networking skill](../.claude/skills/unity-networking/SKILL.md) |
 | Async | UniTask, `Packages/manifest.json` |
 | Rendering / input | URP and Input System, `Packages/manifest.json` |
 | Runtime UI | UI Toolkit with Template ScreenNavigation/Popup; [presentation standard](UI_TOOLKIT_STANDARD.md) (MVVM default, approved MVP choices) and [UI skill](../.claude/skills/unity-ui-toolkit/SKILL.md) |

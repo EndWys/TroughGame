@@ -35,7 +35,9 @@ prerequisites exist. Owned document:
 4. Cover relevant runtime details: DI and initialization, readiness and cleanup,
    subscriptions and async work, network authority and peer roles, serialized
    references, UI state ownership. For runtime UI use `unity-ui-toolkit` for the
-   architecture and resource proposal within this stage only.
+   architecture and resource proposal within this stage only. For Fusion network code
+   use `unity-networking`: an authority table, replicated fields, input and spawn path,
+   tick/render split and network cases, by `docs/NETWORK_STANDARD.md`.
 5. State how to verify the behavior: automated checks and runtime scenarios with
    expected outcomes. Name the observable state an agent playtest can check (accessor,
    component field, event) and, for class L/XL, the PlayMode regression tests for key

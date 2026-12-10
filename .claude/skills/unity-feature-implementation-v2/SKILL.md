@@ -33,7 +33,8 @@ and actual check results; no implementation document.
    skill with explicit project targeting; preserve GUIDs and `.meta` files. Missing
    Editor access blocks dependent asset work, not independent code work.
 4. **UI:** for runtime UI use [unity-ui-toolkit](../unity-ui-toolkit/SKILL.md) for
-   implementation and its UI checks, within the accepted architecture.
+   implementation and its UI checks, within the accepted architecture. **Network:** for
+   Fusion code use [unity-networking](../unity-networking/SKILL.md) and its checklist.
 5. Run the technical checks below. Fix failures caused by this change within the
    accepted solution and repeat them; report a failed assumption or design change
    instead of patching around it. Ordinary corrections stay in this subtask.

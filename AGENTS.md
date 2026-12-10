@@ -8,6 +8,7 @@ Use the authoritative document for the task; do not duplicate its rules here:
 - [Conventions](docs/CONVENTIONS.md): folders, naming, resources and code style.
 - [Scene hierarchy](docs/SCENE_HIERARCHY_STANDARD.md): authored scene objects.
 - [Runtime UI](docs/UI_TOOLKIT_STANDARD.md): UI Toolkit architecture and resources.
+- [Network code](docs/NETWORK_STANDARD.md): Fusion authority, simulation, replicated state, input, RPCs, spawning.
 
 Keep `Shared` .NET-only and namespaces `Shared` or `ProjectCore.<Context>`.
 Use DI and the unified initialization flow; avoid hidden cross-system startup chains.
@@ -62,6 +63,8 @@ results, not the implementer's conclusions.
   feature/UI/bugfix workflows must not load it without a direct developer request.
 - [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) may be selected for relevant
   runtime UI work; it cannot start a feature or bugfix workflow.
+- [unity-networking](.claude/skills/unity-networking/SKILL.md) is used for any work that adds
+  or changes Fusion network code; it cannot start a feature or bugfix workflow.
 - Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md)
   and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
   Use the Notion subagents; the main agent never calls Notion MCP. Follow
