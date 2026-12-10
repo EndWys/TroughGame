@@ -22,7 +22,8 @@ verification, known deviations). [Network Entities](../../../docs/features/NETWO
 owns the entity ID protocol and registry. Architecture, conventions and DI rules apply
 as usual. Verify Fusion APIs against the installed SDK (2.0.9,
 `Assets/ThirdParty/Photon/Fusion/Assemblies/*.xml`), not against memory or other
-versions; Fusion 2.1 behaves differently in places (RPC delivery during resimulation).
+versions; per the Fusion 2 manual, 2.1 differs in places (RPC delivery during
+resimulation).
 
 | When | Reference |
 | --- | --- |

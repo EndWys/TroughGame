@@ -33,7 +33,7 @@ Reference: TechnicalPrototype `PlayerMovementStateMachine`
 
 ## Do Not
 
-- Use `GameCore` `BaseNetworkStateMachine` (Prototype pattern; it marks every peer as
-  simulated and keeps the state on the machine itself).
+- Use `GameCore` `BaseNetworkStateMachine`: an unused legacy base that keeps the state
+  on the machine and marks every peer as simulated.
 - Keep counters, cached targets or "already did it" flags in plain fields of states or
   the machine.

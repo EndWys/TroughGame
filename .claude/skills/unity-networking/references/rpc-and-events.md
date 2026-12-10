@@ -33,7 +33,8 @@ private void RPC_RequestPickup(uint itemEntityIdValue)
 - Reliable by default; unreliable only for cosmetic messages.
 - Send from forward ticks or from non-simulation code (UI action); RPCs cannot be sent
   during resimulation. In Fusion 2.0 a received RPC may first arrive during a
-  resimulation: store the request and apply it when `Runner.IsForward`.
+  resimulation (Fusion manual; not in the SDK reference): store the request and apply
+  it when `Runner.IsForward`.
 
 ## Rules
 

@@ -48,7 +48,7 @@ public void StopDash()                                                  // mutat
 - `TickTimer.CreateFromSeconds(Runner, seconds)` to start, `TickTimer.None` to stop.
 - `ExpiredOrNotRunning(Runner)` is true for a stopped timer too. "Finished" means
   `timer.IsRunning && timer.ExpiredOrNotRunning(Runner)`; "ready again" (cooldown)
-  means `!timer.IsRunning || timer.ExpiredOrNotRunning(Runner)`.
+  is simply `timer.ExpiredOrNotRunning(Runner)`.
 - `TickTimerExtensions.IsEnabled/IsDisabled` are misleadingly named (known deviation);
   prefer the explicit expressions above.
 

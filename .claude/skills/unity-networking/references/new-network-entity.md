@@ -33,8 +33,9 @@ the entity lives in the feature that owns it.
    Parent to the entities container in `AfterComponentsInitialized`.
 3. Children: subclass `BaseNetworkEntityComponent` (plain MonoBehaviour, gets
    `ParentNetworkBehaviour` injected) unless the child needs its own `[Networked]` state
-   or `Runner` callbacks; then a `NetworkBehaviour` implementing `INetworkEntityComponent`
-   (`TransformMovementBodyComponent`). Logic in `NetworkTick`, visuals in `ClientRender`.
+   or its own `Runner`/authority access; then a `NetworkBehaviour` implementing
+   `INetworkEntityComponent` (`TransformMovementBodyComponent` and `CameraTargetComponent`
+   are such children for `Runner` and authority checks). Logic in `NetworkTick`, visuals in `ClientRender`.
 4. Installer: `BindAdditionalComponents()` binds child components and per-entity
    services (`BindComponentFromInstance`, `BindInterfacesAndSelfTo<...>().FromInstance`,
    `Bind<IService>().To<Service>().AsSingle()`). The base binds the root's interfaces,

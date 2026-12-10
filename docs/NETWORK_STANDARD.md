@@ -14,10 +14,13 @@ and lifetime. This standard adds the simulation rules on top of them.
 Existing code is migrated only within an approved change. Deviations of current code
 are listed in [Known Deviations](#known-deviations); new code follows the standard.
 Statements marked *(project rule)* are TroughGame decisions; the rest restate Fusion
-behaviour, verified against the SDK API reference
-(`Assets/ThirdParty/Photon/Fusion/Assemblies/*.xml`) and the Photon Fusion 2 manual
-(doc.photonengine.com/fusion/v2: networked properties, player input, RPCs,
-network behaviour, simulation loop, change detection, spawning, network transform).
+behaviour. Fusion API names and signatures are verified against the installed SDK API
+reference (`Assets/ThirdParty/Photon/Fusion/Assemblies/*.xml`); behavioural statements
+follow the Photon Fusion 2 manual (doc.photonengine.com/fusion/v2: networked
+properties, player input, RPCs, network behaviour, simulation loop, change detection,
+spawning, network transform). Behaviour the SDK reference does not describe is marked
+*(Fusion manual; not in the SDK reference)*; confirm it in a playtest before relying on
+it for a critical decision.
 
 ## Roles and Authority
 
@@ -58,7 +61,7 @@ network behaviour, simulation loop, change detection, spawning, network transfor
   - one-shot side effects outside the state (spawn requests, sounds, VFX, logs, events
     to other systems, analytics) are guarded with `Runner.IsForward` (new tick) or
     triggered from `Render` / change detection on replicated state;
-  - RPCs cannot be sent during resimulation; send them from forward ticks only.
+  - RPCs cannot be sent during resimulation; send them from forward ticks only. *(Fusion manual; not in the SDK reference)*
   - Objects simulated only on the state authority (host-only spawners, AI without an
     input authority) are never resimulated; host-local plain fields are allowed there
     for caches that can be rebuilt. Anything a late joiner, a client or a session
@@ -88,9 +91,9 @@ network behaviour, simulation loop, change detection, spawning, network transfor
   collections with `[Capacity]`, and structs implementing `INetworkStruct` that contain
   only such values. No reference types, `string`, managed arrays or `List<T>`.
 - Entity state lives on the entity root *(project rule)*: `[Networked]` properties
-  sit on the `BaseNetworkEntityRoot` subclass (or on a dedicated `NetworkBehaviour`
-  component of the same prefab when a reusable feature owns the state, as
-  `TransformMovementBodyComponent` does). Grouped values are one `INetworkStruct`
+  sit on the `BaseNetworkEntityRoot` subclass, or on a dedicated `NetworkBehaviour`
+  component of the same prefab when a reusable feature owns the state (no such
+  component exists yet). Grouped values are one `INetworkStruct`
   model (`InputBufferStateModel`, `EnemyDashStateModel`) written as a whole value.
 - Access goes through narrow contracts *(project rule)*: the root implements
   `I<Name>Accessor` (read) and `I<Name>Mutator` (write) interfaces; components and
@@ -111,7 +114,7 @@ network behaviour, simulation loop, change detection, spawning, network transfor
 ## Change Detection and Presentation
 
 - `[OnChangedRender(nameof(Method))]` calls a method on the same behaviour when the
-  value changes in `Render`; it does not fire for the initial value on a client.
+  value changes in `Render`; it does not fire for the initial value on a client. *(Fusion manual; not in the SDK reference)*.
   Presentation therefore initializes from current state in `Spawned` /
   `AfterComponentsInitialized` and updates on change, as
   `PlayerNetworkEntityComponent.NotifyMovementStateChanged` does.
@@ -158,7 +161,7 @@ network behaviour, simulation loop, change detection, spawning, network transfor
   the state authority validates every argument before acting.
 - Never send an RPC every tick or as a replacement for input or state. Unreliable RPCs
   can be lost; reliable is the default.
-- In Fusion 2.0 an RPC may first arrive during resimulation; act on it in a forward
+- In Fusion 2.0 an RPC may first arrive during resimulation *(Fusion manual; not in the SDK reference)*; act on it in a forward
   tick (store it in state, apply when `Runner.IsForward`).
 
 ## Entities, Spawning and Lifetime
@@ -241,4 +244,5 @@ that touches it; do not copy these patterns.
 | `GameCore` `TickTimerExtensions.IsEnabled` | returns `ExpiredOrNotRunning` (true when the timer is not active); the name reads the opposite | name by meaning (`IsInactive`) when touched |
 | `TechnicalPrototype` `PlayerNetworkEntityFactory` | no state-authority guard (Enemy factory has `EnsureHost`) | factories check state authority |
 | `TechnicalPrototype` `EnemySpawnComponent.Update` | debug spawn reads `Keyboard.current` in `Update` | debug input through the debug tooling, spawn on the state authority |
-| `Prototype` context entities | older player prefab with `NetworkRigidbody3D`; `GameCore` `BaseNetworkStateMachine` (used there) calls `SetIsSimulated(Object, true)` on every peer, proxies included | TechnicalPrototype entities (`BaseNetworkEntityRoot`, `BaseNetworkEntityStateMachine`) are the reference |
+| `Prototype` context entities | older player prefab with `NetworkRigidbody3D` | TechnicalPrototype entities are the reference |
+| `GameCore` `BaseNetworkStateMachine` | unused legacy base (no subclasses); keeps the state on the machine and calls `SetIsSimulated(Object, true)` on every peer | do not use; network state machines derive from `BaseNetworkEntityStateMachine` |
