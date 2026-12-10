@@ -20,9 +20,14 @@ never calls Notion MCP; if delegation is unavailable, report `delegation_unavail
 
 ## Publication Boundary
 
-Notion holds the game specification and the task board. Never publish workflow stages,
-FEAT steps, approvals, reviews, diagnostics, test runs or logs, bugfix steps or
-retrospectives. Do not create pages or tasks, change schemas, delete, archive or move
+Notion holds feature descriptions a person reads and scans quickly, and the task board
+([Publication Boundary](../notion-gd/SKILL.md#publication-boundary)). Never publish
+workflow stages, FEAT steps, revisions, approvals, reviews, diagnostics, test runs or
+logs, bugfix steps, retrospectives, or implementation detail (class, file, method or
+network-code names, code paths). An accepted decision is written as a game rule in
+plain words: it replaces the rule it supersedes in the current contract, and the old
+rule moves to the collapsed decision history as one dated line; never append a
+revision or decision log to the page body. Do not create pages or tasks, change schemas, delete, archive or move
 entities, comment or notify people, or clean up historical pages.
 
 ## Worker Task

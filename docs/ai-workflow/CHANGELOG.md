@@ -10,6 +10,13 @@
   `agent-guard`: `notion-gd` writes only recovery receipts and runs no shell.
 - `notion-feature-finalization`: last step updates the root page progress summary;
   drift outside the feature workflow is `G-SYNC`.
+- GD follow-up (same day): Publication Boundary (no development logs or implementation
+  detail in Notion, finalization writes decisions as rules into the contract),
+  automatic quick `G-SYNC` (pages changed since the «Сверено» watermark on the root
+  page) at the start of every `/notion-gd` invocation, full sync only on GD command and
+  split across parallel workers, readback only after structural edits or warnings,
+  `G-REFS` with schemes added to every formatted or drafted page lacking the media
+  minimum. Reason: the first full pass took about 30 minutes and 446 tool calls.
 - `notion-feature-requirements`: agent drafts, ideas under discussion and agent
   proposals are labelled as not accepted.
 - Process design and documentation standard v2 (accepted by the GD, pending transfer to

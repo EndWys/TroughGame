@@ -30,13 +30,56 @@ Russian and follows the documentation standard.
 
 | Class | Definition | Who decides |
 | --- | --- | --- |
-| `form` | Layout, structure, order, headings, blocks, toggles, checkboxes, links, mentions, captions, version footer. A reader draws the same conclusions about the game. | Agent |
-| `fact` | Verifiable state synced from a named source with a date: implementation state from the repository, task/feature status outside the feature workflow, the root page summary, links to existing pages. | Agent |
+| `form` | Layout, structure, order, headings, blocks, toggles, checkboxes, links, mentions, captions, version footer, removal of published process history and implementation detail (Publication Boundary), references and schemes that illustrate rules already in the page. A reader draws the same conclusions about the game. | Agent |
+| `fact` | Verifiable state synced from a named source with a date: implementation state from the repository, task/feature status outside the feature workflow, the root page summary, counts, links and relations to existing pages, and a superseded rule replaced by a later GD decision that is already recorded in Notion with its date and leaves one reading. | Agent |
 | `content` | Adds, removes or changes a mechanic, rule, parameter, goal, stage boundary, idea or its interpretation. | GD only |
 
 Test: if a reader could conclude differently how the game works or what a stage
 includes, the edit is `content`. When unsure, treat it as `content`. A `content` edit is
 dispatched only with the GD's decision quoted verbatim from the chat, with its date.
+A recorded later decision with two possible readings, or a rule found only inside
+removed process history, is a GD question, not a `fact` edit.
+
+## Publication Boundary
+
+Notion holds feature descriptions a person reads and scans quickly: goals, rules,
+parameters, scope, references, schemes, open questions, readiness with a date. Never in
+Notion, and removed wherever found:
+
+- development logs and process history: workflow stages, revisions, `FEAT-*`,
+  `CASE-*`, `BUG-*`, `R*` IDs, approvals, review discussion, diagnostics, test runs and
+  counts, hashes, trace paths, retrospectives;
+- implementation specifications: class, file, method and network-code names, code
+  paths, data formats. The technical decisions document states decisions in words at
+  the architecture level, without code paths.
+
+The repository (`.ai/features/`, `.ai/bugs/`, `docs/`) keeps that material.
+
+## Automatic Upkeep
+
+The GD's standing order: the space stays current, readable and illustrated without
+per-edit confirmation. The coordinator therefore:
+
+1. Starts every `/notion-gd` invocation with a quick `G-SYNC` (below) in the same
+   dispatch as the requested operation, without asking.
+2. Runs a full `G-SYNC` only on a GD command or before a stage is closed.
+3. Adds `G-REFS` to every `G-FORMAT` and `G-DRAFT` target that lacks the media minimum
+   of the standard.
+4. Reports what changed afterwards. Only `content` questions stop for the GD.
+
+### Sync Levels
+
+The watermark is the line «Сверено: <дата>» in the progress summary block of the root
+page; every sync updates it last, after its edits succeed. Without the line, the quick
+sync takes the root summary date as the watermark and adds the line.
+
+| Level | Reads | Body fetches |
+| --- | --- | --- |
+| Quick (default) | `rows` queries of Tasks, Features, Documents and Ideas with only status, relation and `last_edited_time` properties; the root page; `git log --since=<watermark>` on `main` passed by the coordinator. | Only pages edited in Notion after the watermark and pages whose stated facts the repository changes touch. |
+| Full | Every page of the space. | All; split across 2–3 parallel workers by database, with disjoint page sets. |
+
+`G-FORMAT` and `G-REFS` without an explicit target list cover only pages edited after
+the watermark. Prefer `rows` mode over SQL (SQL has a shared workspace limit).
 
 ## Operations
 
@@ -46,9 +89,9 @@ Agent alone (report afterwards):
 | --- | --- | --- |
 | `G-FIND` | Find where a topic is described and summarize with links. | nothing |
 | `G-AUDIT` | Contradictions, superseded text left as current, broken links, unlinked documents, spec vs code drift. Content contradictions become GD questions. | nothing |
-| `G-FORMAT` | Bring pages, approved ones included, to the standard. `form` edits only. | page edits |
-| `G-SYNC` | Repair drift outside the feature workflow: statuses of features/tasks that never went through `notion_finalization`, a stale root summary. Never redo or override a finalization result. | status and summary edits |
-| `G-REFS` | Find references (how other games solved a mechanic, presentation, UI). Facts with sources only. | draft refs block or page |
+| `G-FORMAT` | Bring pages, approved ones included, to the standard. `form` edits only, removal of published process history included. | page edits |
+| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against their source: repository state, task board, recorded GD decisions, root summary and counts. Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source, watermark |
+| `G-REFS` | Find references for rules already in a page (how other games solved a mechanic, presentation, UI) and draw schemes of described phases, states and flows. Facts with sources only; a ref never adds a rule. | refs and schemes in the page |
 | `G-DRAFT` | Write decisions the GD already stated into a document per the standard. | new page or section, status `Черновик (агент)` |
 | `G-TECH` | Technical decisions document from the repository code. | draft |
 | `G-AGENDA` | Prepare a discussion: decided, open, ideas, dependencies. | nothing or an agenda page |
@@ -98,7 +141,9 @@ The coordinator dispatches `notion-gd` with this skill's absolute path and:
 - for `content`: the GD's decisions verbatim with date, and the exact before/after
   where the GD accepted a diff;
 - for `G-SCHEMA`: the GD's command verbatim;
-- repository paths to read for `fact`/`G-TECH` (code, `README.md`, feature records).
+- repository paths to read for `fact`/`G-TECH` (code, `README.md`, feature records);
+- for `G-SYNC`: the level and the output of `git log --since=<watermark> --oneline
+  --name-only origin/main` (the coordinator runs it; the worker has no shell).
 
 Pass values and paths, never transcripts.
 
@@ -107,18 +152,27 @@ Pass values and paths, never transcripts.
 1. Read [MCP procedure](../../../docs/notion/mcp-procedure.md),
    [binding](../../../docs/notion/project.json) and the live Notion documentation
    standard page (`standards[0]` in the binding, v2.0 or later).
-2. Fetch every target before editing; make the smallest edits; preserve human text and
-   unrelated content; re-fetch and verify after writing.
+2. Fetch every target once before editing; make the smallest edits, all replacements
+   of one page in one `update_content` call; preserve human text and unrelated
+   content. Re-fetch only after a structural edit (toggles, moved or wrapped blocks,
+   `insert_content` of nested blocks, `replace_content`) or when the call returned a
+   warning or an async task; an `update_content` or property update without warnings
+   is verified by its result.
 3. Stay within the packet's edit classes. A needed `content` change outside the packet
    is reported as a GD question, not made.
 4. Authorship: new pages/sections get `Черновик (агент)`; agent options get a 💡 block;
    `form`/`fact` edits carry no marker in the body. Never set `Утверждён` without the
    GD's command for that document.
-5. References: images, screenshots and GIFs are uploaded to Notion as files; videos are
-   embedded by link with a timecode. Each ref has media or link, a "что смотреть"
-   caption, source and the rule it supports.
-6. Never publish process history: workflow stages, `FEAT-*`, `CASE-*`, revisions,
-   `BUG-*`, hashes, traces, logs, test runs, review discussion.
+5. References: each ref has media or link, a "что смотреть" caption, source and the
+   rule it supports, and stands next to that rule or in the collapsed «Референсы»
+   section. Videos are embedded by link with a timecode. Images and GIFs are embedded
+   from a stable public source URL (official site, store page, press kit, wiki) with
+   the source in the caption; a file the GD provides is uploaded with
+   `notion-create-file-upload`. Schemes are Mermaid code blocks built only from rules
+   already in the page. Prefer fewer precise refs to many loose ones.
+6. Apply the Publication Boundary on every page touched: remove process history and
+   implementation detail; a rule that exists only inside the removed text becomes a
+   GD question and the text stays until the GD answers.
 7. Never delete, archive, move or duplicate entities, comment or notify people, or
    create databases.
 

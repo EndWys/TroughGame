@@ -20,8 +20,12 @@ Separate from the feature workflow, the developer starts
 [notion-gd](../../.claude/skills/notion-gd/SKILL.md) (`/notion-gd`) for game-design
 documentation work with the GD; its subagent `notion-gd` is the only Notion caller of
 that process. The agent handles form and fact edits itself; content changes, approvals
-and schema changes need the GD's decision. Process design:
-[gd-process.md](proposals/gd-process.md). The documentation standard (v2.0) lives in Notion; the
+and schema changes need the GD's decision. Every invocation starts with an automatic
+quick fact sync of pages changed since the last sync (a full sync runs only on the GD's
+command), and formatting adds references and schemes. Notion holds
+only human-readable feature descriptions; development logs and implementation detail
+stay in the repository ([Publication Boundary](../../.claude/skills/notion-gd/SKILL.md#publication-boundary)).
+Process design: [gd-process.md](proposals/gd-process.md). The documentation standard (v2.1) lives in Notion; the
 accepted draft is kept in [documentation-standard-v2.md](proposals/documentation-standard-v2.md).
 
 ## Connection
