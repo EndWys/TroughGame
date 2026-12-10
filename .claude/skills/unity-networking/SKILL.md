@@ -36,10 +36,15 @@ resimulation).
 
 ## Inputs
 
-Before designing, read the code the change touches and its nearest reference:
-TechnicalPrototype `Player` and `Enemy` entities, GameCore `NetworkEntities`, `Input`,
-`MovementSimulation`, `Movement`, and TechnicalPrototype `NetworkSession`. The
-`Prototype` context is older and listed under known deviations; do not copy it.
+The guidance applies to any gameplay context or scene with a Fusion session. Before
+designing, read the code the change touches and its nearest reference. GameCore
+`NetworkEntities`, `Input`, `MovementSimulation` and `Movement` are shared foundations.
+The current reference implementations live in `TechnicalPrototype` (`Player` and `Enemy`
+entities, `NetworkSession`), today's test-ground gameplay context; copy their patterns,
+not their context-specific names, scene or configs. A new gameplay context that needs a
+TechnicalPrototype-only service (session leave, spawners) decides in its architecture
+whether to promote it to GameCore or implement the same contract. The legacy `Prototype`
+context is not a reference; do not copy it.
 
 ## Work in the Host Stages
 
@@ -62,5 +67,6 @@ Checklist before handing code to review:
 5. New input uses `NetworkButtons` with networked previous buttons.
 6. Spawn/despawn through the factory and `NetworkEntitySpawner`; `Despawned` undoes
    every registration.
-7. Session exit through `INetworkSessionService`; no direct scene loads.
+7. Session exit through the gameplay context's session service (today
+   `INetworkSessionService`); no direct scene loads.
 8. Network cases defined and run with `-NetworkProfile standard`.

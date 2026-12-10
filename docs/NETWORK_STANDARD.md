@@ -11,6 +11,16 @@ host/client server mode with client-side prediction; `Single` for solo play).
 [Network Entities](features/NETWORK_ENTITIES.md) owns the entity ID protocol, registry
 and lifetime. This standard adds the simulation rules on top of them.
 
+The rules apply to every gameplay context and scene that runs a Fusion session, and to
+GameCore features used by them. Today the only such context is `TechnicalPrototype`
+(`Scene_TechnicalPrototype`), a test ground for mechanics, not the final gameplay
+scene. Its types are cited as the current reference implementations, not as the place
+where the rules apply. When a rule names a service that exists only in
+`TechnicalPrototype` today (`NetworkSession`), a new gameplay context reuses it through
+an approved promotion to GameCore or provides its own implementation of the same
+contract; that choice is an architecture decision of the change. The legacy `Prototype`
+context is outside the supported scene flow and is not a reference.
+
 Existing code is migrated only within an approved change. Deviations of current code
 are listed in [Known Deviations](#known-deviations); new code follows the standard.
 Statements marked *(project rule)* are TroughGame decisions; the rest restate Fusion
@@ -207,9 +217,10 @@ it for a critical decision.
 
 ## Session and Scene Lifetime
 
-- Sessions start through `FusionBootstrap` and end through
-  `INetworkSessionService.LeaveAsync` (TechnicalPrototype `NetworkSession`), which shuts
-  the runners down and reloads the scene through `ISceneFlowService`. Never
+- Sessions start through `FusionBootstrap` and end through the gameplay context's
+  session service: it shuts the runners down and reloads or leaves the scene through
+  `ISceneFlowService` (reference: `INetworkSessionService.LeaveAsync` of
+  `TechnicalPrototype` `NetworkSession`). Never
   `FusionBootstrap.Shutdown()`/`ShutdownAll()` or `SceneManager.LoadScene*` for a
   gameplay scene: they bypass Scene Flow and leave the new scene uninitialized
   (bug tg-18).
@@ -244,5 +255,5 @@ that touches it; do not copy these patterns.
 | `GameCore` `TickTimerExtensions.IsEnabled` | returns `ExpiredOrNotRunning` (true when the timer is not active); the name reads the opposite | name by meaning (`IsInactive`) when touched |
 | `TechnicalPrototype` `PlayerNetworkEntityFactory` | no state-authority guard (Enemy factory has `EnsureHost`) | factories check state authority |
 | `TechnicalPrototype` `EnemySpawnComponent.Update` | debug spawn reads `Keyboard.current` in `Update` | debug input through the debug tooling, spawn on the state authority |
-| `Prototype` context entities | older player prefab with `NetworkRigidbody3D` | TechnicalPrototype entities are the reference |
+| legacy `Prototype` context | older player prefab with `NetworkRigidbody3D` | not a reference; follow the current reference entities |
 | `GameCore` `BaseNetworkStateMachine` | unused legacy base (no subclasses); keeps the state on the machine and calls `SetIsSimulated(Object, true)` on every peer | do not use; network state machines derive from `BaseNetworkEntityStateMachine` |

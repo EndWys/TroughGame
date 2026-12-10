@@ -1,6 +1,7 @@
 # New Network Entity
 
-Reference implementations: TechnicalPrototype `Enemy` (AI-driven, no input authority)
+Applies to any gameplay context. Current reference implementations, in the
+TechnicalPrototype test-ground context: `Enemy` (AI-driven, no input authority)
 and `Player` (input authority, predicted). Folders and suffixes follow CONVENTIONS;
 the entity lives in the feature that owns it.
 
@@ -66,4 +67,6 @@ never moves: the spawn pose applies only on the spawning peer.
   locally on peers (peers read the replicated ID).
 - Reference scene objects from the prefab; scene services come by DI from the scene
   container (`ZenjectNetworkObjectProvider`).
-- Copy the `Prototype` context player (older pattern, see known deviations).
+- Copy the legacy `Prototype` context player (older pattern, see known deviations).
+- Copy TechnicalPrototype names, scene objects or configs into another context; copy the
+  pattern and give the new entity its own context's names.

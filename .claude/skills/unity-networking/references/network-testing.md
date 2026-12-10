@@ -22,8 +22,10 @@ Every case runs with `-NetworkProfile standard`; a failure under `poor` is a fin
 
 ## Scenario Pattern
 
-One file for both roles; the side that observes the result makes the check. Example:
-`Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`.
+One file for both roles; the side that observes the result makes the check. Example
+for the current test-ground scene: `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`.
+For another gameplay scene pass `-Scene <scene name>` to `Invoke-Playtest.ps1` and use
+that scene's own entities and session service.
 
 ```csharp
 if (!await pt.WaitForScene()) return;
@@ -49,7 +51,8 @@ else
   (latency differs per profile).
 - Find entities by player ID (`pt.PlayerObject(id)`) or the registry
   (`pt.Resolve<NetworkEntityRegistry>()`); publish IDs, not object names.
-- Leave and rejoin go through `INetworkSessionService.LeaveAsync`, never
+- Leave and rejoin go through the scene's session service (today
+  `INetworkSessionService.LeaveAsync`), never
   `FusionBootstrap.Shutdown()`.
 - One run is one MPPM start (about 2 minutes per profile); keep one case per scenario
   file unless steps share the same session.
