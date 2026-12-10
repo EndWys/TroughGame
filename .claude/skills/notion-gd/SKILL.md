@@ -105,10 +105,8 @@ Pass values and paths, never transcripts.
 ## Worker Rules
 
 1. Read [MCP procedure](../../../docs/notion/mcp-procedure.md),
-   [binding](../../../docs/notion/project.json) and the documentation standard: the
-   live Notion standard page when its version is 2.0 or later, otherwise
-   [standard v2](../../../docs/notion/proposals/documentation-standard-v2.md) (accepted,
-   pending transfer).
+   [binding](../../../docs/notion/project.json) and the live Notion documentation
+   standard page (`standards[0]` in the binding, v2.0 or later).
 2. Fetch every target before editing; make the smallest edits; preserve human text and
    unrelated content; re-fetch and verify after writing.
 3. Stay within the packet's edit classes. A needed `content` change outside the packet

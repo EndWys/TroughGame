@@ -21,8 +21,8 @@ Separate from the feature workflow, the developer starts
 documentation work with the GD; its subagent `notion-gd` is the only Notion caller of
 that process. The agent handles form and fact edits itself; content changes, approvals
 and schema changes need the GD's decision. Process design:
-[gd-process.md](proposals/gd-process.md). Documentation standard v2, accepted and
-pending transfer to Notion: [documentation-standard-v2.md](proposals/documentation-standard-v2.md).
+[gd-process.md](proposals/gd-process.md). The documentation standard (v2.0) lives in Notion; the
+accepted draft is kept in [documentation-standard-v2.md](proposals/documentation-standard-v2.md).
 
 ## Connection
 
