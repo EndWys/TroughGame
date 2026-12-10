@@ -17,6 +17,9 @@
   split across parallel workers, readback only after structural edits or warnings,
   `G-REFS` with schemes added to every formatted or drafted page lacking the media
   minimum. Reason: the first full pass took about 30 minutes and 446 tool calls.
+- GD follow-up: Notion does not depend on branches or developer feature work; page
+  bodies carry no implementation state, progress shows only as feature/task status, and
+  `G-SYNC` no longer reads the repository.
 - `notion-feature-requirements`: agent drafts, ideas under discussion and agent
   proposals are labelled as not accepted.
 - Process design and documentation standard v2 (accepted by the GD, pending transfer to

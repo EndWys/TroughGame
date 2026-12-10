@@ -31,7 +31,7 @@ Russian and follows the documentation standard.
 | Class | Definition | Who decides |
 | --- | --- | --- |
 | `form` | Layout, structure, order, headings, blocks, toggles, checkboxes, links, mentions, captions, version footer, removal of published process history and implementation detail (Publication Boundary), references and schemes that illustrate rules already in the page. A reader draws the same conclusions about the game. | Agent |
-| `fact` | Verifiable state synced from a named source with a date: implementation state from the repository, task/feature status outside the feature workflow, the root page summary, counts, links and relations to existing pages, and a superseded rule replaced by a later GD decision that is already recorded in Notion with its date and leaves one reading. | Agent |
+| `fact` | Verifiable state synced from Notion itself with a date: task/feature status the GD set or confirmed outside the feature workflow, the root page summary, counts, links and relations to existing pages, and a superseded rule replaced by a later GD decision that is already recorded in Notion with its date and leaves one reading. | Agent |
 | `content` | Adds, removes or changes a mechanic, rule, parameter, goal, stage boundary, idea or its interpretation. | GD only |
 
 Test: if a reader could conclude differently how the game works or what a stage
@@ -55,6 +55,12 @@ Notion, and removed wherever found:
 
 The repository (`.ai/features/`, `.ai/bugs/`, `docs/`) keeps that material.
 
+Notion does not depend on repository branches or on the developer agent's feature
+work. Page bodies never state implementation state (what code exists, what a branch
+contains, what checks passed); progress shows only as the status of features and tasks,
+set by `notion_finalization` or by the GD. The agent may read code and branches to
+analyse a topic for the GD, never to write their state into Notion.
+
 ## Automatic Upkeep
 
 The GD's standing order: the space stays current, readable and illustrated without
@@ -75,7 +81,7 @@ sync takes the root summary date as the watermark and adds the line.
 
 | Level | Reads | Body fetches |
 | --- | --- | --- |
-| Quick (default) | `rows` queries of Tasks, Features, Documents and Ideas with only status, relation and `last_edited_time` properties; the root page; `git log --since=<watermark>` on `main` passed by the coordinator. | Only pages edited in Notion after the watermark and pages whose stated facts the repository changes touch. |
+| Quick (default) | `rows` queries of Tasks, Features, Documents and Ideas with only status, relation and `last_edited_time` properties; the root page. | Only pages edited in Notion after the watermark. |
 | Full | Every page of the space. | All; split across 2–3 parallel workers by database, with disjoint page sets. |
 
 `G-FORMAT` and `G-REFS` without an explicit target list cover only pages edited after
@@ -88,9 +94,9 @@ Agent alone (report afterwards):
 | ID | Operation | Writes |
 | --- | --- | --- |
 | `G-FIND` | Find where a topic is described and summarize with links. | nothing |
-| `G-AUDIT` | Contradictions, superseded text left as current, broken links, unlinked documents, spec vs code drift. Content contradictions become GD questions. | nothing |
+| `G-AUDIT` | Contradictions, superseded text left as current, broken links, unlinked documents, implementation-state statements in page bodies. Content contradictions become GD questions. | nothing |
 | `G-FORMAT` | Bring pages, approved ones included, to the standard. `form` edits only, removal of published process history included. | page edits |
-| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against their source: repository state, task board, recorded GD decisions, root summary and counts. Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source, watermark |
+| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, recorded GD decisions, root summary and counts; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source, watermark |
 | `G-REFS` | Find references for rules already in a page (how other games solved a mechanic, presentation, UI) and draw schemes of described phases, states and flows. Facts with sources only; a ref never adds a rule. | refs and schemes in the page |
 | `G-DRAFT` | Write decisions the GD already stated into a document per the standard. | new page or section, status `Черновик (агент)` |
 | `G-TECH` | Technical decisions document from the repository code. | draft |
@@ -141,9 +147,8 @@ The coordinator dispatches `notion-gd` with this skill's absolute path and:
 - for `content`: the GD's decisions verbatim with date, and the exact before/after
   where the GD accepted a diff;
 - for `G-SCHEMA`: the GD's command verbatim;
-- repository paths to read for `fact`/`G-TECH` (code, `README.md`, feature records);
-- for `G-SYNC`: the level and the output of `git log --since=<watermark> --oneline
-  --name-only origin/main` (the coordinator runs it; the worker has no shell).
+- repository paths to read for `G-TECH` or for an analysis the GD asked for;
+- for `G-SYNC`: the level (quick or full).
 
 Pass values and paths, never transcripts.
 
