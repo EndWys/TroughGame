@@ -133,8 +133,8 @@ Stop, record the blocker and ask the developer when any of these occurs:
 
 A correction request authorizes the return within existing scope; a failed check alone
 does not change stage or scope. Keep the same subtask; do not start `unity-bugfix`, a
-new task or a new plan. `unity-ui-toolkit` gives UI guidance inside the current stage
-only.
+new task or a new plan. `unity-ui-toolkit` gives UI guidance and `unity-networking`
+network guidance inside the current stage only.
 
 ## Delegation and Models
 

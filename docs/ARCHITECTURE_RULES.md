@@ -546,6 +546,12 @@ adapters. Other C#/Unity coding rules are defined in
 MVVM/default and accepted MVP choices, binding, per-view lifetime and resource
 reuse/promotion. These UI rules supplement the dependency and ownership rules here.
 
+## Network Code
+
+[NETWORK_STANDARD](NETWORK_STANDARD.md) owns Fusion simulation rules: authority and
+peer roles, the tick and render split, replicated state, input, RPCs, spawning and
+session lifetime. They supplement the ownership, DI and initialization rules here.
+
 ## Architecture Validation
 
 Use Strict validation for local verification and CI. It returns a nonzero

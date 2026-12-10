@@ -18,7 +18,9 @@ coordinator passes it requirements, plan, architecture, the base and check resul
 but not the implementer's conclusions.
 
 With focus `network` (L/XL subtasks that change Fusion networking) the review covers
-only the Network item of the Review Standard; findings share the subtask's ID series.
+only the Network item of the Review Standard, checked against
+[NETWORK_STANDARD.md](../../../docs/NETWORK_STANDARD.md); findings share the subtask's
+ID series.
 
 ## Task
 

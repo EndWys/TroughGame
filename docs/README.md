@@ -11,6 +11,7 @@ owning document when a rule changes; other documents reference that owner.
 | Owner folders, categories, suffixes, naming, style, resource names | [CONVENTIONS.md](CONVENTIONS.md) |
 | Authored gameplay scene hierarchy | [SCENE_HIERARCHY_STANDARD.md](SCENE_HIERARCHY_STANDARD.md) |
 | Runtime UI Toolkit presentation (MVVM default, scoped MVP), binding and lifetime | [UI_TOOLKIT_STANDARD.md](UI_TOOLKIT_STANDARD.md) |
+| Fusion network code: authority, simulation loop, replicated state, input, RPCs, spawning, session lifetime, network verification | [NETWORK_STANDARD.md](NETWORK_STANDARD.md) |
 | Validator commands, diagnostic codes, fixtures, analysis limits | [Tools/Architecture/README.md](../Tools/Architecture/README.md) |
 | Agent instructions/mandatory checks, workflow modes | [AGENTS.md](../AGENTS.md) |
 | New-feature stages/gates/state, modes, roles | [unity-feature-development-v2](../.claude/skills/unity-feature-development-v2/SKILL.md) |
