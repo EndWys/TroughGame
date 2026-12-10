@@ -20,6 +20,14 @@
   remain). Feature folder and bug ID equal the branch name without its type prefix.
 - Bug case template moved to `.claude/skills/unity-bugfix/templates/case.md` and linked;
   `session-start` shows the bugfix case of the current branch.
+- Single owners for repeated rules: reviewer inputs in `review-standard.md`
+  (Independence), no fallback Editor in `AGENTS.md`, model limits in `CLAUDE.md`; copies
+  in agents, skills and the README are replaced by references or removed.
+- Run card only for class L/XL or on developer request; S/M retrospective checks state
+  and the conversation; the PR review result goes to `git.pr_review` without a run card.
+- Automatic mode: stage responses before `manual_check` give only the *(S)* items.
+- `-NetworkProfile standard` runs `ideal` and `poor` (two MPPM starts instead of four);
+  `good` and `typical` stay for diagnosis.
 
 ## Network Code Standard — 2026-12-10
 

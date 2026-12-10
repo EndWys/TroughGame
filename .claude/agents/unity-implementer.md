@@ -16,6 +16,6 @@ scope or redesign; report a conflict instead.
 
 Do not commit, push, switch branches or write workflow state (`.ai/features/`,
 `.ai/bugs/`). Never call Notion. Target Unity only with
-`--project-path D:/Repositories/TroughGame`; do not start a fallback Editor. Return the
+`--project-path D:/Repositories/TroughGame`. Return the
 skill's handoff: changed paths, actual check results (including `unavailable`) and
 open questions.

@@ -19,8 +19,6 @@ do not duplicate rules from `AGENTS.md`, skills or `docs/` here.
 - Always target this project explicitly (`--project-path D:/Repositories/TroughGame`).
   The sibling clone `D:/Repositories/TroughGame_clone_0` is a different project; never
   operate on it unless the developer names it.
-- Do not start a fallback Editor. When the Editor or Unity CLI is unavailable, report
-  the required check as `unavailable`, never as passed.
 
 ## Responses
 

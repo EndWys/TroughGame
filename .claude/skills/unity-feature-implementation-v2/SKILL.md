@@ -55,7 +55,8 @@ playtest.
 
 ## Response Standard
 
-Describe the actual implementation, not the design proposal:
+Describe the actual implementation, not the design proposal (Automatic: only the *(S)*
+items, see Common Stage Rules, Response):
 
 1. **Implementation brief:** the subtask, the new or changed functionality and how it
    works, in a short paragraph; no check statuses. *(S)*

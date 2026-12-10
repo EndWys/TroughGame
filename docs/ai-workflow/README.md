@@ -56,7 +56,7 @@ misread / new by `unity-feature-rework`.
 The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
 in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
 model and effort are in each agent's frontmatter. The coordinator runs on the session
-model (Sonnet recommended; a skill cannot pin it); Opus only on developer request.
+model (Sonnet recommended; a skill cannot pin it); model limits are in `CLAUDE.md`.
 
 ## Hooks and Permissions (`.claude/`)
 
@@ -78,7 +78,7 @@ denies push to `main`, branch deletion, force and `reset --hard` as a fallback f
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
 `node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
-wall and active time for the feature's `run-card.md` (written before the retrospective).
+wall and active time for the feature's `run-card.md` (class L/XL or on developer request, written before the retrospective).
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
 enums, stage order, subtask and case evidence, review rounds and rework escalation.
 Chat answers follow the project output style `.claude/output-styles/trough-plain.md`
@@ -96,7 +96,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   `-Network [-NetworkProfile standard|ideal|good|typical|poor|lag<ms>[jit<ms>][loss<percent>]]`
-  (`standard` runs the four named profiles, required for a network case's verdict): host in the main Editor and client in a
+  (`standard` runs `ideal` and `poor`, required for a network case's verdict): host in the main Editor and client in a
   Multiplayer Play Mode virtual player (scenario `Assets/Settings/PlayMode/AgentNetTest.asset`), one
   scenario file in both roles; example `Scenarios/Network-Move-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.

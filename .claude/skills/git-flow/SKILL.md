@@ -49,7 +49,7 @@ work and records committed, a clean tree, the current branch is not `main`.
 5. Run [unity-pr-review](../unity-pr-review/SKILL.md) for the PR and present its result
    with the PR URL. Its Completion section covers posting, fixes and re-pushes.
 6. Record the PR URL and the PR review result (feature: `state.yaml` `git.pr` and
-   `run-card.md`; bugfix: `case.md`) in one commit `<task-id>: record PR #<n>` and push
+   `run-card.md` when present, else `git.pr_review`; bugfix: `case.md`) in one commit `<task-id>: record PR #<n>` and push
    it with step 2's command; the publish "yes" covers this records push.
 
 ## Tools

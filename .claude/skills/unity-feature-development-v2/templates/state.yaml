@@ -12,6 +12,7 @@ git:
   branch: null          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
   base: null            # origin/main commit the branch started from
   # pr: 'https://github.com/<owner>/<repo>/pull/<n>'  # after git-flow publish
+  # pr_review: 'PR review: 0 findings'  # short result when the feature has no run card
 rework:
   round: 0
 

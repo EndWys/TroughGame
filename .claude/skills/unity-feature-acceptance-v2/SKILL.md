@@ -39,8 +39,8 @@ review or playtest.
    required work separated from deferred items. *(S)*
 4. **Developer decision:** accept the whole feature or name behavior to correct; with
    gaps, ask only for the missing result or scope decision. In the same message ask
-   whether to publish the branch (push, PR into `main`, PR review) and, only where the
-   app usage tool is missing, for the current `/usage` values for the run card. *(S)*
+   whether to publish the branch (push, PR into `main`, PR review) and, only when a run
+   card is due and the app usage tool is missing, for the current `/usage` values. *(S)*
 
 ## Independent Coverage and Modes
 

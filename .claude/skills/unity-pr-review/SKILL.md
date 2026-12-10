@@ -17,9 +17,9 @@ apply the [Review Standard](../../../docs/ai-workflow/review-standard.md).
 it with `/unity-pr-review <PR number or branch>` for any open PR. The main session
 dispatches the `unity-pr-reviewer` subagent with this skill's absolute path, the PR
 number and URL, the head branch, the base `origin/main` and, when the branch belongs
-to a feature or bugfix, the paths of its accepted requirements and the run card or
-`case.md` with check results. Never pass the implementer's conclusions or earlier
-review findings.
+to a feature or bugfix, the paths of its accepted requirements and the run card (when present), `state.yaml` or
+`case.md` with check results; no earlier review findings (Review Standard,
+Independence).
 
 ## Worker Task
 
@@ -61,5 +61,5 @@ review findings.
   follows the developer's decision on the findings ("fix and update the PR" covers the
   push); then the reviewer checks only the corrected findings, at most 2 rounds.
 - **Merge** stays with the developer; no agent merges or enables auto-merge.
-- Feature or bugfix records note the PR review result in `run-card.md` or `case.md`
+- Feature or bugfix records note the PR review result (`run-card.md` or `git.pr_review`, `case.md`)
   through git-flow Publish step 6 (one records commit, pushed under the publish "yes").

@@ -32,7 +32,6 @@ Unless the stage skill explicitly names it, a stage does not: edit code, assets,
 scenes or settings; run tests, builds or experiments; control the Editor (read-only
 Unity CLI inspection for research is allowed); commit or mutate Git; dispatch
 subagents; call Notion; invoke `unity-bugfix`; create reports, journals or templates.
-Never start a fallback Editor.
 
 ## Response
 
@@ -45,7 +44,9 @@ Never start a fallback Editor.
   pseudocode are labeled as proposed. No routine summaries of successful checks, raw
   logs or reminders about later stages.
 - End with the one decision requested from the developer.
-- Length by task class:
+- Length by task class; in Automatic mode every stage before `manual_check` answers
+  with only its *(S)* items, whatever the class (documents stay complete; the developer
+  reads the detail at `manual_check` or on request):
 
 | Class | Response |
 | --- | --- |

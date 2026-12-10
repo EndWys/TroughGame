@@ -236,7 +236,7 @@ it for a critical decision.
   `NetworkTransform` settings, serialized references).
 - Behaviour that depends on replication, roles or latency is a network `CASE-*`:
   agent playtest with `Tools/AI/Playtest/Invoke-Playtest.ps1 -Network`, host and client
-  in one scenario, final verdict with `-NetworkProfile standard` (ideal, good, typical,
+  in one scenario, final verdict with `-NetworkProfile standard` (ideal and
   poor). Rules: [verification skill](../.claude/skills/unity-feature-verification-v2/SKILL.md).
 - A network case checks what the other peer observes (the host sees the client's
   action, the client sees the host's decision), compares by waiting for agreement

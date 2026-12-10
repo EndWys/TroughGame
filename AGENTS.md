@@ -49,8 +49,7 @@ the skill it is given by path; the coordinator decides when each is used. A spik
 use only `unity-playtester` ([unity-spike](.claude/skills/unity-spike/SKILL.md));
 `/unity-pr-review` dispatches `unity-pr-reviewer`.
 
-A reviewer receives requirements, architecture, the comparison base and check
-results, not the implementer's conclusions.
+Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-standard.md#independence).
 
 ## Skill Selection
 
