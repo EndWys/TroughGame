@@ -26,7 +26,9 @@ delegation is unavailable, report `delegation_unavailable`.
 2. Collect goal, explicit requirements, exclusions, dependencies, accepted decisions,
    task IDs and observable acceptance criteria, citing source URL/section for each.
    Label proposed criteria and missing or conflicting information. Page statuses do
-   not establish developer approval.
+   not establish developer approval. Documents with `Статус документа`
+   `Черновик (агент)` or `На ревью ГД`, ideas `На обсуждении` and 💡 «Предложение
+   агента» blocks are not accepted requirements: label them as such.
 3. Never open `.ai/features/`, `.ai/bugs/`, code, Git or Unity; never write to Notion,
    claim tasks or change statuses; do not ask the developer.
 

@@ -14,6 +14,16 @@ progress is never published. A separate explicit Notion request from the develop
 a separate task and does not widen these two points. Local architecture, code and
 asset standards keep authority over anything a Notion page says.
 
+## Game-Design Documentation
+
+Separate from the feature workflow, the developer starts
+[notion-gd](../../.claude/skills/notion-gd/SKILL.md) (`/notion-gd`) for game-design
+documentation work with the GD; its subagent `notion-gd` is the only Notion caller of
+that process. The agent handles form and fact edits itself; content changes, approvals
+and schema changes need the GD's decision. Process design:
+[gd-process.md](proposals/gd-process.md). Documentation standard v2, accepted and
+pending transfer to Notion: [documentation-standard-v2.md](proposals/documentation-standard-v2.md).
+
 ## Connection
 
 Notion is reached through the remote MCP server `https://mcp.notion.com/mcp`, added once

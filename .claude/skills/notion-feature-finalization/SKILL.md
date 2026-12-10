@@ -12,8 +12,9 @@ Used only at `notion_finalization`: all planned subtasks are done and the develo
 accepted the whole feature. After a separate explicit developer "yes", the coordinator
 dispatches the `notion-finalizer` subagent with this skill's absolute path and these
 values: the readiness acceptance (who, reference, scope), exact target IDs, desired
-task and feature statuses, and short accepted decisions missing from the original
-specification or plan. Pass values, never local state paths or transcripts. Without
+task and feature statuses, short accepted decisions missing from the original
+specification or plan, and the root summary values (stage progress after this
+feature and the next main step, both from accepted records). Pass values, never local state paths or transcripts. Without
 Notion targets record `not_applicable` locally and dispatch nothing. The main agent
 never calls Notion MCP; if delegation is unavailable, report `delegation_unavailable`.
 
@@ -35,7 +36,10 @@ entities, comment or notify people, or clean up historical pages.
 3. Update canonical documents only with the supplied accepted decisions: short concrete
    edits, preserving historical requirements and human edits. Then the supplied task
    statuses, then the feature status, using existing schema options. Moving a board
-   card means changing its status property.
+   card means changing its status property. Last, update the progress summary block
+   of the project root page (`root_page_id`) with the supplied summary values and the
+   date: the smallest edit of that block, no other root content. Drift outside this
+   feature belongs to the GD process (`G-SYNC` in [notion-gd](../notion-gd/SKILL.md)).
 4. Re-fetch every changed target. Already applied changes are verified and reported,
    never duplicated. For an ambiguous failure inspect once before one retry.
 

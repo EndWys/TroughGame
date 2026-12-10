@@ -47,7 +47,8 @@ Selecting a feature or bugfix workflow authorizes only the roles defined in
 `notion-requirements`/`notion-finalizer` (the only callers of Notion MCP). Each follows
 the skill it is given by path; the coordinator decides when each is used. A spike may
 use only `unity-playtester` ([unity-spike](.claude/skills/unity-spike/SKILL.md));
-`/unity-pr-review` dispatches `unity-pr-reviewer`.
+`/unity-pr-review` dispatches `unity-pr-reviewer`; `/notion-gd` dispatches `notion-gd`,
+the third caller of Notion MCP.
 
 Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-standard.md#independence).
 
@@ -73,6 +74,9 @@ Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-stan
   Use the Notion subagents; the main agent never calls Notion MCP. Follow
   [Notion rules](docs/notion/README.md); do not publish process history
   or invoke Notion for intermediate changes.
+- [notion-gd](.claude/skills/notion-gd/SKILL.md) is developer-invoked only: game-design
+  documentation work in Notion with the GD. Creative and content decisions stay with
+  the GD; feature and bugfix workflows never start it.
 
 Preserve existing feature/bug records; do not silently migrate or restart them.
 Skill-owned state, templates, response formats and stage transitions stay in the skills.

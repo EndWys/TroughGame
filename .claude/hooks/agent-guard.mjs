@@ -2,7 +2,7 @@
 // PreToolUse (Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit), by agent_type:
 // - unity-code-reviewer, unity-pr-reviewer, unity-acceptance: read-only; no file writes (temp dir only),
 //   no Git or asset changes, `gh` only for read-only queries, `unity` only for read-only queries (UNITY_READ).
-// - notion-finalizer: may write only a recovery receipt under .ai/notion/operations/.
+// - notion-finalizer, notion-gd: may write only a recovery receipt under .ai/notion/operations/; no shell.
 // - unity-implementer: no commits/branch changes and no writes to workflow state (.ai/features, .ai/bugs).
 // - unity-planner: writes only feature-plan.md or subtasks/<FEAT>/architecture.md; shell is read-only (as above).
 // - unity-playtester: writes only playtest scenarios/evidence; Play Mode only via Invoke-Playtest.ps1 and
@@ -13,6 +13,7 @@ import { readStdin, deny, exe, resolveFrom, redirectTargets, under, rel, TEMP_DI
 
 const READ_ONLY = new Set(['unity-code-reviewer', 'unity-pr-reviewer', 'unity-acceptance']);
 const RECEIPTS = `${ROOT}/.ai/notion/operations`;
+const NOTION_WRITERS = new Set(['notion-finalizer', 'notion-gd']);
 const inTemp = (p) => TEMP_DIRS.some((t) => under(p, t)) && !under(p, ROOT);
 
 const GIT_WRITE = new Set(['add', 'commit', 'checkout', 'switch', 'reset', 'merge', 'rebase', 'push', 'pull', 'cherry-pick', 'revert',
@@ -147,9 +148,9 @@ export function decide(input) {
     if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: unity-planner inspects only; return the document to the coordinator`; }
     return null;
   }
-  if (agent === 'notion-finalizer') {
-    if (isWrite && file && !under(resolveFrom(cwd, file), RECEIPTS)) return `${tool} ${file}: notion-finalizer may write only recovery receipts under .ai/notion/operations/`;
-    if (isShell) return 'notion-finalizer does not run shell commands';
+  if (NOTION_WRITERS.has(agent)) {
+    if (isWrite && file && !under(resolveFrom(cwd, file), RECEIPTS)) return `${tool} ${file}: ${agent} may write only recovery receipts under .ai/notion/operations/`;
+    if (isShell) return `${agent} does not run shell commands`;
     return null;
   }
   if (agent === 'unity-implementer') {

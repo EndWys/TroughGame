@@ -18,7 +18,7 @@ owning document when a rule changes; other documents reference that owner.
 | Claude Code specifics, subagents, hooks, permissions | [CLAUDE.md](../CLAUDE.md), [ai-workflow/README.md](ai-workflow/README.md) |
 | Bug diagnosis/accepted fixes/feature interruptions | [unity-bugfix](../.claude/skills/unity-bugfix/SKILL.md) |
 | Workflow discovery/integration | [project-overview.md](project-overview.md), [project-map.md](project-map.md) |
-| Separate Notion workers/documentation/development integration | [notion/README.md](notion/README.md) |
+| Separate Notion workers/documentation/development integration, GD documentation process | [notion/README.md](notion/README.md) |
 
 Invocation is described in [ai-workflow/README.md](ai-workflow/README.md).
 Architecture/style remain governed by existing standards above. Root README stays
