@@ -61,4 +61,5 @@ review findings.
   follows the developer's decision on the findings ("fix and update the PR" covers the
   push); then the reviewer checks only the corrected findings, at most 2 rounds.
 - **Merge** stays with the developer; no agent merges or enables auto-merge.
-- Feature or bugfix records note the PR review result in `run-card.md` or `case.md`.
+- Feature or bugfix records note the PR review result in `run-card.md` or `case.md`
+  through git-flow Publish step 6 (one records commit, pushed under the publish "yes").

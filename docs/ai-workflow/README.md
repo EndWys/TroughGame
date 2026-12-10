@@ -49,8 +49,7 @@ recorded in `state.yaml` (schema 2) and change only by developer command.
   playtest after each, spike subtasks for unknowns). Signals and routing are in the coordinator.
 
 Remarks after the manual check are recorded verbatim and classified as defect /
-misread / new by `unity-feature-rework`. Features with schema 1 state (for example
-`combat-system`) are asked for mode and class on resume; nothing is migrated silently.
+misread / new by `unity-feature-rework`.
 
 ## Roles (`.claude/agents/`)
 
@@ -61,19 +60,20 @@ model (Sonnet recommended; a skill cannot pin it); Opus only on developer reques
 
 ## Hooks and Permissions (`.claude/`)
 
-`settings.json` allows the validators, `dotnet build` and read-only Git, and denies
-push to `main`, force, `reset --hard`, merge and rebase. Hooks in `hooks/`:
+`settings.json` allows the validators, hook tests, `dotnet build` and read-only Git, and
+denies push to `main`, branch deletion, force and `reset --hard` as a fallback for the
+`guard` hook, which owns the full Git policy. Hooks in `hooks/`:
 
 | Hook | Rule |
 | --- | --- |
 | `guard` | allows only `git push [-u] origin <branch>` to a non-main branch; blocks pull, merge, rebase, `reset --hard`, force flags, hook bypass, `gh pr merge` and PR approval |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
-| `agent-guard` | keeps reviewer/acceptance read-only, planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
+| `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
 | `notion-guard` | Notion MCP only from the two Notion agents |
-| `stage-gate` | current feature (named in the branch, else the latest updated schema 2 state; schema 1 never gates) in Manual mode before implementation: `Assets/` edits ask first (denied under `auto`/`acceptEdits`) |
+| `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first under `default`, denied under any other permission mode |
 | `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
-| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state |
-| `rework-reminder` | at `manual_check`, routes remarks to rework |
+| `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state; the bugfix case of the current branch |
+| `rework-reminder` | at the final developer playtest (`manual_check` in Automatic, `acceptance` in Manual), routes remarks to rework |
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.

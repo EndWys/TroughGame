@@ -1,11 +1,11 @@
 ---
 name: unity-bugfix
-description: Manual TroughGame bugfix process for one defect, started or resumed by /unity-bugfix: record, reproduce, fix, review and retest.
+description: Developer-invoked TroughGame bugfix process for one defect, started or resumed by /unity-bugfix: record, reproduce, fix, review and retest.
 disable-model-invocation: true
 argument-hint: "[defect description or resume <bug>]"
 ---
 
-# Manual Bugfix Workflow
+# Bugfix Workflow
 
 Invocation follows [AGENTS.md](../../../AGENTS.md) Skill Selection; a request to fix
 code, a bug report or a failed check alone is not an invocation. Once started, continue
@@ -16,8 +16,9 @@ the same bug across turns; the developer can return to other work at any time.
 At start ask once for the mode (Manual or Automatic) and the task ID, and record them
 with the developer's quote; the mode changes only by developer command. Standalone:
 create the branch with [git-flow Start](../git-flow/SKILL.md#start) (type `bugfix`),
-then one short `.ai/bugs/<bug-id>/case.md` (mode, expected/actual, cause and evidence, agreed action,
-changes, verification); no state YAML. Embedded in a feature (manually requested):
+then one short `.ai/bugs/<bug-id>/case.md` from the [case template](templates/case.md)
+(mode, expected/actual, cause and evidence, agreed action, changes, verification); no
+state YAML. `<bug-id>` is the branch name without `bugfix/` (`tg-14-enemy-stuck`). Embedded in a feature (manually requested):
 reuse the feature's artifacts and its bug case; never a new FEAT or duplicate state,
 evidence or checkpoints. On resume keep the existing case, state and approvals as they
 are. A `run-card.md` only on developer request, from the

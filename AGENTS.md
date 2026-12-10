@@ -24,6 +24,8 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
   Keep root README short; details belong to their owning documentation.
 - Delegate only to the authorized roles below; other subagent work requires
   developer authorization.
+- "Developer-invoked only" means a skill starts only on the developer's direct request
+  (its slash command or an explicit instruction), never on the agent's own initiative.
 
 ## Workflow Modes
 
@@ -43,7 +45,9 @@ Selecting a feature or bugfix workflow authorizes only the roles defined in
 `unity-implementer` (large subtasks; by default the coordinator implements),
 `unity-acceptance`, `unity-pr-reviewer` (pull request review), and
 `notion-requirements`/`notion-finalizer` (the only callers of Notion MCP). Each follows
-the skill it is given by path; the coordinator decides when each is used.
+the skill it is given by path; the coordinator decides when each is used. A spike may
+use only `unity-playtester` ([unity-spike](.claude/skills/unity-spike/SKILL.md));
+`/unity-pr-review` dispatches `unity-pr-reviewer`.
 
 A reviewer receives requirements, architecture, the comparison base and check
 results, not the implementer's conclusions.
@@ -53,12 +57,12 @@ results, not the implementer's conclusions.
 - New feature workflow: [unity-feature-development-v2](.claude/skills/unity-feature-development-v2/SKILL.md),
   only on a direct developer request to use it. Continue that feature through its
   flow; do not create workflow state for ordinary edits or tooling work.
-- [unity-bugfix](.claude/skills/unity-bugfix/SKILL.md) is manual-only. Defects during
+- [unity-bugfix](.claude/skills/unity-bugfix/SKILL.md) is developer-invoked only. Defects during
   feature/UI work remain corrections in the active subtask, without automatic invocation.
-- [unity-spike](.claude/skills/unity-spike/SKILL.md) is manual-only and standalone: a
+- [unity-spike](.claude/skills/unity-spike/SKILL.md) is developer-invoked only and standalone: a
   lightweight answer to one question on a `spike/*` branch that never enters `main`.
   Feature and bugfix workflows never start it.
-- [unity-refactoring](.claude/skills/unity-refactoring/SKILL.md) is manual-only.
+- [unity-refactoring](.claude/skills/unity-refactoring/SKILL.md) is developer-invoked only.
   Code smells, review findings and developer plans do not trigger it automatically;
   feature/UI/bugfix workflows must not load it without a direct developer request.
 - [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) may be selected for relevant
@@ -97,6 +101,8 @@ files explicitly and goes stale when files are added. It is a fallback only: whe
 `validate-unity.ps1` compiled in the connected Editor, record `dotnet build` as `not_run`
 (Editor compile is authoritative). Without an Editor, run it only if the csproj lists the
 changed `.cs` files; otherwise record it `unavailable` (stale csproj).
+`Validate-WorkflowState.mjs` exits 2 when no `state.yaml` exists: nothing to check,
+record `not_run`.
 
 ## Git
 
@@ -109,7 +115,9 @@ changed `.cs` files; otherwise record it `unavailable` (stale csproj).
   - Automatic: after independent review with no open P0–P2 findings and passing
     applicable checks.
 - At feature completion, one final local commit of the feature's workflow records
-  (`.ai/features/<feature>/` only) without a separate request.
+  (`.ai/features/<feature>/` only) without a separate request. After git-flow publish,
+  one more records commit (PR URL and PR review result) is made and pushed under the
+  same publish "yes".
 - Branches and publication follow [git-flow](.claude/skills/git-flow/SKILL.md): a
   feature or standalone bugfix starts on its own branch from `origin/main`.
 - Push and PR: the agent runs them through git-flow only after the developer manual
@@ -117,3 +125,5 @@ changed `.cs` files; otherwise record it `unavailable` (stale csproj).
   whole-feature acceptance question); never to `main`, never forced. Merge, rebase,
   release and Notion writes stay with the developer (Notion: its subagent after a "yes").
   Tooling commits also need separate developer authorization.
+- A spike commits freely on its own `spike/*` branch and is pushed only after its
+  report is accepted; it never gets a PR ([unity-spike](.claude/skills/unity-spike/SKILL.md)).

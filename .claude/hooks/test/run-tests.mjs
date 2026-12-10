@@ -7,6 +7,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkStateText, parseYaml } from '../lib/state-validate.mjs';
+import { currentBug } from '../lib/state.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hook = (n) => path.join(here, '..', `${n}.mjs`);
@@ -130,6 +131,12 @@ const cases = [
   ['agent-guard', 'deny', sh('rm Assets/Code/X.cs', as('unity-code-reviewer'))],
   ['agent-guard', 'deny', sh('Remove-Item Assets/X.cs', as('unity-code-reviewer'), 'PowerShell')],
   ['agent-guard', 'allow', sh('git diff main...HEAD', as('unity-code-reviewer'))],
+  ['agent-guard', 'allow', sh('unity command console get --level error --project-path D:/Repositories/TroughGame', as('unity-code-reviewer'))],
+  ['agent-guard', 'allow', sh('unity status', as('unity-code-reviewer'))],
+  ['agent-guard', 'deny', sh('unity command --project-path D:/Repositories/TroughGame script eval --code "x"', as('unity-code-reviewer'))],
+  ['agent-guard', 'deny', sh('unity command component set_properties --target 1', as('unity-acceptance'))],
+  ['agent-guard', 'allow', sh('unity command "scene get_hierarchy" --project-path D:/Repositories/TroughGame', as('unity-planner'))],
+  ['agent-guard', 'deny', sh('unity command test run --mode editor', as('unity-planner'))],
   ['agent-guard', 'allow', sh('git log --oneline && git show HEAD --stat', as('unity-code-reviewer'))],
   ['agent-guard', 'allow', sh(`git diff > ${TMP}/r.txt`, as('unity-code-reviewer'))],
   ['agent-guard', 'allow', sh('git fetch origin && git diff origin/main...feature/x', as('unity-pr-reviewer'))],
@@ -195,10 +202,10 @@ const stateful = [
   // [description, features, hook, input, expected decision or context check]
   ['manual requirements: Assets edit asks', { f1: 'schema_version: 2\nmode: manual\nstage: requirements\nstatus: in_progress\n' },
     'stage-gate', file('Edit', `${R}/Assets/Code/X.cs`), 'ask'],
-  ['schema 1 (no mode) architecture: not gated', { f1: 'schema_version: 1\nstage: architecture\nstatus: in_progress\n' },
+  ['state without mode, architecture: not gated', { f1: 'stage: architecture\nstatus: in_progress\n' },
     'stage-gate', file('Edit', `${R}/Assets/Code/X.cs`, { permission_mode: 'auto' }), 'allow'],
-  ['schema 1 early + manual implementation of the current feature: allowed', {
-    f1: 'schema_version: 1\nstage: requirements\nstatus: waiting_for_approval\n',
+  ['early state without mode + manual implementation of the current feature: allowed', {
+    f1: 'stage: requirements\nstatus: waiting_for_approval\n',
     f2: 'schema_version: 2\nmode: manual\nstage: implementation\nstatus: in_progress\n' },
     'stage-gate', file('Edit', `${R}/Assets/Code/X.cs`, { permission_mode: 'auto' }), 'allow'],
   ['manual requirements under auto permission mode: denied', { f1: 'mode: manual\nstage: requirements\nstatus: in_progress\n' },
@@ -217,11 +224,15 @@ const stateful = [
     'stage-gate', file('Edit', `${R}/Assets/Code/X.cs`), 'allow'],
   ['manual_check: rework reminder', { f1: 'mode: automatic\nstage: manual_check\nstatus: waiting_for_approval\nrework:\n  round: 1\n' },
     'rework-reminder', { hook_event_name: 'UserPromptSubmit', cwd: ROOT, prompt: 'x' }, (r) => /unity-feature-rework/.test(r.ctx) && /round 1/.test(r.ctx)],
+  ['manual acceptance: rework reminder', { f1: 'mode: manual\nstage: acceptance\nstatus: waiting_for_approval\n' },
+    'rework-reminder', { hook_event_name: 'UserPromptSubmit', cwd: ROOT, prompt: 'x' }, (r) => /unity-feature-rework/.test(r.ctx) && /at acceptance/.test(r.ctx)],
+  ['automatic acceptance: silent', { f1: 'mode: automatic\nstage: acceptance\nstatus: waiting_for_approval\n' },
+    'rework-reminder', { hook_event_name: 'UserPromptSubmit', cwd: ROOT, prompt: 'x' }, (r) => r.out === ''],
   ['no manual_check: silent', { f1: 'mode: automatic\nstage: review\nstatus: in_progress\n' },
     'rework-reminder', { hook_event_name: 'UserPromptSubmit', cwd: ROOT, prompt: 'x' }, (r) => r.out === ''],
   ['session start lists feature, mode, stage, next step', {
     f1: "schema_version: 2\nmode: automatic\ntask_class: S\nstage: review\nstatus: in_progress\ncurrent_subtask: FEAT-01\nnext_action:\n  owner: agent\n  description: 'Run review round 2.'\n",
-    old: 'schema_version: 1\nstage: requirements\nstatus: waiting_for_approval\nnext_action:\n  owner: developer\n  description: Accept requirements.\n',
+    old: 'stage: requirements\nstatus: waiting_for_approval\nnext_action:\n  owner: developer\n  description: Accept requirements.\n',
   }, 'session-start', { hook_event_name: 'SessionStart', cwd: ROOT },
   (r) => /Feature f1: automatic, class S; stage review \(FEAT-01\)/.test(r.ctx) && /Run review round 2\./.test(r.ctx)
     && /Feature old: mode not set/.test(r.ctx) && /Branch|Git: unavailable/.test(r.ctx)],
@@ -319,7 +330,7 @@ const stateCases = [
   ['manual mode has no manual_check stage', sub('mode: automatic', 'mode: manual').replace('stage: verification', 'stage: manual_check'), /only automatic mode/],
   ['YAML error is reported', sub('  planning:\n', '  planning\n'), /^YAML: line \d+/],
   ['duplicate key', sub('checkpoints: []', 'checkpoints: []\ncheckpoints: []'), /duplicate key/],
-  ['legacy schema 1 only warns', 'schema_version: 1\nworkflow: unity-feature-development-v2\nfeature: demo\nstage: requirements\nstatus: waiting_for_approval\n', null],
+  ['schema 1 is no longer supported', 'schema_version: 1\nworkflow: unity-feature-development-v2\nfeature: demo\nstage: requirements\nstatus: waiting_for_approval\n', /expected 2/],
 ];
 let stateFail = 0;
 for (const [desc, text, want, folder = 'demo'] of stateCases) {
@@ -346,6 +357,13 @@ stateful.push(
 );
 
 let fail = 0;
+{
+  // currentBug: the case.md of the bugfix named by a branch segment.
+  fs.mkdirSync(path.join(ROOT, '.ai', 'bugs', 'tg-14-enemy-stuck'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, '.ai', 'bugs', 'tg-14-enemy-stuck', 'case.md'), '# Bug Case\n');
+  const hit = currentBug(ROOT, 'bugfix/tg-14-enemy-stuck'); const miss = currentBug(ROOT, 'feature/tg-15-x');
+  if (hit?.file !== '.ai/bugs/tg-14-enemy-stuck/case.md' || miss !== null) { fail++; console.log(`FAIL currentBug: ${JSON.stringify(hit)} ${JSON.stringify(miss)}`); }
+}
 for (const [h, want, input] of cases) {
   const r = run(h, input);
   if (r.decision !== want) { fail++; console.log(`FAIL ${h}: want ${want}, got ${r.decision} :: ${JSON.stringify(input.tool_input || input.tool_name)} ${input.agent_type || ''} ${r.err}`); }

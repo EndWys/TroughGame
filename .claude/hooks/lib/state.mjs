@@ -32,7 +32,7 @@ export function features(root = ROOT) {
     try {
       const file = path.join(dir, name, 'state.yaml');
       const st = parseState(fs.readFileSync(file, 'utf8'));
-      out.push({ name, ...st, schema_version: Number(st.schema_version) || 1, mode: st.mode || null, mtime: fs.statSync(file).mtimeMs });
+      out.push({ name, ...st, mode: st.mode || null, mtime: fs.statSync(file).mtimeMs });
     } catch { /* no state.yaml */ }
   }
   return out;
@@ -40,15 +40,24 @@ export function features(root = ROOT) {
 
 export const active = (root = ROOT) => features(root).filter((f) => f.stage && f.stage !== 'complete' && f.status !== 'complete');
 
-// The feature the current work belongs to: among active features with a recorded mode (schema 1 records have none
-// and are paused until resumed), the one named by a segment of the current Git branch (pilot/<feature>),
-// otherwise the most recently updated state.
+// The feature the current work belongs to: among active features with a recorded mode, the one whose folder is
+// named by a segment of the current Git branch (feature/<feature>), otherwise the most recently updated state.
 export function current(root = ROOT, list = active(root), branch = git(root, 'branch', '--show-current') || '') {
   const gated = list.filter((f) => f.mode);
   const segments = branch.toLowerCase().split('/');
   const byBranch = gated.filter((f) => segments.includes(f.name.toLowerCase()));
   if (byBranch.length === 1) return byBranch[0];
   return gated.sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0] || null;
+}
+
+// The bugfix of the current branch: .ai/bugs/<segment>/case.md for a segment of the branch name, or null.
+export function currentBug(root = ROOT, branch = git(root, 'branch', '--show-current') || '') {
+  for (const seg of branch.split('/').filter(Boolean)) {
+    if (seg.startsWith('_')) continue;
+    const file = path.join(root, '.ai', 'bugs', seg, 'case.md');
+    if (fs.existsSync(file)) return { name: seg, file: `.ai/bugs/${seg}/case.md` };
+  }
+  return null;
 }
 
 export function git(dir, ...args) {

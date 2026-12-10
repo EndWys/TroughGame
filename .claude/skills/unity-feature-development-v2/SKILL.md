@@ -15,8 +15,8 @@ pack is not an invocation. Once started, continue the same feature across turns.
 This skill owns routing, mode, task class, the compact `state.yaml`, optional
 `decisions.md` and `process-history.md`. Rules shared by all stages (ownership,
 documents, default prohibitions, response length by class, statuses) are in
-[Common Stage Rules](stage-rules.md). Stage skills are manual-only: read the stage
-`SKILL.md` by path, never through the Skill tool. After context compaction, re-read
+[Common Stage Rules](stage-rules.md). Stage skills have model invocation disabled:
+read the stage `SKILL.md` by path, never through the Skill tool. After context compaction, re-read
 `state.yaml` and the current stage `SKILL.md` before continuing.
 
 ## Mode and Task Class
@@ -62,15 +62,11 @@ scope grows and record it in `class_history`. Developer-added stops go to `check
 (for example "playtest after FEAT-02"). For class L, propose such a checkpoint when the
 next subtask depends on unverified network behavior.
 
-Permission mode: Manual works in `default` or `acceptEdits`; Automatic in
-`acceptEdits` or `auto`; never `bypassPermissions`. Before implementation the
-`stage-gate` hook asks for `Assets/` edits of the current Manual feature, or denies
-them under a permission mode that could approve without the developer. A denial means
-the stage has no permission for `Assets/` yet, not that the permission mode must change.
-
-Existing features with `schema_version: 1` (for example `combat-system`): on resume
-ask mode and class, add the schema 2 fields, keep every accepted result and decision.
-Never migrate silently.
+Permission mode: Manual runs in `default`; Automatic in `acceptEdits` or `auto`; never
+`bypassPermissions`. Before implementation the `stage-gate` hook asks before `Assets/`
+edits of the current Manual feature; under any other permission mode it denies them,
+because that mode could approve without the developer. A denial means the stage has no
+permission for `Assets/` yet.
 
 ## Stage Route
 
@@ -115,7 +111,9 @@ Stop, record the blocker and ask the developer when any of these occurs:
    New feature: after the mode and class answer, create the branch with
    [git-flow Start](../git-flow/SKILL.md#start), then copy the
    [state template](templates/state.yaml) to `.ai/features/<feature>/state.yaml` with
-   ID, mode, class, authorization and `git`. Resume: switch to the branch in
+   ID, mode, class, authorization and `git`. The feature folder name and `feature` ID
+   equal the branch name without its type prefix (`feature/tg-13-camera-look-ahead` →
+   `tg-13-camera-look-ahead`); the hooks find the current feature by it. Resume: switch to the branch in
    `git.branch` if needed, read state and only the artifacts the stage needs; do not
    replay accepted work.
 2. Permission to enter the stage:
@@ -198,8 +196,9 @@ final local commit of `.ai/features/<feature>/` only; it needs no separate reque
 The whole-feature acceptance question also asks whether to publish the branch. With
 the developer's "yes", after the final records commit run
 [git-flow Publish](../git-flow/SKILL.md#publish): push, PR into `main` and the
-independent PR review; then present the PR URL and the review result. Without it, stop
-with the branch local. Merge is always the developer's.
+independent PR review; then record the PR URL (`git.pr`) and the review result
+(`run-card.md`) in one records commit, push it under the same "yes" and present both.
+Without it, stop with the branch local. Merge is always the developer's.
 
 Complete only after the planned subtasks, whole-feature acceptance, Notion finalization
 or its not-applicable result, run card, retrospective and the final records commit;

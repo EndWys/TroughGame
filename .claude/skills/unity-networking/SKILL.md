@@ -51,7 +51,7 @@ context is not a reference; do not copy it.
 | Host stage | Network deliverable |
 | --- | --- |
 | Requirements | which facts other peers must see, who decides them (state authority), late join and leave/rejoin expectations, latency expectations |
-| Planning / architecture | an **authority table** (per value or action: who writes, who reads, how it reaches others: state, input, RPC), the replicated fields with types and owner, input changes, spawn path, what runs in `NetworkTick` vs `ClientRender`, resimulation guards, network `CASE-*` list. A new contract or network layout change makes the subtask class L. |
+| Planning / architecture | an **authority table** (per value or action: who writes, who reads, how it reaches others: state, input, RPC), the replicated fields with types and owner, input changes, spawn path, what runs in `NetworkTick` vs `ClientRender`, resimulation guards, network `CASE-*` list. A new network contract or layout change makes the feature class L at least. |
 | Implementation | follow the references; EditMode tests for pure logic and prefab composition |
 | Review | the `network` focus of the review checks the diff against NETWORK_STANDARD; a deviation from it is a finding, even when the architecture proposed it |
 | Verification | network `CASE-*` through `Invoke-Playtest.ps1 -Network`, final verdict `-NetworkProfile standard`; leave and rejoin when session or scene lifetime changed |
