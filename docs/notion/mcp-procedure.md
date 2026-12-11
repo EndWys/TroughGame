@@ -5,8 +5,9 @@
 Define read and verified-write procedures for separate Notion workers. Discover
 actual tools from the current connection; do not copy an API manual or assume another
 installation's capabilities. Use Notion MCP exclusively, not browser automation,
-web search or a separate HTTP client. Apply these rules only within the
-[two permitted feature operations](README.md).
+web search or a separate HTTP client for Notion content. Apply these rules only within
+the [permitted Notion operations](README.md): the two feature operations and the
+`notion-gd` process.
 
 ## Reading and Preparation
 
@@ -24,16 +25,20 @@ nested blocks.
 
 ## Writing and Verification
 
-Fetch targets before edits. Prefer smallest unique `update_content` replacements;
-`insert_content` only prepends/appends. Preserve unrelated content. Re-fetch after
-structural/multipart edits and verify requested properties. Report warnings/truncation/
-unknown blocks. Do not bypass child-deletion protection; routine publication never
+Fetch targets once before edits. Prefer smallest unique `update_content` replacements,
+all replacements of one page in one call; `insert_content` adds blocks at a position.
+Preserve unrelated content. Re-fetch only after structural edits (toggles, moved or
+wrapped blocks, nested inserts, `replace_content`), warnings or async results; an
+`update_content` or property update that returned no warning is verified by its
+result. A skill may require a full readback for its own targets. Report warnings/
+truncation/unknown blocks. Do not bypass child-deletion protection; routine publication never
 removes/archives/moves entities.
 For asynchronous writes retain operation/task ID and await final outcome before
 readback. Accepted request is not completed publication. On timeout/ambiguous failure
 fetch the target and compare the requested delta with current content/properties.
 Reconcile once, then return `partial`/`blocked` if uncertainty remains. Skip already
-applied edits. These skills never create pages/tasks or append audit markers.
+applied edits. The two feature operations never create pages or tasks; `notion-gd` creates
+them within its gates. No operation appends audit markers.
 
 ## Limits and Recovery
 

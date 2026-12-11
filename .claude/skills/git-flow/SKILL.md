@@ -13,9 +13,10 @@ and release stay with the developer.
 
 ## Start
 
-Input: task ID (the Notion task number, for example `tg-13`), a short name and the type
+Input: task ID (`tg-<n>`, the developer's own numbering), a short name and the type
 (`feature` by default, `bugfix`, `tooling`, `spike`). The feature coordinator asks for the task
-ID together with mode and class; without one, ask once.
+ID together with mode and class; without one, propose the number after the highest
+`tg-` branch in `git branch -a` and ask once.
 
 1. `git status --porcelain`. Uncommitted tracked changes: stop and ask whether to
    commit, stash or leave them; never carry them into the new branch silently.

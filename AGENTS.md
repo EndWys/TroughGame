@@ -44,10 +44,11 @@ Selecting a feature or bugfix workflow authorizes only the roles defined in
 `.claude/agents/`: `unity-planner`, `unity-code-reviewer`, `unity-playtester`,
 `unity-implementer` (large subtasks; by default the coordinator implements),
 `unity-acceptance`, `unity-pr-reviewer` (pull request review), and
-`notion-requirements`/`notion-finalizer` (the only callers of Notion MCP). Each follows
+`notion-requirements`/`notion-finalizer` (the feature workflow's Notion callers). Each follows
 the skill it is given by path; the coordinator decides when each is used. A spike may
 use only `unity-playtester` ([unity-spike](.claude/skills/unity-spike/SKILL.md));
-`/unity-pr-review` dispatches `unity-pr-reviewer`.
+`/unity-pr-review` dispatches `unity-pr-reviewer`; `/notion-gd` dispatches `notion-gd`,
+which may delete and move pages after the GD's confirmation.
 
 Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-standard.md#independence).
 
@@ -70,9 +71,13 @@ Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-stan
   or changes Fusion network code; it cannot start a feature or bugfix workflow.
 - Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md)
   and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
-  Use the Notion subagents; the main agent never calls Notion MCP. Follow
+  Use the Notion subagents; during the feature workflow the main agent does not call
+  Notion MCP. In `/notion-gd` work it may. Follow
   [Notion rules](docs/notion/README.md); do not publish process history
   or invoke Notion for intermediate changes.
+- [notion-gd](.claude/skills/notion-gd/SKILL.md) is developer-invoked only: game-design
+  documentation work in Notion with the GD. Creative and content decisions stay with
+  the GD; feature and bugfix workflows never start it.
 
 Preserve existing feature/bug records; do not silently migrate or restart them.
 Skill-owned state, templates, response formats and stage transitions stay in the skills.
@@ -121,8 +126,9 @@ record `not_run`.
   feature or standalone bugfix starts on its own branch from `origin/main`.
 - Push and PR: the agent runs them through git-flow only after the developer manual
   check and the developer's explicit "yes" to publish (it may be asked together with the
-  whole-feature acceptance question); never to `main`, never forced. Merge, rebase,
-  release and Notion writes stay with the developer (Notion: its subagent after a "yes").
+  whole-feature acceptance question); never to `main`, never forced. Merge, rebase and
+  release stay with the developer. Notion writes: in the feature workflow only its
+  finalization subagent after a "yes"; `/notion-gd` work follows that skill's gates.
   Tooling commits also need separate developer authorization.
 - A spike commits freely on its own `spike/*` branch and is pushed only after its
   report is accepted; it never gets a PR ([unity-spike](.claude/skills/unity-spike/SKILL.md)).

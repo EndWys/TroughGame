@@ -27,8 +27,8 @@ At the start of a new feature ask once, in one AskUserQuestion round:
   `automatic` (proceed without "continue?" questions up to `manual_check`).
 - **Task class**: propose one from the signals below with a one-line reason; the
   developer confirms. The highest matching signal decides.
-- **Task ID** for the branch name (the Notion task number, for example `tg-13`), unless
-  the request already gives it.
+- **Task ID** for the branch name (`tg-<n>`, see git-flow), unless the request already
+  gives it.
 
 | Class | Signals | Route |
 | --- | --- | --- |

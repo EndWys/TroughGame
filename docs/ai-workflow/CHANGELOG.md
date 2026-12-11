@@ -1,5 +1,43 @@
 # Workflow Version History
 
+## GD Documentation in Notion — 2026-12-10
+
+- New developer-invoked skill `notion-gd` and subagent `notion-gd`: game-design
+  documentation work in Notion with the GD (operations `G-*`, edit classes
+  form/fact/content, feature brainstorm). Creative and content decisions stay with the GD.
+- `notion-guard`: the main session and `notion-gd` may use any Notion tool;
+  `notion-finalizer` is limited to search, fetch, queries, page updates and async checks.
+  `agent-guard`: `notion-gd` writes only recovery receipts and runs no shell.
+- `notion-feature-finalization`: does not edit the root page; drift outside the feature
+  workflow is `G-SYNC`.
+- GD follow-up (same day): Publication Boundary (no development logs or implementation
+  detail in Notion, finalization writes decisions as rules into the contract),
+  automatic quick `G-SYNC` (pages changed since the «Сверено» watermark on the root
+  page) at the start of every `/notion-gd` invocation, full sync only on GD command and
+  split across parallel workers, readback only after structural edits or warnings,
+  `G-REFS` with schemes added to every formatted or drafted page lacking the media
+  minimum. Reason: the first full pass took about 30 minutes and 446 tool calls.
+- GD follow-up: Notion does not depend on branches or developer feature work; page
+  bodies carry no implementation state, progress shows only as feature/task status, and
+  `G-SYNC` no longer reads the repository.
+- GD decisions: Single Source (one home page per topic, duplicates removed by the
+  agent), no history blocks or source text in pages, task pages without code detail,
+  English game terms kept, dates in a `Дата` property instead of titles.
+- GD decision: target space structure (navigation root, concept doc, development plan,
+  decision hub, ideas, one card per feature without separate specifications, task board).
+- GD decision: `notion-gd` and the main session may delete, move and upload in Notion
+  (deletion after the GD's confirmation); limits stay on the feature-workflow agents.
+  Schemes are SVG images instead of Mermaid code blocks. Specifications are merged into
+  feature cards; the root page is navigation only, so finalization no longer edits it.
+  Feature status is `Статус` with four values; «Готова к реализации» or later marks a
+  card as the accepted source for development. Who sets each status is written down in the
+  GD skill; Notion process documents were brought in line with the current rules. The
+  decision hub and technical decisions page are now rows of the «Идеи и решения» database.
+- `notion-feature-requirements`: agent drafts, ideas under discussion and agent
+  proposals are labelled as not accepted.
+- Process rationale: `docs/notion/proposals/gd-process.md`; the documentation standard
+  lives in Notion.
+
 ## Harness Review Fixes — 2026-12-10
 
 - `agent-guard`: reviewers, `unity-acceptance` and `unity-planner` may run read-only

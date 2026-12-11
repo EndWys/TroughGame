@@ -15,7 +15,7 @@ statuses); stage skills own only their specific outputs and response formats.
 | Manual refactoring | [unity-refactoring](../../.claude/skills/unity-refactoring/SKILL.md) |
 | Runtime UI specialization | [unity-ui-toolkit](../../.claude/skills/unity-ui-toolkit/SKILL.md) |
 | Fusion network code specialization | [unity-networking](../../.claude/skills/unity-networking/SKILL.md) |
-| Notion requirements/finalization | [Notion and TroughGame](../notion/README.md) |
+| Notion requirements/finalization, GD documentation | [Notion and TroughGame](../notion/README.md) |
 | Branch, push and PR | [git-flow](../../.claude/skills/git-flow/SKILL.md) (`/git-flow start`, `/git-flow publish`; also run by the coordinator and bugfix) |
 | Pull request review | [unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md) (`unity-pr-reviewer`; review criteria in the [Review Standard](review-standard.md)) |
 
@@ -68,8 +68,8 @@ denies push to `main`, branch deletion, force and `reset --hard` as a fallback f
 | --- | --- |
 | `guard` | allows only `git push [-u] origin <branch>` to a non-main branch; blocks pull, merge, rebase, `reset --hard`, force flags, hook bypass, `gh pr merge` and PR approval |
 | `asset-guard` | blocks text edits of `.unity`/`.prefab`/`.meta` and new `.asmdef`; asks for `ProjectSettings/`, `Packages/`, serialized assets |
-| `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, finalizer in receipts |
-| `notion-guard` | Notion MCP only from the two Notion agents |
+| `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, `notion-finalizer` and `notion-gd` in receipts |
+| `notion-guard` | Notion MCP: any tool for the main session and `notion-gd`; `notion-finalizer` only search, fetch, queries, page updates and async checks; `notion-requirements` search/fetch; other subagents none |
 | `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first, denied under `auto`, `acceptEdits`, `dontAsk` and `bypassPermissions` |
 | `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state; the bugfix case of the current branch |
