@@ -20,6 +20,18 @@
 - GD follow-up: Notion does not depend on branches or developer feature work; page
   bodies carry no implementation state, progress shows only as feature/task status, and
   `G-SYNC` no longer reads the repository.
+- GD decisions: Single Source (one home page per topic, duplicates removed by the
+  agent), no history blocks or source text in pages, task pages without code detail,
+  English game terms kept, dates in a `Дата` property instead of titles.
+- GD decision: target space structure (navigation root, concept doc, development plan,
+  decision hub, ideas, one card per feature without separate specifications, task board).
+- GD decision: `notion-gd` and the main session may delete, move and upload in Notion
+  (deletion after the GD's confirmation); limits stay on the feature-workflow agents.
+  Schemes are SVG images instead of Mermaid code blocks. Specifications are merged into
+  feature cards; the root page is navigation only, so finalization no longer edits it.
+  Feature status is `Статус` with four values; «Готова к реализации» or later marks a
+  card as the accepted source for development. Who sets each status is written down in the
+  GD skill; Notion process documents were brought in line with the current rules.
 - `notion-feature-requirements`: agent drafts, ideas under discussion and agent
   proposals are labelled as not accepted.
 - Process design and documentation standard v2 (accepted by the GD, pending transfer to

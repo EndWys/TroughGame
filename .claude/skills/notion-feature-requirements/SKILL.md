@@ -19,14 +19,16 @@ delegation is unavailable, report `delegation_unavailable`.
 1. Read [MCP rules](../../../docs/notion/mcp-procedure.md),
    [project binding](../../../docs/notion/project.json) and the live
    [project documentation standard](https://app.notion.com/p/3f7ad1247d5881409ce4f30510f6a1b0).
-   Use Notion MCP only. Resolve the exact sources and their linked specifications,
+   Use Notion MCP only. Resolve the exact sources and their linked pages,
    plans, decisions and tasks; stay within the selected feature. Resolve a page title
    through bounded project search; with several candidates, return their URLs for the
    developer to choose instead of guessing.
 2. Collect goal, explicit requirements, exclusions, dependencies, accepted decisions,
    task IDs and observable acceptance criteria, citing source URL/section for each.
    Label proposed criteria and missing or conflicting information. Page statuses do
-   not establish developer approval. Documents with `Статус документа`
+   not establish developer approval. A feature card is an accepted design source only
+   with feature status «Готова к реализации», «В работе» or «Реализована»; a
+   «Запланирована» card is a draft. Documents with `Статус документа`
    `Черновик (агент)` or `На ревью ГД`, ideas `На обсуждении` and 💡 «Предложение
    агента» blocks are not accepted requirements: label them as such.
 3. Never open `.ai/features/`, `.ai/bugs/`, code, Git or Unity; never write to Notion,

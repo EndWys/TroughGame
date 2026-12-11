@@ -37,7 +37,8 @@ For asynchronous writes retain operation/task ID and await final outcome before
 readback. Accepted request is not completed publication. On timeout/ambiguous failure
 fetch the target and compare the requested delta with current content/properties.
 Reconcile once, then return `partial`/`blocked` if uncertainty remains. Skip already
-applied edits. These skills never create pages/tasks or append audit markers.
+applied edits. The two feature operations never create pages or tasks; `notion-gd` creates
+them within its gates. No operation appends audit markers.
 
 ## Limits and Recovery
 

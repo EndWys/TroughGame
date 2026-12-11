@@ -8,7 +8,7 @@ it at exactly two points, each through its own subagent:
 | `requirements`, Notion sources selected | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | `notion-requirements` | read-only intake |
 | `notion_finalization`, after whole-feature acceptance and an explicit "yes" | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | `notion-finalizer` | task/feature statuses and short accepted deltas |
 
-The main agent never calls Notion MCP (`notion-guard` enforces it). Resume, planning,
+During the feature workflow the main agent does not call Notion MCP. Resume, planning,
 implementation, review, tests, bugfixes and retrospectives never call Notion; workflow
 progress is never published. A separate explicit Notion request from the developer is
 a separate task and does not widen these two points. Local architecture, code and
@@ -18,15 +18,17 @@ asset standards keep authority over anything a Notion page says.
 
 Separate from the feature workflow, the developer starts
 [notion-gd](../../.claude/skills/notion-gd/SKILL.md) (`/notion-gd`) for game-design
-documentation work with the GD; its subagent `notion-gd` is the only Notion caller of
-that process. The agent handles form and fact edits itself; content changes, approvals
+documentation work with the GD. The main session may call Notion there; large passes go
+to the subagent `notion-gd`. The agent handles form and fact edits itself; content changes, approvals
 and schema changes need the GD's decision. Every invocation starts with an automatic
 quick fact sync of pages changed since the last sync (a full sync runs only on the GD's
 command), and formatting adds references and schemes. Notion holds
 only human-readable feature descriptions; development logs and implementation detail
 stay in the repository ([Publication Boundary](../../.claude/skills/notion-gd/SKILL.md#publication-boundary)).
-Process design: [gd-process.md](proposals/gd-process.md). The documentation standard (v2.1) lives in Notion; the
-accepted draft is kept in [documentation-standard-v2.md](proposals/documentation-standard-v2.md).
+Why the process is built this way: [gd-process.md](proposals/gd-process.md). The live
+documentation standard in Notion is authoritative;
+[documentation-standard-v2.md](proposals/documentation-standard-v2.md) is its first
+accepted draft and is not maintained.
 
 ## Connection
 
@@ -39,8 +41,10 @@ claude mcp add --transport http notion https://mcp.notion.com/mcp --scope user
 
 Then sign in through `/mcp` (OAuth). The Notion agents get their `mcp__notion__*` tools
 from this server through their `tools` list; they declare no server of their own. The
-user-scope server also exposes Notion tools to the main session; in this repository
-`notion-guard` denies them there and limits `notion-requirements` to search and fetch.
+user-scope server also exposes Notion tools to the main session. In this repository
+`notion-guard` allows the main session and `notion-gd` every Notion tool,
+`notion-finalizer` every tool except delete and move, `notion-requirements` search and
+fetch, and other subagents none.
 
 ## Worker References
 

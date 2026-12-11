@@ -196,8 +196,10 @@ const cases = [
   ['agent-guard', 'allow', sh('git log --oneline -5', as('unity-planner'))],
   ['agent-guard', 'allow', sh('git add Assets/Code/X.cs')],
   // notion-guard
-  ['notion-guard', 'deny', mcp('mcp__notion__notion-fetch')],
-  ['notion-guard', 'deny', mcp('mcp__claude_ai_Notion__notion-search')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-fetch')],
+  ['notion-guard', 'allow', mcp('mcp__claude_ai_Notion__notion-search')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-delete-pages')],
+  ['notion-guard', 'deny', mcp('mcp__notion__notion-delete-pages', 'notion-finalizer')],
   ['notion-guard', 'deny', mcp('mcp__notion__notion-update-page', 'unity-code-reviewer')],
   ['notion-guard', 'deny', mcp('mcp__notion__notion-update-page', 'notion-requirements')],
   ['notion-guard', 'allow', mcp('mcp__notion__notion-fetch', 'notion-requirements')],
@@ -208,10 +210,10 @@ const cases = [
   ['notion-guard', 'allow', mcp('mcp__notion__notion-update-page', 'notion-gd')],
   ['notion-guard', 'allow', mcp('mcp__notion__notion-create-file-upload', 'notion-gd')],
   ['notion-guard', 'allow', mcp('mcp__notion__notion-update-data-source', 'notion-gd')],
-  ['notion-guard', 'deny', mcp('mcp__notion__notion-delete-pages', 'notion-gd')],
-  ['notion-guard', 'deny', mcp('mcp__notion__notion-move-pages', 'notion-gd')],
-  ['notion-guard', 'deny', mcp('mcp__notion__notion-create-comment', 'notion-gd')],
-  ['notion-guard', 'deny', mcp('mcp__notion__notion-create-database', 'notion-gd')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-delete-pages', 'notion-gd')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-move-pages', 'notion-gd')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-create-comment', 'notion-gd')],
+  ['notion-guard', 'allow', mcp('mcp__notion__notion-create-database', 'notion-gd')],
   ['notion-guard', 'allow', mcp('mcp__figma__get_metadata')],
 ];
 
