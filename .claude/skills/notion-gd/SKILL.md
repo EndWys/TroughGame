@@ -118,8 +118,8 @@ per-edit confirmation. The coordinator therefore:
 1. Starts every `/notion-gd` invocation with a quick `G-SYNC` (below) in the same
    dispatch as the requested operation, without asking.
 2. Runs a full `G-SYNC` only on a GD command or before a stage is closed.
-3. Adds `G-REFS` to every `G-FORMAT` and `G-DRAFT` target that lacks the media minimum
-   of the standard.
+3. Adds `G-REFS` to every `G-FORMAT` and `G-DRAFT` target that lacks references or
+   schemes the standard expects.
 4. Reports what changed afterwards. Only `content` questions stop for the GD.
 
 ### Sync Levels
@@ -221,16 +221,19 @@ Pass values and paths, never transcripts.
 4. Authorship: new pages/sections get `Черновик (агент)`; agent options get a 💡 block;
    `form`/`fact` edits carry no marker in the body. Never set `Утверждён` without the
    GD's command for that document.
-5. References: each ref has media or link, a "что смотреть" caption, source and the
-   rule it supports, and stands next to that rule or in the collapsed «Референсы»
-   section. Videos are embedded by link with a timecode. Images and GIFs are embedded
-   from a stable public source URL (official site, store page, press kit, wiki) with
-   the source in the caption; a file the GD provides is uploaded by the coordinator and
-   placed by the ID in the packet. Schemes are SVG images, never code blocks (Mermaid shows its
-   source): upload the SVG text with `notion-create-attachment` and place it as an
-   image block with a short caption. Dark background `#1f1f1f`, boxes `#2b2b2b` with
+5. References are media only: an image, GIF or video that shows the mechanic, with a
+   one-line caption saying what to take from it, visible next to the rule. Articles and
+   wiki pages are never references; a feature card lists them in the collapsed
+   «Источники» block at its end, and task cards carry no sources. Without suitable media
+   add no reference and report the gap to the GD. The agent cannot watch video: a video
+   or GIF it picked is marked «проверить» until the GD has seen it. Images and GIFs come
+   from a stable public source URL; a file the GD provides is uploaded by the coordinator
+   and placed by the ID in the packet. Schemes are SVG images, never code blocks (Mermaid
+   shows its source): upload the SVG text with `notion-create-attachment` and place it as
+   an image block with a short caption. Dark background `#1f1f1f`, boxes `#2b2b2b` with
    `#9a9a9a` border, text `#f0f0f0` 16px, arrows `#bbbbbb`, no overlaps, width about
-   1200. Build schemes only from rules already in the page. Prefer fewer precise refs to many loose ones.
+   1200. Build schemes only from rules already in the page. Which block fits which
+   content is defined by the documentation standard.
 6. Apply the Publication Boundary on every page touched: remove process history,
    implementation detail, history blocks, imported source text and duplicates. Before
    removing, compare with the home page: a current rule found only in the removed text
