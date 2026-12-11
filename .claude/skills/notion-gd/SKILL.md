@@ -31,7 +31,7 @@ Russian and follows the documentation standard.
 
 | Class | Definition | Who decides |
 | --- | --- | --- |
-| `form` | Layout, structure, order, headings, blocks, toggles, checkboxes, links, mentions, captions, version footer, removal of published process history and implementation detail (Publication Boundary), removal of history blocks and of duplicated text (Single Source), references and schemes that illustrate rules already in the page. A reader draws the same conclusions about the game. | Agent |
+| `form` | Layout, structure, order, headings, blocks, toggles, checkboxes, links, mentions, captions, removal of published process history and implementation detail (Publication Boundary), removal of history blocks and of duplicated text (Single Source), references and schemes that illustrate rules already in the page. A reader draws the same conclusions about the game. | Agent |
 | `fact` | Verifiable state synced from Notion itself with a date: task/feature status the GD set or confirmed outside the feature workflow, links and relations to existing pages, and a superseded rule replaced by a later GD decision that is already recorded in Notion with its date and leaves one reading. | Agent |
 | `content` | Adds, removes or changes a mechanic, rule, parameter, goal, stage boundary, idea or its interpretation. | GD only |
 
@@ -62,27 +62,17 @@ contains, what checks passed); progress shows only as the status of features and
 set by `notion_finalization` or by the GD. The agent may read code and branches to
 analyse a topic for the GD, never to write their state into Notion.
 
-## Space Structure
+## Space Structure and Feature Status
 
-The GD's target structure (2026-12-10). A page outside it needs the GD's decision.
+The documentation standard in Notion defines the space structure (section 1) and what
+each feature status means (section 9.1). A page outside that structure needs the GD's
+decision. The agent's part in feature statuses:
 
-| Page or database | Holds |
-| --- | --- |
-| Root page | Navigation only. |
-| Concept doc | A short description of the game. |
-| Development plan | The project stages. |
-| «Идеи и решения» database | The library of ideas, open questions and decisions that features build on: one per row, `Состояние` «На обсуждении», «Принято» or «Отложено», `Категория` «Дизайн игры», «Визуал» or «Техника». An accepted row is a decision (for example Photon Fusion Host Mode, dark fantasy style). Large material is the body of its row. A rejected idea is deleted after the GD confirms. A decision that grows into a feature keeps its rules in the feature card and only a short linking row here. |
-| Features database | One card per feature with its most detailed description; no separate specification page. Status `Статус`: «Запланирована» (ideas still to be written), «Готова к реализации» (full card and written tasks), «В работе» (being done or partly done), «Реализована». |
-| Task board | Tasks and their states; the implementation tasks of a feature for each specialist. |
-
-## Feature Status
-
-| Status | Set when | Who sets it |
-| --- | --- | --- |
-| «Запланирована» | A new feature, or one that is still a sketch of ideas. | Agent, on card creation |
-| «Готова к реализации» | The card has its full description with no blocking open question, and its tasks are written. | Agent checks and proposes; set after the GD's "yes" |
-| «В работе» | A Dev or Art task of the feature is `In progress`, `Review` or `Done`. | `G-SYNC` (`fact`) |
-| «Реализована» | The developer accepted the whole feature. | `notion_finalization`; outside the workflow, the GD |
+- «Запланирована»: set on card creation.
+- «Готова к реализации»: check the card and its tasks, propose, set after the GD's "yes".
+- «В работе»: set by `G-SYNC` (`fact`) when a Dev or Art task of the feature is
+  `In progress`, `Review` or `Done`.
+- «Реализована»: set by `notion_finalization`; outside the workflow, by the GD.
 
 The agent never lowers a status on its own: a status that contradicts the task board is
 a GD question.
@@ -124,10 +114,12 @@ per-edit confirmation. The coordinator therefore:
 
 ### Sync Levels
 
-The watermark is the line «Сверено: <дата> <время> UTC» on the root page. It holds the
-time the sync started (the coordinator passes it in the packet) and every sync writes it
-last, after its edits succeed. Without the line, the quick sync reads every page once and
-adds it.
+The watermark is the line «Сверено: <дата> <время> UTC» on the root page. The
+coordinator writes it with the current time as the last Notion write of the invocation,
+after the whole dispatch succeeded, so the agent's own edits are not read again. Before
+writing it, the coordinator repeats the row queries: a page edited after the sync
+started that this invocation did not edit itself is read first. Without the line, the
+quick sync reads every page once and adds it.
 
 | Level | Reads | Body fetches |
 | --- | --- | --- |
@@ -149,11 +141,11 @@ Agent alone (report afterwards):
 | `G-FIND` | Find where a topic is described and summarize with links. | nothing |
 | `G-AUDIT` | Contradictions, superseded text left as current, broken links, unlinked documents, implementation-state statements in page bodies. Content contradictions become GD questions. | nothing |
 | `G-FORMAT` | Bring pages, approved ones included, to the standard. `form` edits only, removal of published process history included. | page edits |
-| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, feature statuses (Feature Status), recorded GD decisions; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source, watermark |
+| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, feature statuses (Space Structure and Feature Status), recorded GD decisions; ticks the acceptance checkboxes of a task already in `Done`; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source |
 | `G-REFS` | Find references for rules already in a page (how other games solved a mechanic, presentation, UI) and draw schemes of described phases, states and flows. Facts with sources only; a ref never adds a rule. | refs and schemes in the page |
 | `G-DRAFT` | Write decisions the GD already stated into a document per the standard. | new page or section, status `Черновик (агент)` |
 | `G-TECH` | «Техника» rows in «Идеи и решения» from the repository code. | rows «На обсуждении» |
-| `G-AGENDA` | Prepare a discussion: decided, open, ideas, dependencies. | nothing or an agenda page |
+| `G-AGENDA` | Prepare a discussion in chat: decided, open, ideas, dependencies. | nothing |
 
 Agent prepares, GD decides:
 
@@ -201,7 +193,7 @@ The coordinator dispatches `notion-gd` with this skill's absolute path and:
   where the GD accepted a diff;
 - for `G-SCHEMA`: the GD's command verbatim;
 - repository paths to read for `G-TECH` or for an analysis the GD asked for;
-- for `G-SYNC`: the level (quick or full) and the current UTC time for the watermark.
+- for `G-SYNC`: the level (quick or full).
 
 Pass values and paths, never transcripts.
 
@@ -218,7 +210,8 @@ Pass values and paths, never transcripts.
    is verified by its result.
 3. Stay within the packet's edit classes. A needed `content` change outside the packet
    is reported as a GD question, not made.
-4. Authorship: new pages/sections get `Черновик (агент)`; agent options get a 💡 block;
+4. Authorship: a new page in Documents gets `Статус документа` `Черновик (агент)`; a new
+   feature card is «Запланирована», a new idea row «На обсуждении»; agent options get a 💡 block;
    `form`/`fact` edits carry no marker in the body. Never set `Утверждён` without the
    GD's command for that document.
 5. References are media only: an image, GIF or video that shows the mechanic, with a
@@ -240,7 +233,7 @@ Pass values and paths, never transcripts.
    is moved there first when a recorded GD decision leaves one reading; otherwise it
    becomes a GD question and the text stays until the GD answers.
 7. Delete or move pages and databases only when the packet quotes the GD's
-   confirmation of that list. Comment or notify people only on a GD command.
+   confirmation of that list. Deleting a database is done by the coordinator. Comment or notify people only on a GD command.
 
 ## Result
 

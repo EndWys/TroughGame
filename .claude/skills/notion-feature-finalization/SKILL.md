@@ -39,7 +39,9 @@ entities, comment or notify people, or clean up historical pages.
    Verify current target content, relations and schemas with Notion MCP only.
 3. Update canonical documents only with the supplied accepted decisions: short concrete
    edits, preserving unrelated requirements and human edits. Then the supplied task
-   statuses, then the feature status, using existing schema options. Moving a board
+   statuses, then the feature status, using existing schema options. Tick the acceptance
+   checkboxes of every task set to `Done` and the readiness checkboxes of a feature set
+   to «Реализована». Moving a board
    card means changing its status property. The root page holds navigation only and is
    not edited. Drift outside this
    feature belongs to the GD process (`G-SYNC` in [notion-gd](../notion-gd/SKILL.md)).

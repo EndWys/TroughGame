@@ -26,9 +26,7 @@ command), and formatting adds references and schemes. Notion holds
 only human-readable feature descriptions; development logs and implementation detail
 stay in the repository ([Publication Boundary](../../.claude/skills/notion-gd/SKILL.md#publication-boundary)).
 Why the process is built this way: [gd-process.md](proposals/gd-process.md). The live
-documentation standard in Notion is authoritative;
-[documentation-standard-v2.md](proposals/documentation-standard-v2.md) is its first
-accepted draft and is not maintained.
+documentation standard in Notion is authoritative.
 
 ## Connection
 
@@ -43,7 +41,7 @@ Then sign in through `/mcp` (OAuth). The Notion agents get their `mcp__notion__*
 from this server through their `tools` list; they declare no server of their own. The
 user-scope server also exposes Notion tools to the main session. In this repository
 `notion-guard` allows the main session and `notion-gd` every Notion tool,
-`notion-finalizer` every tool except delete and move, `notion-requirements` search and
+`notion-finalizer` only search, fetch, queries, page updates and async checks, `notion-requirements` search and
 fetch, and other subagents none.
 
 ## Worker References
