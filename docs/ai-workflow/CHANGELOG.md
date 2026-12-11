@@ -5,11 +5,11 @@
 - New developer-invoked skill `notion-gd` and subagent `notion-gd`: game-design
   documentation work in Notion with the GD (operations `G-*`, edit classes
   form/fact/content, feature brainstorm). Creative and content decisions stay with the GD.
-- `notion-guard`: `notion-gd` may read, create/update pages, upload files and update data
-  sources; delete, move, duplicate, comments and database creation are denied.
+- `notion-guard`: the main session and `notion-gd` may use any Notion tool;
+  `notion-finalizer` is limited to search, fetch, queries, page updates and async checks.
   `agent-guard`: `notion-gd` writes only recovery receipts and runs no shell.
-- `notion-feature-finalization`: last step updates the root page progress summary;
-  drift outside the feature workflow is `G-SYNC`.
+- `notion-feature-finalization`: does not edit the root page; drift outside the feature
+  workflow is `G-SYNC`.
 - GD follow-up (same day): Publication Boundary (no development logs or implementation
   detail in Notion, finalization writes decisions as rules into the contract),
   automatic quick `G-SYNC` (pages changed since the «Сверено» watermark on the root
@@ -35,8 +35,8 @@
   decision hub and technical decisions page are now rows of the «Идеи и решения» database.
 - `notion-feature-requirements`: agent drafts, ideas under discussion and agent
   proposals are labelled as not accepted.
-- Process design and documentation standard v2 (accepted by the GD, pending transfer to
-  Notion) in `docs/notion/proposals/`.
+- Process rationale: `docs/notion/proposals/gd-process.md`; the documentation standard
+  lives in Notion.
 
 ## Harness Review Fixes — 2026-12-10
 

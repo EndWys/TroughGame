@@ -141,7 +141,7 @@ Agent alone (report afterwards):
 | `G-FIND` | Find where a topic is described and summarize with links. | nothing |
 | `G-AUDIT` | Contradictions, superseded text left as current, broken links, unlinked documents, implementation-state statements in page bodies. Content contradictions become GD questions. | nothing |
 | `G-FORMAT` | Bring pages, approved ones included, to the standard. `form` edits only, removal of published process history included. | page edits |
-| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, feature statuses (Space Structure and Feature Status), recorded GD decisions; ticks the acceptance checkboxes of a task already in `Done`; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source |
+| `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, feature statuses (Space Structure and Feature Status), recorded GD decisions; ticks the acceptance checkboxes of a task already in `Done`; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source; `form` removals (implementation state, duplicates) |
 | `G-REFS` | Find references for rules already in a page (how other games solved a mechanic, presentation, UI) and draw schemes of described phases, states and flows. Facts with sources only; a ref never adds a rule. | refs and schemes in the page |
 | `G-DRAFT` | Write decisions the GD already stated into a document per the standard. | new page or section, status `Черновик (агент)` |
 | `G-TECH` | «Техника» rows in «Идеи и решения» from the repository code. | rows «На обсуждении» |
@@ -155,7 +155,7 @@ Agent prepares, GD decides:
 | `G-CONTRACT` | Turn a log-like document into a current contract: current rules on top, superseded rules removed, a table "in body / in contract / source decision". | GD confirms the contract |
 | `G-CHANGE` | Change the meaning of an approved document: exact before/after per edit. | GD accepts each edit |
 | `G-APPROVE` | Check a draft for completeness and the standard. | GD sets `Утверждён` or orders the agent to set it for that document |
-| `G-IDEAS` | Group ideas, find duplicates, link to features, documents and refs. | GD accepts, postpones or rejects ideas |
+| `G-IDEAS` | Group ideas, find duplicates, link to features, documents and refs. | GD accepts or postpones ideas; a rejected idea row is deleted after the GD confirms the list |
 | `G-PLAN` | Dependency graph, scope estimate, proposed order with reasons, risks. | GD sets scope, order, priorities |
 | `G-TASKS` | Task list per department with acceptance criteria (standard 8.4 and 8.8). | GD picks tasks; created in `Backlog` only after that |
 | `G-QUESTION` | A spec gap found during development, worded as a question. | GD answers; the answer is a `content` edit |
