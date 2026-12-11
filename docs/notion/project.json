@@ -114,7 +114,8 @@
         "title": "Name",
         "category": "Категория",
         "description": "Описание",
-        "idea_status": "Статус идеи",
+        "idea_status": "Состояние",
+        "category": "Категория",
         "stage": "Этап",
         "source": "Источник",
         "features": "Фичи",
@@ -123,14 +124,21 @@
       },
       "idea_status_values": [
         "На обсуждении",
-        "Принято"
+        "Принято",
+        "Отложено"
+      ],
+      "category_values": [
+        "Дизайн игры",
+        "Визуал",
+        "Техника"
       ],
       "property_types": {
         "Изменено": "last_edited_time",
         "Name": "title",
         "Категория": "text",
         "Описание": "text",
-        "Статус идеи": "select",
+        "Состояние": "select",
+        "Категория": "select",
         "Этап": "select",
         "Источник": "select",
         "Фичи": "relation",
@@ -154,7 +162,7 @@
     {
       "page_id": "3f7ad124-7d58-8140-9ce4-f30510f6a1b0",
       "title": "Стандарт документации TroughGame",
-      "version_observed": "2.7",
+      "version_observed": "2.8",
       "last_edited_at_observed": "2026-12-10",
       "enabled_notion_skill": true
     }
@@ -162,8 +170,7 @@
   "stage_sources": {
     "current_stage_observed": "Technical Prototype",
     "development_plan_page_id": "3f6ad124-7d58-81f8-9472-c6ed03756e1b",
-    "concept_doc_page_id": "3f6ad124-7d58-80ed-a4b3-f26cdc3cad68",
-    "decision_hub_page_id": "432ad124-7d58-8108-b8f1-d8ce6c5c85d7"
+    "concept_doc_page_id": "3f6ad124-7d58-80ed-a4b3-f26cdc3cad68"
   },
   "selection": {
     "feature_order_property": "Порядок",
@@ -194,7 +201,7 @@
     "Страницы источников возвращены как unverified",
     "Метаданные полноты/неизвестных блоков не предоставлены при проверке; отсутствие данных не означает отсутствие пропусков",
     "Привязки являются снимками исследования и требуют обновления перед использованием",
-    "Подписи части страниц ссылаются на старые версии стандарта; текущая версия — 2.7 (приводится операцией G-FORMAT)"
+    "Подписи части страниц ссылаются на старые версии стандарта; текущая версия — 2.8 (приводится операцией G-FORMAT)"
   ],
   "schema_verified_on": "2026-12-10"
 }

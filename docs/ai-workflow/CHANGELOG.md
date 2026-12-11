@@ -31,7 +31,8 @@
   feature cards; the root page is navigation only, so finalization no longer edits it.
   Feature status is `Статус` with four values; «Готова к реализации» or later marks a
   card as the accepted source for development. Who sets each status is written down in the
-  GD skill; Notion process documents were brought in line with the current rules.
+  GD skill; Notion process documents were brought in line with the current rules. The
+  decision hub and technical decisions page are now rows of the «Идеи и решения» database.
 - `notion-feature-requirements`: agent drafts, ideas under discussion and agent
   proposals are labelled as not accepted.
 - Process design and documentation standard v2 (accepted by the GD, pending transfer to

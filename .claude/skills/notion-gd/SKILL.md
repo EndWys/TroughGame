@@ -51,7 +51,7 @@ Notion, and removed wherever found:
   `CASE-*`, `BUG-*`, `R*` IDs, approvals, review discussion, diagnostics, test runs and
   counts, hashes, trace paths, retrospectives;
 - implementation specifications: class, file, method and network-code names, code
-  paths, data formats. The technical decisions document states decisions in words at
+  paths, data formats. Rows of category «Техника» state decisions in words at
   the architecture level, without code paths.
 
 The repository (`.ai/features/`, `.ai/bugs/`, `docs/`) keeps that material.
@@ -71,8 +71,7 @@ The GD's target structure (2026-12-10). A page outside it needs the GD's decisio
 | Root page | Navigation only. |
 | Concept doc | A short description of the game. |
 | Development plan | The project stages. |
-| Decision hub | Accepted key technical and design decisions and project givens that are not features (for example Photon Fusion Host Mode, dark fantasy style). |
-| «Идеи и вопросы» | What still has to be thought through. |
+| «Идеи и решения» database | The library of ideas, open questions and decisions that features build on: one per row, `Состояние` «На обсуждении», «Принято» or «Отложено», `Категория` «Дизайн игры», «Визуал» or «Техника». An accepted row is a decision (for example Photon Fusion Host Mode, dark fantasy style). Large material is the body of its row. A rejected idea is deleted after the GD confirms. A decision that grows into a feature keeps its rules in the feature card and only a short linking row here. |
 | Features database | One card per feature with its most detailed description; no separate specification page. Status `Статус`: «Запланирована» (ideas still to be written), «Готова к реализации» (full card and written tasks), «В работе» (being done or partly done), «Реализована». |
 | Task board | Tasks and their states; the implementation tasks of a feature for each specialist. |
 
@@ -153,7 +152,7 @@ Agent alone (report afterwards):
 | `G-SYNC` | Quick at the start of every invocation, full on a GD command (Sync Levels). Page bodies, properties and relations against Notion sources: task board, feature statuses (Feature Status), recorded GD decisions; removes implementation-state statements (Publication Boundary). Repairs drift outside the feature workflow; never redoes or overrides a finalization result. | `fact` edits with date and source, watermark |
 | `G-REFS` | Find references for rules already in a page (how other games solved a mechanic, presentation, UI) and draw schemes of described phases, states and flows. Facts with sources only; a ref never adds a rule. | refs and schemes in the page |
 | `G-DRAFT` | Write decisions the GD already stated into a document per the standard. | new page or section, status `Черновик (агент)` |
-| `G-TECH` | Technical decisions document from the repository code. | draft |
+| `G-TECH` | «Техника» rows in «Идеи и решения» from the repository code. | rows «На обсуждении» |
 | `G-AGENDA` | Prepare a discussion: decided, open, ideas, dependencies. | nothing or an agenda page |
 
 Agent prepares, GD decides:
@@ -164,7 +163,7 @@ Agent prepares, GD decides:
 | `G-CONTRACT` | Turn a log-like document into a current contract: current rules on top, superseded rules removed, a table "in body / in contract / source decision". | GD confirms the contract |
 | `G-CHANGE` | Change the meaning of an approved document: exact before/after per edit. | GD accepts each edit |
 | `G-APPROVE` | Check a draft for completeness and the standard. | GD sets `Утверждён` or orders the agent to set it for that document |
-| `G-IDEAS` | Group ideas, find duplicates, link to features, documents and refs. | GD accepts or rejects ideas |
+| `G-IDEAS` | Group ideas, find duplicates, link to features, documents and refs. | GD accepts, postpones or rejects ideas |
 | `G-PLAN` | Dependency graph, scope estimate, proposed order with reasons, risks. | GD sets scope, order, priorities |
 | `G-TASKS` | Task list per department with acceptance criteria (standard 8.4 and 8.8). | GD picks tasks; created in `Backlog` only after that |
 | `G-QUESTION` | A spec gap found during development, worded as a question. | GD answers; the answer is a `content` edit |
@@ -188,8 +187,8 @@ Always about one feature from the Features database; no separate protocol page.
    consequences for accepted decisions and stage scope, find refs on request.
 3. **Summary:** three lists: decisions the GD accepted, ideas for discussion, open
    questions. The GD confirms or corrects them.
-4. **Write:** ideas and questions go to `Идеи и вопросы` linked to the feature with
-   status `На обсуждении` and their source; confirmed decisions go into the feature
+4. **Write:** ideas and questions go to «Идеи и решения» linked to the feature with
+   `Состояние` «На обсуждении» and their source; confirmed decisions go into the feature
    card as `G-CHANGE`/`G-DRAFT` in the same dispatch.
 
 ## Dispatch Packet

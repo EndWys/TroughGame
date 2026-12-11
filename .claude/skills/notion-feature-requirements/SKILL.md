@@ -29,7 +29,8 @@ delegation is unavailable, report `delegation_unavailable`.
    not establish developer approval. A feature card is an accepted design source only
    with feature status «Готова к реализации», «В работе» or «Реализована»; a
    «Запланирована» card is a draft. Documents with `Статус документа`
-   `Черновик (агент)` or `На ревью ГД`, ideas `На обсуждении` and 💡 «Предложение
+   `Черновик (агент)` or `На ревью ГД`, «Идеи и решения» rows `На обсуждении` or `Отложено` (rows `Принято` are accepted
+   decisions) and 💡 «Предложение
    агента» blocks are not accepted requirements: label them as such.
 3. Never open `.ai/features/`, `.ai/bugs/`, code, Git or Unity; never write to Notion,
    claim tasks or change statuses; do not ask the developer.
