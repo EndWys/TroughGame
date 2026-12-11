@@ -125,17 +125,21 @@ per-edit confirmation. The coordinator therefore:
 
 ### Sync Levels
 
-The watermark is the line «Сверено: <дата>» on the root page; every sync updates it last, after its edits succeed. It has day precision, so a quick sync includes pages
-edited on the watermark date itself. Without the line, the quick
-sync reads every page once and adds the line.
+The watermark is the line «Сверено: <дата> <время> UTC» on the root page. It holds the
+time the sync started (the coordinator passes it in the packet) and every sync writes it
+last, after its edits succeed. Without the line, the quick sync reads every page once and
+adds it.
 
 | Level | Reads | Body fetches |
 | --- | --- | --- |
-| Quick (default) | `rows` queries of Tasks, Features, Documents and Ideas with only status, relation and `last_edited_time` properties; the root page. | Only pages edited in Notion on or after the watermark date. |
+| Quick (default) | `rows` queries of Tasks, Features, Documents and Ideas with only status, relation and `Изменено` (last edited time) properties; the root page. | Only pages edited in Notion after the watermark. |
 | Full | Every page of the space. | All; split across 2–3 parallel workers by database, with disjoint page sets. |
 
-`G-FORMAT` and `G-REFS` without an explicit target list cover only pages edited on or
-after the watermark date. Prefer `rows` mode over SQL (SQL has a shared workspace limit).
+`G-FORMAT` and `G-REFS` without an explicit target list cover only pages edited after
+the watermark. Prefer `rows` mode over SQL (SQL has a shared workspace limit). `Изменено` is the
+last-edited property of all four databases: compare it with the watermark and report every
+row edited after it. When a query is refused for the usage limit, read the database
+through its saved view, which returns the same properties.
 
 ## Operations
 
@@ -198,7 +202,7 @@ The coordinator dispatches `notion-gd` with this skill's absolute path and:
   where the GD accepted a diff;
 - for `G-SCHEMA`: the GD's command verbatim;
 - repository paths to read for `G-TECH` or for an analysis the GD asked for;
-- for `G-SYNC`: the level (quick or full).
+- for `G-SYNC`: the level (quick or full) and the current UTC time for the watermark.
 
 Pass values and paths, never transcripts.
 

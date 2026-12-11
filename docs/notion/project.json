@@ -13,6 +13,7 @@
       "data_source_url": "collection://3f6ad124-7d58-8088-8ea3-000b6649aa03",
       "supplied_view_url": "view://3f6ad124-7d58-80a4-8bfc-000c3b98d826",
       "properties": {
+        "last_edited": "Изменено",
         "title": "Name",
         "department": "Департамент",
         "status": "Статус",
@@ -23,6 +24,7 @@
         "specification_feature": "Фича из спецификации"
       },
       "property_types": {
+        "Изменено": "last_edited_time",
         "Name": "title",
         "Департамент": "select",
         "Статус": "select",
@@ -56,6 +58,7 @@
       "stage_view_url": "view://3f6ad124-7d58-80f6-9072-000c7dc4fff8",
       "all_view_url": "view://3f6ad124-7d58-80f4-b4e1-000cb9b98c72",
       "properties": {
+        "last_edited": "Изменено",
         "title": "Name",
         "description": "Описание",
         "order": "Порядок",
@@ -78,6 +81,7 @@
       "database_id": "3f6ad124-7d58-8088-a990-f58355b040c4",
       "data_source_url": "collection://3f6ad124-7d58-80a7-b8a7-000bded02bfa",
       "properties": {
+        "last_edited": "Изменено",
         "title": "Name",
         "source": "Источник",
         "document_status": "Статус документа",
@@ -100,6 +104,7 @@
         "Аудит состояния"
       ],
       "property_types": {
+        "Изменено": "last_edited_time",
         "Name": "title",
         "Источник": "text",
         "Статус документа": "select",
@@ -118,6 +123,7 @@
       "database_id": "3f6ad124-7d58-8011-a814-ca7e3e95b3f9",
       "data_source_url": "collection://3f6ad124-7d58-800f-8a67-000b4cbe0385",
       "properties": {
+        "last_edited": "Изменено",
         "title": "Name",
         "category": "Категория",
         "description": "Описание",
@@ -133,6 +139,7 @@
         "Принято"
       ],
       "property_types": {
+        "Изменено": "last_edited_time",
         "Name": "title",
         "Категория": "text",
         "Описание": "text",
@@ -160,7 +167,7 @@
     {
       "page_id": "3f7ad124-7d58-8140-9ce4-f30510f6a1b0",
       "title": "Стандарт документации TroughGame",
-      "version_observed": "2.5",
+      "version_observed": "2.6",
       "last_edited_at_observed": "2026-12-10",
       "enabled_notion_skill": true
     }
@@ -200,7 +207,7 @@
     "Страницы источников возвращены как unverified",
     "Метаданные полноты/неизвестных блоков не предоставлены при проверке; отсутствие данных не означает отсутствие пропусков",
     "Привязки являются снимками исследования и требуют обновления перед использованием",
-    "Подписи части страниц ссылаются на старые версии стандарта; текущая версия — 2.5 (приводится операцией G-FORMAT)"
+    "Подписи части страниц ссылаются на старые версии стандарта; текущая версия — 2.6 (приводится операцией G-FORMAT)"
   ],
   "schema_verified_on": "2026-12-10"
 }
