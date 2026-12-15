@@ -74,6 +74,8 @@ namespace ProjectCore.Template
             int dodgeTicks = 0;
             bool timerRan = false;
             bool lockedDuringDodge = true;
+            Vector3 dodgeStart = default;
+            Vector3 dodgeEnd = default;
             var states = new List<PlayerEntityState>();
 
             yield return RunTickSequence(() =>
@@ -102,6 +104,7 @@ namespace ProjectCore.Template
                             break;
                         }
 
+                        dodgeStart = player.transform.position;
                         step = 2;
                         goto case 2;
                     case 2:
@@ -110,6 +113,7 @@ namespace ProjectCore.Template
                             dodgeTicks++;
                             timerRan |= player.EntityStateTimer.IsRunning;
                             lockedDuringDodge &= player.IsLocked;
+                            dodgeEnd = player.transform.position;
                             break;
                         }
 
@@ -127,6 +131,10 @@ namespace ProjectCore.Template
             Assert.That(lockedDuringDodge, Is.True);
             Assert.That(player.IsLocked, Is.False);
             Assert.That(player.EntityStateTimer.IsRunning, Is.False);
+            Assert.That(
+                Vector3.Distance(dodgeStart, dodgeEnd),
+                Is.EqualTo(1.6f).Within(0.3f),
+                $"Dodge displacement {Vector3.Distance(dodgeStart, dodgeEnd)} from {dodgeStart} to {dodgeEnd}.");
             Assert.That(dodgeTicks * deltaTime, Is.EqualTo(0.2f).Within(deltaTime * 3f));
         }
 
