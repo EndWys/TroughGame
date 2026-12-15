@@ -4,6 +4,7 @@ using Shared;
 using Fusion;
 using ProjectCore.GameCore;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
@@ -11,8 +12,8 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class PlayerNetworkEntityComponent :
         BaseNetworkEntityRoot,
         IColleague,
-        IMovementStateDataMutator<PlayerMovementState>,
-        IMovementStateTimerMutator,
+        IStateDataMutator<PlayerEntityState>,
+        IEntityStateTimerMutator,
         IInputBufferStateMutator,
         IPlayerFacingDirectionMutator
     {
@@ -20,7 +21,8 @@ namespace ProjectCore.TechnicalPrototype
 
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
-        [SerializeField] private PlayerMovementStateMachine _movementStateMachine;
+        [FormerlySerializedAs("_movementStateMachine")]
+        [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
         [SerializeField] private TransformMovementBodyComponent _movementBodyComponent;
         [SerializeField] private CameraTargetComponent _cameraTargetComponent;
         [SerializeField] private TargetableNetworkEntityComponent _targetableNetworkEntityComponent;
@@ -41,11 +43,11 @@ namespace ProjectCore.TechnicalPrototype
         #region Networked State
 
         [Networked, OnChangedRender(nameof(OnCurrentStateChanged))]
-        public PlayerMovementState CurrentState { get; private set; }
-        [Networked] public PlayerMovementState PreviousState { get; private set; }
+        public PlayerEntityState CurrentState { get; private set; }
+        [Networked] public PlayerEntityState PreviousState { get; private set; }
         [Networked, OnChangedRender(nameof(OnFacingDirectionChanged))]
         public PlayerFacingDirection FacingDirection { get; private set; }
-        [Networked] public TickTimer MovementStateTimer { get; private set; }
+        [Networked] public TickTimer EntityStateTimer { get; private set; }
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
 
         #endregion
@@ -64,10 +66,10 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Timing
+        #region Entity State Timing
 
         public bool IsStateTimerFinished =>
-            MovementStateTimer.IsRunning && MovementStateTimer.ExpiredOrNotRunning(Runner);
+            EntityStateTimer.IsRunning && EntityStateTimer.ExpiredOrNotRunning(Runner);
 
         public void StartStateTimer(float durationSeconds)
         {
@@ -77,12 +79,12 @@ namespace ProjectCore.TechnicalPrototype
                     nameof(durationSeconds), "State timer duration must be positive.");
             }
 
-            MovementStateTimer = TickTimer.CreateFromSeconds(Runner, durationSeconds);
+            EntityStateTimer = TickTimer.CreateFromSeconds(Runner, durationSeconds);
         }
 
         public void StopStateTimer()
         {
-            MovementStateTimer = TickTimer.None;
+            EntityStateTimer = TickTimer.None;
         }
 
         #endregion
@@ -132,13 +134,6 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Data
-
-        public PlayerMovementState CurrentMovementStates => CurrentState;
-        public PlayerMovementState PreviousMovementStates => PreviousState;
-
-        #endregion
-
         #region Entity Lifecycle
 
         protected override void BeforeComponentsInitialized()
@@ -152,7 +147,7 @@ namespace ProjectCore.TechnicalPrototype
         protected override void AfterComponentsInitialized()
         {
             transform.SetParent(_entitiesContainer, true);
-            NotifyMovementStateChanged();
+            NotifyEntityStateChanged();
             NotifyFacingDirectionChanged();
         }
 
@@ -162,7 +157,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 _inputSourceComponent,
                 _playerMediatorComponent,
-                _movementStateMachine,
+                _entityStateMachine,
                 _movementBodyComponent,
                 _cameraTargetComponent,
                 _targetableNetworkEntityComponent,
@@ -171,14 +166,9 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Mutation
+        #region Entity State Mutation
 
-        public void ChangeMovementState(PlayerMovementState newState)
-        {
-            ChangeState(newState);
-        }
-
-        public void ChangeState(PlayerMovementState newState)
+        public void ChangeState(PlayerEntityState newState)
         {
             PreviousState = CurrentState;
             CurrentState = newState;
@@ -186,11 +176,11 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Presentation
+        #region Entity State Presentation
 
         private void OnCurrentStateChanged()
         {
-            NotifyMovementStateChanged();
+            NotifyEntityStateChanged();
         }
 
         private void OnFacingDirectionChanged()
@@ -198,10 +188,10 @@ namespace ProjectCore.TechnicalPrototype
             NotifyFacingDirectionChanged();
         }
 
-        private void NotifyMovementStateChanged()
+        private void NotifyEntityStateChanged()
         {
             _playerMediatorComponent.Notify(
-                new PlayerMovementStateChangedPayload(this, CurrentState, PreviousState));
+                new PlayerEntityStateChangedPayload(this, CurrentState, PreviousState));
         }
 
         private void NotifyFacingDirectionChanged()

@@ -1,6 +1,6 @@
 namespace ProjectCore.TechnicalPrototype
 {
-    public enum PlayerMovementState : byte
+    public enum PlayerEntityState : byte
     {
         Idle = 0,
         Locomotion = 1,

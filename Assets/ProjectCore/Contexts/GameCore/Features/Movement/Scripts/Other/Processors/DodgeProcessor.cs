@@ -9,13 +9,13 @@ namespace ProjectCore.GameCore
         where TStatePayload : struct, ILocomotionPayload
     {
         private readonly IMovementBodyVelocityMutator _movementBodyVelocityMutator;
-        private readonly IMovementStateTimerAccessor _movementStateTimerAccessor;
+        private readonly IEntityStateTimerAccessor _movementStateTimerAccessor;
         private readonly DodgeMovementConfig _dodgeMovementConfig;
         private readonly TStateType _locomotionMovementState;
 
         public DodgeProcessor(
             IMovementBodyVelocityMutator movementBodyVelocityMutator,
-            IMovementStateTimerAccessor movementStateTimerAccessor,
+            IEntityStateTimerAccessor movementStateTimerAccessor,
             DodgeMovementConfig dodgeMovementConfig,
             TStateType locomotionMovementState)
         {

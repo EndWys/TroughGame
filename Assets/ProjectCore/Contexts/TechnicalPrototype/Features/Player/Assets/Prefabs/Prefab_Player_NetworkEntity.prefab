@@ -243,6 +243,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerNetworkEntityInstaller
   _networkEntity: {fileID: 8489854188152957200}
   _playerMediatorComponent: {fileID: 930001003}
+  _inputSource: {fileID: 930001002}
+  _movementBody: {fileID: 7885406040919925618}
 --- !u!114 &8489854188152957200
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -257,7 +259,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerNetworkEntityComponent
   _inputSourceComponent: {fileID: 930001002}
   _playerMediatorComponent: {fileID: 930001003}
-  _movementStateMachine: {fileID: 3893509649565096512}
+  _entityStateMachine: {fileID: 3893509649565096512}
   _movementBodyComponent: {fileID: 7885406040919925618}
   _cameraTargetComponent: {fileID: 930001001}
   _targetableNetworkEntityComponent: {fileID: 3994379520493875385}
@@ -395,7 +397,6 @@ MonoBehaviour:
   _idleState: {fileID: 964983221566649931}
   _locomotionState: {fileID: 964983221566649929}
   _dodgeState: {fileID: 964983221566649930}
-  _inputSource: {fileID: 930001002}
 --- !u!114 &964983221566649931
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -421,7 +422,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.LocomotionState
   _locomotionMovementConfig: {fileID: 11400000, guid: fbdd22e21efcc03479e35cd0748b2b88, type: 2}
-  _movementBody: {fileID: 7885406040919925618}
 --- !u!114 &964983221566649930
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -434,5 +434,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ca219746e2a4d82950a9eae687e1e7b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.DodgeState
-  _movementBody: {fileID: 7885406040919925618}
   _dodgeMovementConfig: {fileID: 11400000, guid: 7b064509350d44c5a34d122b4e0f3a26, type: 2}

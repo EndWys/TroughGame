@@ -4,7 +4,9 @@ using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
-    public sealed class PlayerInputSourceComponent : BaseEntityInputSourceComponent<PlayerInputFrameData>
+    public sealed class PlayerInputSourceComponent :
+        BaseEntityInputSourceComponent<PlayerInputFrameData>,
+        IPlayerInputAccessor
     {
         private IInputBufferController _inputBufferController;
         private PlayerInputFrameData _currentInput;
@@ -16,19 +18,27 @@ namespace ProjectCore.TechnicalPrototype
             _inputBufferController = inputBufferController;
         }
 
+        public PlayerInputFrameData Input => _hasInput ? _currentInput : default;
+
         public override bool TryGetInput(out PlayerInputFrameData input)
         {
             input = _currentInput;
             return _hasInput;
         }
 
-        public override void Init()
+        protected override void OnInitialize()
         {
             _currentInput = default;
             _hasInput = false;
         }
 
-        public override void NetworkTick()
+        protected override void OnResetLocalRuntime()
+        {
+            _currentInput = default;
+            _hasInput = false;
+        }
+
+        protected override void OnNetworkTick()
         {
             if (!ParentNetworkBehaviour.GetInput(out PlayerInputData input))
             {

@@ -1,6 +1,6 @@
 namespace ProjectCore.GameCore
 {
-    public interface IMovementStateTimerAccessor
+    public interface IEntityStateTimerAccessor
     {
         bool IsStateTimerFinished { get; }
     }

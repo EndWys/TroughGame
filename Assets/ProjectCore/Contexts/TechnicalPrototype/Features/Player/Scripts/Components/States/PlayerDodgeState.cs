@@ -1,33 +1,33 @@
 using System;
 using System.Collections.Generic;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "ProjectCore.TechnicalPrototype", sourceAssembly: "ProjectCore.Runtime", sourceClassName: "DodgeState")]
-    public sealed class PlayerDodgeState : BaseMovementState<PlayerMovementState, PlayerMovementPayload>
+    public sealed class PlayerDodgeState : BaseEntityState<PlayerEntityState, PlayerEntityPayload>
     {
-        [SerializeField] private TransformMovementBodyComponent _movementBody;
         [SerializeField] private DodgeMovementConfig _dodgeMovementConfig;
 
         private IInputBufferController _inputBufferController;
-        private IMovementStateTimerMutator _movementStateTimerMutator;
+        private IEntityStateTimerMutator _entityStateTimerMutator;
 
         [Inject]
         private void Construct(
             IInputBufferController inputBufferController,
-            IMovementStateTimerMutator movementStateTimerMutator)
+            IEntityStateTimerMutator entityStateTimerMutator)
         {
             _inputBufferController = inputBufferController;
-            _movementStateTimerMutator = movementStateTimerMutator;
+            _entityStateTimerMutator = entityStateTimerMutator;
         }
 
         public override void Enter()
         {
             if (_inputBufferController == null ||
-                _movementStateTimerMutator == null ||
+                _entityStateTimerMutator == null ||
                 _dodgeMovementConfig == null)
             {
                 throw new InvalidOperationException(
@@ -39,31 +39,26 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Dodge state entered without a pending Dodge command.");
             }
 
-            _movementStateTimerMutator.StartStateTimer(_dodgeMovementConfig.DurationSeconds);
+            _entityStateTimerMutator.StartStateTimer(_dodgeMovementConfig.DurationSeconds);
         }
 
         public override void Exit()
         {
             _inputBufferController?.EndAction();
-            _movementStateTimerMutator?.StopStateTimer();
+            _entityStateTimerMutator?.StopStateTimer();
         }
 
-        protected override IReadOnlyList<IMovementStateProcessor<PlayerMovementState, PlayerMovementPayload>>
-            CreateMovementProcessors()
+        protected override IReadOnlyList<IStateProcessor<PlayerEntityState, PlayerEntityPayload>>
+            CreateProcessors()
         {
-            if (_movementBody == null)
-            {
-                throw new InvalidOperationException("Dodge state requires a movement body reference.");
-            }
-
             if (_inputBufferController == null)
             {
                 throw new InvalidOperationException("Dodge state requires an input command controller.");
             }
 
-            if (_movementStateTimerMutator == null)
+            if (_entityStateTimerMutator == null)
             {
-                throw new InvalidOperationException("Dodge state requires movement state timing.");
+                throw new InvalidOperationException("Dodge state requires entity state timing.");
             }
 
             if (_dodgeMovementConfig == null)
@@ -74,16 +69,14 @@ namespace ProjectCore.TechnicalPrototype
 
             MovementConfigValidation.ValidateDodge(_dodgeMovementConfig);
 
-            return new IMovementStateProcessor<PlayerMovementState, PlayerMovementPayload>[]
+            return new IStateProcessor<PlayerEntityState, PlayerEntityPayload>[]
             {
-                new DodgeProcessor<PlayerMovementState, PlayerMovementPayload>(
-                    movementBodyVelocityMutator: _movementBody,
-                    movementStateTimerAccessor: _movementStateTimerMutator,
-                    dodgeMovementConfig: _dodgeMovementConfig,
-                    locomotionMovementState: PlayerMovementState.Locomotion),
+                CreateProcessor<DodgeProcessor<PlayerEntityState, PlayerEntityPayload>>(
+                    _dodgeMovementConfig,
+                    PlayerEntityState.Locomotion),
             };
         }
 
-        protected override PlayerMovementState FallbackState => PlayerMovementState.Dodge;
+        protected override PlayerEntityState FallbackState => PlayerEntityState.Dodge;
     }
 }

@@ -56,9 +56,9 @@ public void StopDash()                                                  // mutat
 
 ```csharp
 [Networked, OnChangedRender(nameof(OnCurrentStateChanged))]
-public PlayerMovementState CurrentState { get; private set; }
+public PlayerEntityState CurrentState { get; private set; }
 
-private void OnCurrentStateChanged() => NotifyMovementStateChanged();
+private void OnCurrentStateChanged() => NotifyEntityStateChanged();
 ```
 
 - `OnChangedRender` runs in the render phase and not for the initial value: also call

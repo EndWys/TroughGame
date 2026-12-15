@@ -43,7 +43,7 @@ namespace ProjectCore.TechnicalPrototype
             context.Value(
                 StateChannel,
                 "Action Timer",
-                GetTimerStatus(_playerNetworkEntity.MovementStateTimer));
+                GetTimerStatus(_playerNetworkEntity.EntityStateTimer));
         }
 
         private void DrawMovement(DebugVisualizationContextAdapter context, Vector3 bodyPosition)

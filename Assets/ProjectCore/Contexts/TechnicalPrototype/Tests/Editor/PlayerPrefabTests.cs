@@ -42,11 +42,12 @@ namespace ProjectCore.TechnicalPrototype
 
             SerializedObject playerEntity = new(prefab.GetComponent<PlayerNetworkEntityComponent>());
             Assert.That(playerEntity.FindProperty("_inputSourceComponent").objectReferenceValue, Is.Not.Null);
+            Assert.That(playerEntity.FindProperty("_movementStateMachine"), Is.Null);
             Assert.That(
                 playerEntity.FindProperty("_playerMediatorComponent")
                     .objectReferenceValue,
                 Is.Not.Null);
-            Assert.That(playerEntity.FindProperty("_movementStateMachine").objectReferenceValue, Is.Not.Null);
+            Assert.That(playerEntity.FindProperty("_entityStateMachine").objectReferenceValue, Is.Not.Null);
             Assert.That(
                 playerEntity.FindProperty("_movementBodyComponent")
                     .objectReferenceValue,
@@ -55,6 +56,14 @@ namespace ProjectCore.TechnicalPrototype
                 playerEntity.FindProperty("_cameraTargetComponent")
                     .objectReferenceValue,
                 Is.Not.Null);
+
+            SerializedObject installer = new(prefab.GetComponent<PlayerNetworkEntityInstaller>());
+            Assert.That(
+                installer.FindProperty("_inputSource").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<PlayerInputSourceComponent>()));
+            Assert.That(
+                installer.FindProperty("_movementBody").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<TransformMovementBodyComponent>()));
 
             SerializedObject playerMediator = new(prefab.GetComponent<PlayerMediatorComponent>());
             Assert.That(
@@ -85,13 +94,16 @@ namespace ProjectCore.TechnicalPrototype
             Transform movement = prefab.transform.Find("Movement");
 
             Assert.That(movement, Is.Not.Null);
-            Assert.That(movement.GetComponent<PlayerMovementStateMachine>(), Is.Not.Null);
+            Assert.That(movement.GetComponent<PlayerEntityStateMachine>(), Is.Not.Null);
             Assert.That(movement.GetComponent<PlayerIdleState>(), Is.Not.Null);
             Assert.That(movement.GetComponent<PlayerLocomotionState>(), Is.Not.Null);
             Assert.That(movement.GetComponent<PlayerDodgeState>(), Is.Not.Null);
 
-            SerializedObject movementStateMachine = new(movement.GetComponent<PlayerMovementStateMachine>());
-            Assert.That(movementStateMachine.FindProperty("_idleState").objectReferenceValue, Is.Not.Null);
+            SerializedObject entityStateMachine = new(movement.GetComponent<PlayerEntityStateMachine>());
+            Assert.That(entityStateMachine.FindProperty("_idleState").objectReferenceValue, Is.Not.Null);
+            Assert.That(entityStateMachine.FindProperty("_locomotionState").objectReferenceValue, Is.Not.Null);
+            Assert.That(entityStateMachine.FindProperty("_dodgeState").objectReferenceValue, Is.Not.Null);
+            Assert.That(entityStateMachine.FindProperty("_inputSource"), Is.Null);
 
             TransformMovementBodyComponent movementBody =
                 prefab.GetComponent<TransformMovementBodyComponent>();
@@ -127,9 +139,9 @@ namespace ProjectCore.TechnicalPrototype
                 locomotionState.FindProperty("_locomotionMovementConfig")
                     .objectReferenceValue,
                 Is.Not.Null);
-            Assert.That(locomotionState.FindProperty("_movementBody").objectReferenceValue, Is.Not.Null);
+            Assert.That(locomotionState.FindProperty("_movementBody"), Is.Null);
             SerializedObject dodgeState = new(movement.GetComponent<PlayerDodgeState>());
-            Assert.That(dodgeState.FindProperty("_movementBody").objectReferenceValue, Is.Not.Null);
+            Assert.That(dodgeState.FindProperty("_movementBody"), Is.Null);
             Assert.That(dodgeState.FindProperty("_dodgeMovementConfig").objectReferenceValue, Is.Not.Null);
         }
 

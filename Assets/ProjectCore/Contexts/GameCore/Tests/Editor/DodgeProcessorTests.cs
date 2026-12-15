@@ -159,7 +159,7 @@ namespace ProjectCore.GameCore
         }
 
         private sealed class TestMovementStateTimerAccessor :
-            IMovementStateTimerAccessor
+            IEntityStateTimerAccessor
         {
             public bool IsStateTimerFinished { get; set; }
         }

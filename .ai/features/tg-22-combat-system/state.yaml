@@ -1,0 +1,62 @@
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-22-combat-system
+
+mode: automatic
+task_class: XL
+mode_authorization: 'Ответ разработчика в AskUserQuestion: режим automatic, класс XL, ID tg-22 (после «Запустить workflow»).'
+checkpoints: []
+git:
+  branch: feature/tg-22-combat-system
+  base: 94ac4eeba14d538677b95071a17ec84b5714a955
+rework:
+  round: 0
+
+stage: review
+status: in_progress
+current_subtask: FEAT-001
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 15.12.2026: «Принимаю, но стоит учитывать рефакторинг…»; requirements.md ред. 1 + DEC-003; Notion не перечитывался.'
+  planning:
+    status: agent_passed
+    source: feature-plan.md (18 подзадач FEAT-001..018, 8 milestone MS-1..MS-8); самопроверка: каждый RQ-001..014 и AC-001..016 упомянут в плане; порядок строгий.
+  manual_check:
+    status: pending
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks:
+  FEAT-001:
+    architecture: {status: accepted, source: 'Ответ разработчика 15.12.2026: «Принять с L1»; объём lifecycle L1 (D5), сужение плана по architecture.md'}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'повторный прогон координатора'}
+      - {name: 'EditMode GameCore/TechnicalPrototype/Template', status: passed, source: 'отчёт implementer: 83/83, 31/31, 39/39'}
+      - {name: 'PlayMode PlayerEntityStatePlayModeTests', status: passed, source: 'отчёт implementer: 3/3'}
+      - {name: 'PlayMode ApplicationStartupPlayModeTests', status: passed, source: 'повторный прогон координатора (у implementer не завершился за 600 с)'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        FEAT-001-REV-001: {summary: 'Порядок членов: protected override перед public в 4 файлах', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-002: {summary: 'BaseEntityStateMachine ограничивает TState базой BaseProcessorsBasedMonoBehaviourState, а не BaseEntityState', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-003: {summary: 'Роль имени NetworkEntityComponentLifecycleProcessor и остатки movementStateTimerAccessor в DodgeProcessor/DashProcessor', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-004: {summary: 'Нет автотеста despawn без hasState и Unregister(entity, id)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-005: {summary: 'Устаревшая строка в new-network-entity.md и m_EditorClassIdentifier в prefab', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 замечаний'
+    verification: {status: pending}
+
+next_action:
+  owner: agent
+  description: Локальный коммит FEAT-001, затем verification (агентский плейтест CASE-001..004).
+  authorization: 'Automatic: mode_authorization 15.12.2026; AGENTS Git: коммит после ревью без открытых P0-P2 и проходящих проверок.'

@@ -1,8 +1,10 @@
 # Network State Machines
 
-Reference: TechnicalPrototype `PlayerMovementStateMachine`
-(`BaseMovementStateMachine` → `BaseNetworkEntityStateMachine`), `EnemyBehaviourStateMachine`,
-`EnemyMovementStateMachine`.
+Reference: TechnicalPrototype `PlayerEntityStateMachine`
+(`BaseEntityStateMachine` → `BaseNetworkEntityStateMachine`); states derive from
+`BaseEntityState` and create processors through `IClassFactory`. Enemy machines
+(`EnemyBehaviourStateMachine`, `EnemyMovementStateMachine`) still use the older bases until
+they move to the same entity state machine.
 
 ## Shape
 
@@ -35,5 +37,8 @@ Reference: TechnicalPrototype `PlayerMovementStateMachine`
 
 - Use `GameCore` `BaseNetworkStateMachine`: an unused legacy base that keeps the state
   on the machine and marks every peer as simulated.
+- Store re-entry or restore in fields ("restart requested", "already entered"): derive
+  them from networked data (for example an execution counter in a networked model) and make
+  states idempotent for local runtime such as velocity.
 - Keep counters, cached targets or "already did it" flags in plain fields of states or
   the machine.
