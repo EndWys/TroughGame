@@ -91,7 +91,8 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
 
 ## Tools
 
-- `./Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests.
+- `./Tools/AI/validate-unity.ps1`: connected-Editor compilation and scoped EditMode/PlayMode tests. One run
+  at a time; a test run over 300 s is treated as a hung Editor.
 - `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
 - `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
 - `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected

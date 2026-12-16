@@ -12,7 +12,10 @@ param(
     [ValidateRange(1, 3600)]
     [int]$TimeoutSeconds = 600,
 
-    [string]$UnityCliPath
+    [string]$UnityCliPath,
+
+    # Unity project to validate; defaults to the project this script lives in.
+    [string]$ProjectRoot
 )
 
 Set-StrictMode -Version Latest
@@ -24,7 +27,9 @@ if ($Filter -and $Filter.Contains('|')) {
     throw "-Filter accepts one test name or prefix; '|' alternatives are not supported. Run validate-unity once per filter."
 }
 
-$projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$projectRoot = if ($ProjectRoot) { [System.IO.Path]::GetFullPath($ProjectRoot) } else { [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) }
+# A test run that is still going after this long has hung in every recorded case (normal runs take about a minute).
+$testTimeoutSeconds = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 300 }
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
 }
@@ -187,14 +192,14 @@ function Wait-ForRecompile {
     do {
         Start-Sleep -Seconds 1
         $statusCommand = Invoke-PipelineCommand -Label 'recompile-status' -CommandArguments @('script recompile_status')
-        if ($statusCommand.ExitCode -ne 0) { continue }
+        # A failed result can arrive with a non-zero exit code, so read the payload before judging the call.
 
         $payload = Get-PipelinePayload -Envelope $statusCommand.Envelope
         $statusValue = [string](Get-PropertyValue -Object $payload -Name 'status')
         if ((Get-PropertyValue -Object $payload -Name 'failed') -eq $true -or (Get-PropertyValue -Object $payload -Name 'compilationFailed') -eq $true -or $statusValue -eq 'failed') {
             return [pscustomobject]@{ Outcome = 'failed'; Payload = $payload }
         }
-        if ($statusValue -in @('completed', 'up_to_date', 'idle')) {
+        if ($statusCommand.ExitCode -eq 0 -and $statusValue -in @('completed', 'up_to_date', 'idle')) {
             return [pscustomobject]@{ Outcome = 'passed'; Payload = $payload }
         }
     }
@@ -209,8 +214,7 @@ function Wait-ForTests {
     do {
         Start-Sleep -Seconds 1
         $statusCommand = Invoke-PipelineCommand -Label 'test-status' -CommandArguments @('test status')
-        if ($statusCommand.ExitCode -ne 0) { continue }
-
+        # 'test status' exits non-zero when a test failed and still returns the result on stdout.
         $payload = Get-PipelinePayload -Envelope $statusCommand.Envelope
         $statusValue = [string](Get-PropertyValue -Object $payload -Name 'status')
         if ($statusValue -in @('running', 'queued', 'starting')) { continue }
@@ -226,6 +230,8 @@ function Wait-ForTests {
             if ($success -eq $false -or ($failedCount -is [ValueType] -and [int]$failedCount -gt 0)) {
                 return [pscustomobject]@{ Outcome = 'failed'; Payload = $payload }
             }
+            # A non-zero exit never counts as success.
+            if ($statusCommand.ExitCode -ne 0) { return [pscustomobject]@{ Outcome = 'not_completed'; Payload = $payload } }
             $passedCount = Get-PropertyValue -Object $payload -Name 'passed'
             if ($null -eq $passedCount) {
                 $passedCount = Get-PropertyValue -Object (Get-PropertyValue -Object $payload -Name 'summary') -Name 'passed'
@@ -235,7 +241,7 @@ function Wait-ForTests {
             }
             return [pscustomobject]@{ Outcome = 'not_completed'; Payload = $payload }
         }
-        if ($statusValue -in @('no_tests', 'cancelled', 'timeout')) {
+        if ($statusValue -in @('no_tests', 'cancelled', 'timeout', 'error')) {
             return [pscustomobject]@{ Outcome = 'not_completed'; Payload = $payload }
         }
     }
@@ -270,6 +276,21 @@ if ($Mode -eq 'Diagnose') {
     Write-ValidationResult -Status 'available' -ExitCode 0 -Message 'Connected Unity Editor and Pipeline are available.' -ResolvedMode 'connected_editor'
 }
 
+# One validation at a time per project: two test runs in one Editor hang it. The handle is released when
+# this process ends, also when it is killed.
+$lockDirectory = Join-Path $projectRoot '.ai/evidence'
+New-Item -ItemType Directory -Path $lockDirectory -Force | Out-Null
+try { $script:validationLock = [System.IO.File]::Open((Join-Path $lockDirectory 'validate-unity.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
+catch [System.IO.IOException] {
+    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Another validate-unity run is in progress for this project. Wait for it to finish; do not start a second one.' -ResolvedMode 'connected_editor'
+}
+# A run whose script was stopped keeps going inside the Editor.
+$previousTests = Invoke-PipelineCommand -Label 'previous-test-status' -CommandArguments @('test status')
+$previousStatus = [string](Get-PropertyValue -Object (Get-PipelinePayload -Envelope $previousTests.Envelope) -Name 'status')
+if ($previousStatus -in @('running', 'queued', 'starting')) {
+    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "The Editor is still running an earlier test run (status '$previousStatus'). Wait for it; if it does not finish, restart the Editor." -ResolvedMode 'connected_editor'
+}
+
 $autotick = Invoke-PipelineCommand -Label 'set-autotick' -CommandArguments @('editor set_auto_tick', '--enabled', 'true')
 if ($autotick.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Could not enable Pipeline auto-tick for the connected Editor.' -ResolvedMode 'connected_editor'
@@ -277,6 +298,11 @@ if ($autotick.ExitCode -ne 0) {
 
 $recompileCommand = Invoke-PipelineCommand -Label 'recompile' -CommandArguments @('script recompile')
 if ($recompileCommand.ExitCode -ne 0) {
+    # Compile errors left from an earlier attempt come back here as a failed result, not as a rejection.
+    $recompilePayload = Get-PipelinePayload -Envelope $recompileCommand.Envelope
+    if ([string](Get-PropertyValue -Object $recompilePayload -Name 'status') -eq 'failed') {
+        Write-ValidationResult -Status 'failed' -ExitCode 6 -Message 'Connected Editor compilation failed.' -ResolvedMode 'connected_editor' -Details $recompilePayload
+    }
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor did not accept the recompile command.' -ResolvedMode 'connected_editor'
 }
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -293,7 +319,7 @@ if ($Mode -eq 'Compile') {
 }
 
 $testMode = if ($Mode -eq 'PlayMode') { 'playmode' } else { 'editor' }
-$testArguments = @('test run', '--mode', $testMode, '--async-tests', 'true', '--timeout', $TimeoutSeconds)
+$testArguments = @('test run', '--mode', $testMode, '--async-tests', 'true', '--timeout', $testTimeoutSeconds)
 if (-not [string]::IsNullOrWhiteSpace($Filter)) {
     $testArguments += @('--filter', $Filter, '--filter-type', 'TestName')
 }
@@ -303,9 +329,12 @@ if ($testRun.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor did not accept the test run.' -ResolvedMode $testMode
 }
 
-$testResult = Wait-ForTests -Deadline (Get-Date).AddSeconds($TimeoutSeconds)
+$testResult = Wait-ForTests -Deadline (Get-Date).AddSeconds($testTimeoutSeconds)
 if ($testResult.Outcome -eq 'failed') {
     Write-ValidationResult -Status 'failed' -ExitCode 8 -Message "Connected Editor $testMode tests failed." -ResolvedMode $testMode -Details $testResult.Payload
+}
+if ($testResult.Outcome -eq 'timeout') {
+    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not finish within $testTimeoutSeconds s. The Editor is likely hung: do not start another run; restart the Editor." -ResolvedMode $testMode
 }
 if ($testResult.Outcome -ne 'passed') {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not complete." -ResolvedMode $testMode -Details $testResult.Payload

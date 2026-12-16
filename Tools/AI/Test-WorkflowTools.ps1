@@ -29,34 +29,59 @@ try {
 $command = "$($args[1]) $($args[2])"
 $scenario = $env:TROUGH_WORKFLOW_TEST_SCENARIO
 if ($command -eq 'script recompile' -and $scenario -eq 'reject') { [Console]::Error.WriteLine('error: rejected'); exit 6 }
+if ($command -eq 'script recompile' -and $scenario -eq 'standing-compile-error') { @{ status = 'failed' } | ConvertTo-Json -Compress; [Console]::Error.WriteLine('error: compilation failed'); exit 6 }
+$exitCode = 0
+$started = Join-Path $PSScriptRoot 'test-run-started'
+if ($command -eq 'test run') { Set-Content -LiteralPath $started -Value '1' }
 $payload = switch ($command) {
     'editor status' { @{ status = 'ready' } }
-    'script recompile_status' { @{ status = 'completed'; failed = $false; compilationFailed = $false } }
+    'script recompile_status' {
+        if ($scenario -eq 'compile-failed-exit') { $exitCode = 6; @{ status = 'completed'; failed = $true; compilationFailed = $true } }
+        else { @{ status = 'completed'; failed = $false; compilationFailed = $false } }
+    }
     'test status' {
-        if ($scenario -eq 'empty') { @{ status = 'completed' } }
+        if ($scenario -eq 'busy' -or ($scenario -eq 'hung' -and (Test-Path -LiteralPath $started))) { @{ status = 'running' } }
+        elseif ($scenario -eq 'run-error' -and (Test-Path -LiteralPath $started)) { $exitCode = 6; [Console]::Error.WriteLine('error: Tests did not complete'); @{ status = 'error'; message = 'Tests did not complete' } }
+        elseif ($scenario -eq 'empty') { @{ status = 'completed' } }
+        # The real CLI exits 6 when a test failed and still prints the result.
+        elseif ($scenario -eq 'failed-exit') { $exitCode = 6; [Console]::Error.WriteLine('error: 1 of 2 tests failed'); @{ status = 'completed'; summary = @{ passed = 1; failed = 1 } } }
         elseif ($scenario -eq 'failed') { @{ status = 'completed'; summary = @{ passed = 1; failed = 1 } } }
         else { @{ status = 'completed'; summary = @{ passed = 2; failed = 0 } } }
     }
     default { @{ status = 'accepted' } }
 }
 $payload | ConvertTo-Json -Compress -Depth 8
-exit 0
+exit $exitCode
 '@
     $fakeCli = Join-Path $testRoot 'fake-cli.cmd'
     Set-Content -LiteralPath $fakeCli -Value ('@powershell -NoProfile -ExecutionPolicy Bypass -File "' + $cliScript + '" %*') -Encoding ascii
     foreach ($case in @(
         @{ Scenario = 'pass'; Status = 'passed'; Exit = 0 },
-        @{ Scenario = 'reject'; Status = 'not_completed'; Exit = 6 },
+        @{ Scenario = 'reject'; Status = 'not_completed'; Exit = 6; Message = 'did not accept the recompile' },
         @{ Scenario = 'empty'; Status = 'not_completed'; Exit = 6 },
-        @{ Scenario = 'failed'; Status = 'failed'; Exit = 8 }
+        @{ Scenario = 'failed'; Status = 'failed'; Exit = 8 },
+        @{ Scenario = 'failed-exit'; Status = 'failed'; Exit = 8 },
+        @{ Scenario = 'compile-failed-exit'; Status = 'failed'; Exit = 6; Message = 'compilation failed' },
+        @{ Scenario = 'standing-compile-error'; Status = 'failed'; Exit = 6; Message = 'compilation failed' },
+        @{ Scenario = 'run-error'; Status = 'not_completed'; Exit = 6; Message = 'tests did not complete'; Detail = 'Tests did not complete' },
+        @{ Scenario = 'busy'; Status = 'not_completed'; Exit = 6; Message = 'still running an earlier test run' },
+        @{ Scenario = 'hung'; Status = 'not_completed'; Exit = 6; Message = 'did not finish within' }
     )) {
+        Remove-Item -LiteralPath (Join-Path $testRoot 'test-run-started') -ErrorAction SilentlyContinue
         $env:TROUGH_WORKFLOW_TEST_SCENARIO = $case.Scenario
         $validation = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '5')
         try { $result = $validation.Output | ConvertFrom-Json }
         catch { throw "Invalid validation JSON for $($case.Scenario) (exit $($validation.ExitCode)): $($validation.Output)" }
         Assert-True ($validation.ExitCode -eq $case.Exit -and $result.status -eq $case.Status) "Validation scenario failed: $($case.Scenario)"
+        if ($case.ContainsKey('Message')) { Assert-True ($result.message -match $case.Message) "Validation scenario gave another reason: $($case.Scenario): $($result.message)" }
+        if ($case.ContainsKey('Detail')) { Assert-True ($result.details.message -eq $case.Detail) "Validation scenario lost the run error: $($case.Scenario)" }
     }
-    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure).'
+    $env:TROUGH_WORKFLOW_TEST_SCENARIO = 'pass'
+    $lock = [IO.File]::Open((Join-Path $fixtureRoot '.ai/evidence/validate-unity.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    try { $second = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '5') }
+    finally { $lock.Dispose() }
+    Assert-True ($second.ExitCode -eq 6 -and $second.Output -match 'Another validate-unity run') 'A second concurrent validation was not refused.'
+    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/concurrent).'
 }
 finally {
     if ($null -eq $previousScenario) { Remove-Item Env:TROUGH_WORKFLOW_TEST_SCENARIO -ErrorAction SilentlyContinue }
