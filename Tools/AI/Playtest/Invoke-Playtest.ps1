@@ -460,7 +460,11 @@ if ($Network) {
     }
     else {
         $start = Invoke-Pipeline -Name 'editor.playmode start_scenario' -Arguments @()
-        if ($start.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not start: $($start.Error)" }
+        if ($start.ExitCode -ne 0) {
+            # A failed start may still have entered Play Mode (it was stopped before this step), so stop it.
+            [void](Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @())
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not start: $($start.Error)"
+        }
     }
     $script:enteredPlayMode = -not $keepSession
     $script:playModeStopped = $keepSession
