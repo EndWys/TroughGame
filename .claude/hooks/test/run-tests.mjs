@@ -343,7 +343,29 @@ milestones:
         CASE-01: {status: agent_passed, input_level: I1, evidence: .ai/evidence/playtest/x}
 `);
 const ms = (from, to) => { if (!MILESTONE.includes(from)) throw new Error(`fixture text not found: ${from}`); return MILESTONE.replace(from, to); };
+const mod = (base, ...pairs) => pairs.reduce((t, [from, to]) => { if (!t.includes(from)) throw new Error(`fixture text not found: ${from}`); return t.replace(from, to); }, base);
+const FEAT2_DONE = '  FEAT-02:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}';
+// MS-02 at review while MS-01 has not passed its verification.
+const SECOND = mod(MILESTONE,
+  ['stage: verification', 'stage: review'],
+  ['current_milestone: MS-01', 'current_milestone: MS-02'],
+  ['milestones:\n', '  FEAT-03:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}\nmilestones:\n'],
+  ['next_action:', '  MS-02:\n    subtasks: [FEAT-03]\n    review: {status: pending, round: 0}\n    verification: {status: pending}\nnext_action:']);
+// A failed playtest reopens one subtask and resets the milestone gates.
+const REOPENED = mod(MILESTONE,
+  ['stage: verification', 'stage: implementation'],
+  ['current_subtask: null\ncurrent_milestone: MS-01', 'current_subtask: FEAT-02\ncurrent_milestone: null'],
+  [FEAT2_DONE, FEAT2_DONE.replace('complete', 'in_progress')],
+  ['      status: agent_passed\n      round: 1', '      status: pending\n      round: 1']);
+const warnCases = [
+  ['class S with 2 subtasks warns', mod(MILESTONE, ['task_class: M', 'task_class: S']), /plans up to 1/],
+  ['class M with 4 subtasks warns', mod(MILESTONE,
+    ['  FEAT-02:\n', '  FEAT-04:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}\n  FEAT-05:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}\n  FEAT-02:\n'],
+    ['subtasks: [FEAT-01, FEAT-02]', 'subtasks: [FEAT-01, FEAT-02, FEAT-04, FEAT-05]']), /plans up to 3/],
+];
 const stateCases = [
+  ['milestone gate waits for the earlier milestone', SECOND, /milestones\.MS-01\.verification/],
+  ['reopened subtask with reset milestone gates', REOPENED, null],
   ['valid milestone state', MILESTONE, null],
   ['milestone review before implementation', ms('  FEAT-02:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}', '  FEAT-02:\n    architecture: {status: agent_passed}\n    implementation: {status: in_progress}'), /implementation is not done: FEAT-02/],
   ['subtask outside every milestone', ms('subtasks: [FEAT-01, FEAT-02]', 'subtasks: [FEAT-01]'), /not listed in any milestone/],
@@ -397,6 +419,10 @@ for (const [desc, text, want, folder = 'demo'] of stateCases) {
     && y.subtasks['FEAT-01'].checks[1].name === 'validate-unity' && y.subtasks['FEAT-01'].checks[0].status === 'passed';
   if (!ok) { stateFail++; console.log(`FAIL state (parser shapes): ${JSON.stringify(y.subtasks['FEAT-01'].checks)}`); }
 }
+for (const [desc, text, want] of warnCases) {
+  const { warnings } = checkStateText(text, { folder: 'demo' });
+  if (!warnings.some((w) => want.test(w))) { stateFail++; console.log(`FAIL state warning (${desc}): ${warnings.join(' | ') || 'no warnings'}`); }
+}
 const stateCheck = (p) => ({ hook_event_name: 'PostToolUse', tool_name: 'Edit', cwd: ROOT, tool_input: { file_path: p } });
 stateful.push(
   ['state-check blocks an invalid state edit', { f1: 'schema_version: 2\nworkflow: unity-feature-development-v2\nfeature: f1\nmode: auto\n' },
@@ -430,6 +456,6 @@ for (const [desc, feats, h, input, want] of stateful) {
 }
 for (const d of [ROOT, SPIKE_REPO, NO_REPO]) fs.rmSync(d, { recursive: true, force: true });
 fail += stateFail;
-const total = cases.length + stateful.length + stateCases.length + 1;
+const total = cases.length + stateful.length + stateCases.length + warnCases.length + 1;
 console.log(fail ? `${fail}/${total} hook and state cases failed` : `All ${total} hook and state cases passed`);
 process.exit(fail ? 1 : 0);

@@ -7,8 +7,9 @@ argument-hint: "[PR number or branch]"
 
 # Pull Request Review
 
-A separate process from the subtask review. The subtask review checks one change
-before its commit; this review checks the whole branch as it will enter `main`. Both
+A separate process from the milestone review. The milestone review checks one
+milestone's change set before the PR; this review checks the whole branch as it will
+enter `main`. Both
 apply the [Review Standard](../../../docs/ai-workflow/review-standard.md).
 
 ## Dispatch

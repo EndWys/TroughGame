@@ -64,12 +64,14 @@ next_action:
 #   review: {status: pending, round: 0}
 #   verification: {status: pending}
 #   checks: []            # milestone-level checks (PlayMode tests)
-#   base_commit, commit   # before the first subtask; review fixes
-# A subtask verified before milestones existed keeps its own review and verification.
-#   review.findings.<ID>: summary, severity (P0-P3), decision (pending | fix | reject |
-#       defer), solution, status (open | fixed | rejected | deferred), source
+#   base_commit, commit   # base_commit: HEAD before the first subtask (review base);
+#                         # commit: the commit of the review fixes
+#   review.findings.<MS-ID>-REV-<n>: summary, severity (P0-P3), decision (pending | fix |
+#       reject | defer), solution, status (open | fixed | rejected | deferred), source
 #   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
 #       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
 #       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# A subtask verified before milestones existed (own review and verification keys) keeps
+# them with finding IDs <FEAT-ID>-REV-<n> and the old rules.
 # rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
 #       status (open | fixed | confirmed | split), affected checks

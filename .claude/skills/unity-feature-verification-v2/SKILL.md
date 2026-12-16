@@ -4,7 +4,7 @@ description: Verify one reviewed TroughGame milestone: split its cases between t
 disable-model-invocation: true
 ---
 
-# Subtask Verification V2
+# Milestone Verification V2
 
 Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
 adds only the verification stage specifics. Editor control happens only through the
@@ -141,6 +141,7 @@ The coordinator does not stop here: it runs the agent cases and the available
 automated checks (EditMode/PlayMode tests through `./Tools/AI/validate-unity.ps1`),
 records actual statuses including `unavailable`, and collects developer cases for
 `manual_check`. A passing test marks a case `agent_passed` only when it exercises that
-case's expected behavior. `agent_failed` returns the affected subtask to implementation (at most
+case's expected behavior. `agent_failed` reopens the affected subtask's implementation and resets the
+milestone's `review` and `verification` to `pending` (coordinator, Milestone Rework; at most
 2 attempts, then a mandatory stop). Never present agent results as the developer
 playtest.

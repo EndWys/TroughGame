@@ -419,6 +419,7 @@ export function validateState(s, { folder } = {}) {
     }
   };
   if (BUILD_STAGES.includes(s.stage)) needClosed(Math.max(msIds.indexOf(milestoneOf(String(cur))), 0));
+  if (GATE_STAGES.includes(s.stage) && !empty(curMs) && msIds.includes(String(curMs))) needClosed(msIds.indexOf(String(curMs)));
   if (stageIdx > STAGES.indexOf('verification')) needClosed(msIds.length);
   if (DONE.includes(rs('acceptance'))) {
     const waiting = allCases.filter(([, c]) => c.status === 'pending_developer').map(([k]) => k);

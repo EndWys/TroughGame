@@ -94,7 +94,7 @@ decision; there is no plan-update stage.
 | `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue; XL: the first architecture of each milestone stops |
 | `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
 | `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
-| `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation |
+| `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
 | `manual_check` | this skill | — | **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
 | `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | coverage summary, then developer decision |
 | `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and a separate explicit "yes" |
@@ -102,6 +102,14 @@ decision; there is no plan-update stage.
 
 Developer remarks after the final developer playtest go to
 [unity-feature-rework](../unity-feature-rework/SKILL.md).
+
+### Milestone Rework
+
+When `agent_failed` or a fix of a review finding changes code of a milestone's subtask,
+set that subtask's `implementation` back to `in_progress` and the milestone's `review`
+and `verification` to `pending` (keep findings and case results as history). After the
+fix and the light checks the milestone is reviewed and verified again; the review base
+stays the milestone's `base_commit`. In Automatic the attempt limits below still count.
 
 ### Mandatory Stops in Automatic
 
