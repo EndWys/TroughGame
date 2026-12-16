@@ -296,6 +296,13 @@ if ($CompileOnly) {
     for ($index = 0; $index -lt $scenarioFiles.Count; $index++) {
         $file = $scenarioFiles[$index]
         $compile = Invoke-ScenarioCompile -File $file -CombinedPath (Join-Path $runDirectory "compile-$($index + 1).cs")
+        # Only compiler diagnostics mean the scenario is wrong.
+        if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
+        }
+        if ($compile.ExitCode -ne 0 -and -not (Get-Prop $compile.Payload 'diagnostics')) {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The compile check failed without compiler diagnostics: $($compile.Error) Nothing ran."
+        }
         $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($file); compiles = ($compile.ExitCode -eq 0)
             error = $(if ($compile.ExitCode -ne 0) { $compile.Error } else { $null }); diagnostics = $(if ($compile.ExitCode -ne 0) { Get-Prop $compile.Payload 'diagnostics' } else { $null }) }
     }

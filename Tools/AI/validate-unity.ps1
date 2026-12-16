@@ -95,18 +95,27 @@ function Read-PassedChecks {
     return $checks
 }
 
-# Remembers a pass for the content it ran on; a failure forgets the earlier pass.
+function Write-PassedChecks {
+    param([hashtable]$Checks)
+
+    New-Item -ItemType Directory -Path (Split-Path $passedPath) -Force | Out-Null
+    Set-Content -LiteralPath $passedPath -Value ($Checks | ConvertTo-Json -Depth 4) -Encoding utf8
+}
+
+# Remembers a pass for the content it ran on. A failure forgets every stored pass: other checks of the
+# same content may include the failed test or compilation.
 function Save-CheckOutcome {
     param([string]$Status)
 
     if (-not $script:recordOutcome -or $Status -notin @('passed', 'failed')) { return }
-    $checks = Read-PassedChecks
-    if ($Status -eq 'failed') { $checks.Remove($checkKey) }
-    elseif ($script:fingerprint -and $script:fingerprint -eq (Get-SourceFingerprint)) {
-        $checks[$checkKey] = [ordered]@{ fingerprint = $script:fingerprint; result = $resultPath; recorded_at = (Get-Date).ToUniversalTime().ToString('o') }
+    if ($Status -eq 'failed') {
+        Write-PassedChecks -Checks @{}
     }
-    New-Item -ItemType Directory -Path (Split-Path $passedPath) -Force | Out-Null
-    Set-Content -LiteralPath $passedPath -Value ($checks | ConvertTo-Json -Depth 4) -Encoding utf8
+    elseif ($script:fingerprint -and $script:fingerprint -eq (Get-SourceFingerprint)) {
+        $checks = Read-PassedChecks
+        $checks[$checkKey] = [ordered]@{ fingerprint = $script:fingerprint; result = $resultPath; recorded_at = (Get-Date).ToUniversalTime().ToString('o') }
+        Write-PassedChecks -Checks $checks
+    }
 }
 
 # The console result stays short: no command log, and of the test results only those that did not pass.
@@ -354,6 +363,12 @@ if ($Mode -ne 'Diagnose') {
         if ($earlier -and $earlier.fingerprint -eq $script:fingerprint) {
             Write-ValidationResult -Status 'passed' -ExitCode 0 -ResolvedMode 'reused' -Details ([pscustomobject]@{ reused_result = $earlier.result }) -Message "Reused: this check already passed at $($earlier.recorded_at) on identical Assets/, Packages/ and ProjectSettings/. Nothing ran; use -Force to run it again."
         }
+    }
+    # A run is starting: until it passes, nothing is reusable for this check, also when it hangs or is killed.
+    $checks = Read-PassedChecks
+    if ($checks.ContainsKey($checkKey)) {
+        $checks.Remove($checkKey)
+        Write-PassedChecks -Checks $checks
     }
 }
 

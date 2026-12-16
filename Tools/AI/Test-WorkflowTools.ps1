@@ -105,6 +105,11 @@ exit $exitCode
     Assert-Run 'new file' 'pass' $false
     Assert-Run 'forced run that fails' 'failed' $false 8 @('-Force')
     Assert-Run 'after a failure' 'pass' $false
+    Assert-Run 'forced run that hangs' 'hung' $false 6 @('-Force')
+    Assert-Run 'after an unfinished run' 'pass' $false
+    Assert-Run 'another check' 'pass' $false 0 @('-Filter', 'Some.Tests')
+    Assert-Run 'other filter fails' 'failed' $false 8 @('-Filter', 'Other.Tests')
+    Assert-Run 'earlier pass after a failure elsewhere' 'pass' $false
     Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/concurrent/reuse).'
 }
 finally {

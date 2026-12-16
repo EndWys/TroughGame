@@ -94,7 +94,7 @@ Run `validate-unity.ps1` as one foreground call with a 600000 ms tool timeout; d
 it in the background or poll it. It prints a short result; the full one is in
 `evidence.result`. A check that already passed on identical `Assets/`, `Packages/` and
 `ProjectSettings/` is reported as reused; pass `-Force` only when something outside them
-changed.
+changed (not available to `unity-playtester`, which accepts the reused result).
 
 Run when relevant (forward slashes work in both PowerShell and Git Bash):
 
