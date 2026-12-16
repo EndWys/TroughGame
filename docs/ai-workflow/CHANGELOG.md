@@ -1,5 +1,18 @@
 # Workflow Version History
 
+## PlayMode Runs That Did Not Finish — 2026-12-16
+
+- `validate-unity.ps1` reads the result of `test status` and `recompile_status` also when the
+  CLI exits non-zero. A failed test made the CLI exit 6 and the script waited 600 s for a
+  result it already had, then reported `not_completed` without the failing tests.
+- A second concurrent run, or a test run still going in the Editor, is refused at once.
+- The default test wait is 300 s instead of 600 s; on expiry the message asks to restart
+  the Editor.
+- New `-ProjectRoot` parameter.
+- Reason: in the combat FEAT-002 run about 33 of 44 minutes went into runs that did not
+  finish: one hid three failed tests, then two overlapping runs hung the Editor (the
+  overlap as the cause of the hang is likely, not proven).
+
 ## Shared Network Session — 2026-12-16
 
 - `Invoke-Playtest.ps1 -Network` accepts several scenario files and runs them in one MPPM
