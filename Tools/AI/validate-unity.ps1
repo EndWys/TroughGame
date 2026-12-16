@@ -15,7 +15,10 @@ param(
     [string]$UnityCliPath,
 
     # Unity project to validate; defaults to the project this script lives in.
-    [string]$ProjectRoot
+    [string]$ProjectRoot,
+
+    # Run the check even when it already passed on identical Assets/, Packages/ and ProjectSettings/.
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -43,6 +46,79 @@ New-Item -ItemType Directory -Path $runDirectory -Force | Out-Null
 $resultPath = Join-Path $runDirectory 'result.json'
 $script:resolvedUnityCliPath = $null
 $script:commandRecords = [System.Collections.Generic.List[object]]::new()
+$passedPath = Join-Path $projectRoot '.ai/evidence/validate-unity.passed.json'
+$checkKey = "$Mode|$Filter"
+$script:fingerprint = $null
+$script:recordOutcome = $false
+
+# Content hash of Assets/, Packages/ and ProjectSettings/ as blob ids, so that committing the same
+# content does not change it. $null (no git, unreadable path) means nothing is reused.
+function Get-SourceFingerprint {
+    $previousPreference = $ErrorActionPreference
+    $previousEncoding = [Console]::OutputEncoding
+    $ErrorActionPreference = 'Continue'
+    try {
+        [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+        $git = @('-c', "safe.directory=$($projectRoot -replace '\\','/')", '-c', 'core.quotepath=off', '-C', $projectRoot)
+        $paths = @('Assets', 'Packages', 'ProjectSettings')
+        $files = [System.Collections.Generic.SortedDictionary[string,string]]::new([System.StringComparer]::Ordinal)
+        $indexed = @(& git @git ls-files -s -- @paths 2>$null)
+        if ($LASTEXITCODE -ne 0 -or $indexed.Count -eq 0) { return $null }
+        foreach ($line in $indexed) {
+            $parts = $line -split "`t", 2
+            $files[$parts[1]] = ($parts[0] -split ' ')[1]
+        }
+        foreach ($path in @(& git @git ls-files -d -- @paths 2>$null)) { [void]$files.Remove($path) }
+        $changed = @(& git @git ls-files -m -o --exclude-standard -- @paths 2>$null | Sort-Object -Unique)
+        $present = @($changed | Where-Object { Test-Path -LiteralPath (Join-Path $projectRoot $_) -PathType Leaf })
+        for ($start = 0; $start -lt $present.Count; $start += 50) {
+            $chunk = @($present[$start..([Math]::Min($start + 49, $present.Count - 1))])
+            $hashes = @(& git @git hash-object -- @chunk 2>$null)
+            if ($LASTEXITCODE -ne 0 -or $hashes.Count -ne $chunk.Count) { return $null }
+            for ($i = 0; $i -lt $chunk.Count; $i++) { $files[$chunk[$i]] = $hashes[$i] }
+        }
+        $text = ($files.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join "`n"
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        return [System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($text))) -replace '-', ''
+    }
+    catch { return $null }
+    finally {
+        [Console]::OutputEncoding = $previousEncoding
+        $ErrorActionPreference = $previousPreference
+    }
+}
+
+function Read-PassedChecks {
+    $checks = @{}
+    $stored = Read-JsonFile -Path $passedPath
+    if ($null -ne $stored) { foreach ($property in $stored.PSObject.Properties) { $checks[$property.Name] = $property.Value } }
+    return $checks
+}
+
+# Remembers a pass for the content it ran on; a failure forgets the earlier pass.
+function Save-CheckOutcome {
+    param([string]$Status)
+
+    if (-not $script:recordOutcome -or $Status -notin @('passed', 'failed')) { return }
+    $checks = Read-PassedChecks
+    if ($Status -eq 'failed') { $checks.Remove($checkKey) }
+    elseif ($script:fingerprint -and $script:fingerprint -eq (Get-SourceFingerprint)) {
+        $checks[$checkKey] = [ordered]@{ fingerprint = $script:fingerprint; result = $resultPath; recorded_at = (Get-Date).ToUniversalTime().ToString('o') }
+    }
+    New-Item -ItemType Directory -Path (Split-Path $passedPath) -Force | Out-Null
+    Set-Content -LiteralPath $passedPath -Value ($checks | ConvertTo-Json -Depth 4) -Encoding utf8
+}
+
+# The console result stays short: no command log, and of the test results only those that did not pass.
+function Get-ShortDetails {
+    param([AllowNull()][object]$Details)
+
+    if ($null -eq $Details -or $Details.PSObject.Properties.Name -notcontains 'results') { return $Details }
+    $short = [ordered]@{}
+    foreach ($property in $Details.PSObject.Properties) { $short[$property.Name] = $property.Value }
+    $short['results'] = @($Details.results | Where-Object { $_.status -ne 'Passed' } | Select-Object -First 20)
+    return $short
+}
 
 function Write-ValidationResult {
     param(
@@ -74,9 +150,19 @@ function Write-ValidationResult {
         recorded_at = (Get-Date).ToUniversalTime().ToString('o')
     }
 
-    $json = $result | ConvertTo-Json -Depth 10
-    Set-Content -LiteralPath $resultPath -Value $json -Encoding utf8
-    Write-Output $json
+    Set-Content -LiteralPath $resultPath -Value ($result | ConvertTo-Json -Depth 10) -Encoding utf8
+    Save-CheckOutcome -Status $Status
+    $short = [ordered]@{
+        schema_version = 2
+        status = $Status
+        requested_mode = $Mode
+        resolved_mode = $ResolvedMode
+        exit_code = $ExitCode
+        message = $Message
+        details = Get-ShortDetails -Details $Details
+        evidence = $result.evidence
+    }
+    Write-Output ($short | ConvertTo-Json -Depth 10)
     exit $ExitCode
 }
 
@@ -261,6 +347,16 @@ if ($null -eq $script:resolvedUnityCliPath) {
     Write-ValidationResult -Status 'not_available' -ExitCode 4 -Message 'Unity CLI was not found. Set -UnityCliPath, TROUGHGAME_UNITY_CLI_PATH, or add the Unity CLI executable to PATH.'
 }
 
+if ($Mode -ne 'Diagnose') {
+    $script:fingerprint = Get-SourceFingerprint
+    if ($script:fingerprint -and -not $Force) {
+        $earlier = (Read-PassedChecks)[$checkKey]
+        if ($earlier -and $earlier.fingerprint -eq $script:fingerprint) {
+            Write-ValidationResult -Status 'passed' -ExitCode 0 -ResolvedMode 'reused' -Details ([pscustomobject]@{ reused_result = $earlier.result }) -Message "Reused: this check already passed at $($earlier.recorded_at) on identical Assets/, Packages/ and ProjectSettings/. Nothing ran; use -Force to run it again."
+        }
+    }
+}
+
 $pipelineStatus = Invoke-PipelineCommand -Label 'pipeline-editor-status' -CommandArguments @('editor status')
 if ($pipelineStatus.ExitCode -ne 0) {
     $cliError = Get-FirstCliError -Envelope $pipelineStatus.Envelope
@@ -284,6 +380,7 @@ try { $script:validationLock = [System.IO.File]::Open((Join-Path $lockDirectory 
 catch [System.IO.IOException] {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Another validate-unity run is in progress for this project. Wait for it to finish; do not start a second one.' -ResolvedMode 'connected_editor'
 }
+$script:recordOutcome = $true
 # A run whose script was stopped keeps going inside the Editor.
 $previousTests = Invoke-PipelineCommand -Label 'previous-test-status' -CommandArguments @('test status')
 $previousStatus = [string](Get-PropertyValue -Object (Get-PipelinePayload -Envelope $previousTests.Envelope) -Name 'status')

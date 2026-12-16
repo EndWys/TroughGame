@@ -81,7 +81,31 @@ exit $exitCode
     try { $second = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '5') }
     finally { $lock.Dispose() }
     Assert-True ($second.ExitCode -eq 6 -and $second.Output -match 'Another validate-unity run') 'A second concurrent validation was not refused.'
-    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/concurrent).'
+    # Reuse of a passed check needs a git project.
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'Assets') -Force | Out-Null
+    $source = Join-Path $fixtureRoot 'Assets/Code.cs'
+    Set-Content -LiteralPath $source -Value 'one'
+    function Invoke-Git { $ErrorActionPreference = 'Continue'; & git -C $fixtureRoot -c core.autocrlf=true -c user.name=fixture -c user.email=fixture@localhost @args 2>&1 | Out-Null }
+    Invoke-Git init
+    Invoke-Git add Assets
+    function Assert-Run {
+        param([string]$Step, [string]$Scenario, [bool]$Reused, [int]$Exit = 0, [string[]]$Extra = @())
+        Remove-Item -LiteralPath (Join-Path $testRoot 'test-run-started') -ErrorAction SilentlyContinue
+        $env:TROUGH_WORKFLOW_TEST_SCENARIO = $Scenario
+        $run = Invoke-Fixture 'validate-unity.ps1' (@('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '5') + $Extra)
+        Assert-True ($run.ExitCode -eq $Exit -and (($run.Output | ConvertFrom-Json).message -match '^Reused:') -eq $Reused) "Reuse step failed: $Step (exit $($run.ExitCode)): $($run.Output)"
+    }
+    Assert-Run 'first run' 'pass' $false
+    Assert-Run 'unchanged project' 'pass' $true
+    Invoke-Git commit -m one
+    Assert-Run 'same content committed' 'pass' $true
+    Set-Content -LiteralPath $source -Value 'two'
+    Assert-Run 'changed file' 'pass' $false
+    Set-Content -LiteralPath (Join-Path $fixtureRoot 'Assets/New.cs') -Value 'new'
+    Assert-Run 'new file' 'pass' $false
+    Assert-Run 'forced run that fails' 'failed' $false 8 @('-Force')
+    Assert-Run 'after a failure' 'pass' $false
+    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/concurrent/reuse).'
 }
 finally {
     if ($null -eq $previousScenario) { Remove-Item Env:TROUGH_WORKFLOW_TEST_SCENARIO -ErrorAction SilentlyContinue }
