@@ -35,6 +35,8 @@ results:
 
 subtasks:
   FEAT-002:
+    base_commit: 4181d1e
+    commit: 04e80c1
     architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура XL в MS-1, принятие разработчика в Automatic не требуется'}
     implementation:
       status: complete
