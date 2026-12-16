@@ -6,6 +6,7 @@ mode: automatic
 task_class: XL
 mode_authorization: 'Ответ разработчика в AskUserQuestion: режим automatic, класс XL, ID tg-22 (после «Запустить workflow»).'
 checkpoints:
+  - 'DEC-004: склеенные кадры NorthWest заменить до завершения прототипа.'
   - 'Миграция на обновлённый процесс завершена; FEAT-003 начинать только по команде разработчика (запрос 16.12.2026).'
   - 'XL: developer playtest после каждого milestone (правило координатора).'
 git:
@@ -14,10 +15,10 @@ git:
 rework:
   round: 0
 
-stage: verification
-status: waiting_for_approval
-current_subtask: FEAT-002
-current_milestone: MS-01
+stage: implementation
+status: in_progress
+current_subtask: FEAT-003
+current_milestone: MS-02
 
 results:
   requirements:
@@ -99,8 +100,15 @@ subtasks:
         FEAT-001-REV-005: {summary: 'Устаревшая строка в new-network-entity.md и m_EditorClassIdentifier в prefab', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
       network_review: 'focus network: 0 замечаний'
   FEAT-003:
-    architecture: {status: pending}
-    implementation: {status: pending}
+    base_commit: 9c4d0eb
+    # результаты spike только в ветке spike/tg-27-feat-003-animations (e9b0d09); в ветке фичи — записи
+    architecture: {status: accepted, source: 'Ответ разработчика 16.12.2026: «Принимаю»; предложения по двум открытым вопросам (trail отдельным слоем в клипе; вырез фона спрайтов врага в FEAT-013) — да'}
+    implementation: {status: complete, source: 'Ответ разработчика 16.12.2026: «Подходят»; DEC-005'}
+    checks:
+      - {name: 'ступни пилота на уровне Idle, нет потерянных пикселей ниже бёдер', status: passed, source: 'отчёт Generate-PilotFrames.cs'}
+      - {name: 'клип: ключи и длина 0,60 с; импорт кадров как у Idle SE', status: passed, source: 'отчёт Generate-PilotFrames.cs и Editor'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор, 0 errors'}
+      - {name: 'validate-unity Compile', status: not_run, source: 'в Assets нет изменений C#'}
   FEAT-004:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -139,6 +147,7 @@ milestones:
     subtasks: [FEAT-003, FEAT-004, FEAT-006]
     review: {status: pending, round: 0}
     verification: {status: pending}
+    base_commit: 9c4d0eb
   MS-03:
     subtasks: [FEAT-008, FEAT-009, FEAT-011]
     review: {status: pending, round: 0}
@@ -154,4 +163,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'По команде начать FEAT-003 (spike анимаций, первый в MS-02).'
+  description: 'FEAT-003 закрыт. Начать architecture FEAT-004 после сброса недельного лимита (израсходовано 96 %) или по команде раньше.'
