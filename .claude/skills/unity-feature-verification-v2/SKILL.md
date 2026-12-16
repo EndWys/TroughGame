@@ -42,9 +42,9 @@ case only to confirm what the agent already verified.
    "count is readable at a glance"), not only what to see. For intermediate milestones
    existing debug visualization or logs are valid: name the signal and where to look,
    after checking that it exists. With no observation available, report the gap.
-3. Run the agent playtest (below) for the agent cases. `agent_failed` returns the
-   milestone to implementation of the affected subtask; Manual: present the failing case with its evidence and
-   the developer decides. Never diagnose or fix here.
+3. Run the agent playtest (below) for the agent cases. `agent_failed` reopens the
+   affected subtask (coordinator, Milestone Rework); Manual: present the failing case
+   with its evidence and the developer decides. Never diagnose or fix here.
 4. Record developer cases as `pending_developer`. They are played once at the end of
    the feature: Automatic at `manual_check`, Manual at the start of `acceptance`. A
    developer checkpoint in `checkpoints` (or an XL milestone) moves them earlier.
