@@ -19,6 +19,7 @@ rework:
 stage: requirements
 status: in_progress
 current_subtask: null
+current_milestone: null
 
 results:
   requirements:
@@ -35,6 +36,7 @@ results:
     status: pending
 
 subtasks: {}
+milestones: {}
 
 next_action:
   owner: agent
@@ -55,10 +57,15 @@ next_action:
 # subtasks.<FEAT-ID>, one per planned subtask:
 #   architecture: {status: pending}
 #   implementation: {status: pending}
-#   review: {status: pending, round: 0}
-#   verification: {status: pending}
 #   checks: []            # name, status (passed | failed | not_run | unavailable), source
 #   base_commit, commit   # actual commits, when known
+# milestones.<MS-ID>, one per planned milestone; every subtask belongs to one:
+#   subtasks: [FEAT-01, FEAT-02]
+#   review: {status: pending, round: 0}
+#   verification: {status: pending}
+#   checks: []            # milestone-level checks (PlayMode tests)
+#   base_commit, commit   # before the first subtask; review fixes
+# A subtask verified before milestones existed keeps its own review and verification.
 #   review.findings.<ID>: summary, severity (P0-P3), decision (pending | fix | reject |
 #       defer), solution, status (open | fixed | rejected | deferred), source
 #   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status

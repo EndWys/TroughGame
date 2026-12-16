@@ -169,6 +169,11 @@ export function parseYaml(text) {
 export const STAGES = ['requirements', 'planning', 'architecture', 'implementation', 'review',
   'verification', 'manual_check', 'acceptance', 'notion_finalization', 'retrospective', 'complete'];
 const SUBTASK_STAGES = ['architecture', 'implementation', 'review', 'verification'];
+const BUILD_STAGES = ['architecture', 'implementation']; // per subtask
+const GATE_STAGES = ['review', 'verification']; // per milestone (per subtask only in older records)
+const MS = /^MS-\d{2,}$/;
+// [subtasks, milestones] per task class; exceeding needs the developer's accepted reason.
+const LIMITS = { S: [1, 1], M: [3, 1], L: [6, 2], XL: [12, 5] };
 const OVERALL = ['in_progress', 'waiting_for_approval', 'blocked', 'complete'];
 const RESULT = ['pending', 'in_progress', 'waiting_for_approval', 'blocked', 'complete',
   'agent_passed', 'agent_failed', 'pending_developer', 'accepted', 'not_applicable'];
@@ -263,88 +268,158 @@ export function validateState(s, { folder } = {}) {
   }
   if (s.stage === 'complete' && s.status !== 'complete') err('status: stage is complete but status is not');
 
-  // subtasks
+  // subtasks and milestones
   const subtasks = s.subtasks ?? {};
   if (!isMap(subtasks)) err('subtasks: must be a mapping of FEAT-* IDs');
   const ids = isMap(subtasks) ? Object.keys(subtasks) : [];
-  if (s.task_class === 'S' && ids.length > 1) warn(`subtasks: class S plans one subtask, found ${ids.length}`);
+  const milestones = s.milestones ?? {};
+  if (!isMap(milestones)) err('milestones: must be a mapping of MS-* IDs');
+  const msIds = isMap(milestones) ? Object.keys(milestones).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [];
+  // Records from before milestones carry review and verification on the subtask itself.
+  const ownGates = (id) => GATE_STAGES.every((st) => subtasks[id]?.[st] !== undefined);
+  const members = (m) => (Array.isArray(milestones[m]?.subtasks) ? milestones[m].subtasks.map(String) : []);
+  const milestoneOf = (id) => msIds.find((m) => members(m).includes(id));
+  const limit = LIMITS[s.task_class];
+  if (limit && ids.length > limit[0]) warn(`subtasks: class ${s.task_class} plans up to ${limit[0]}, found ${ids.length}`);
+  if (limit && msIds.length > limit[1]) warn(`milestones: class ${s.task_class} plans up to ${limit[1]}, found ${msIds.length}`);
   if (stageIdx > STAGES.indexOf('planning') && ids.length === 0) err(`subtasks: stage ${s.stage} but no planned subtasks are recorded`);
+
   const cur = s.current_subtask;
-  if (SUBTASK_STAGES.includes(s.stage)) {
+  const curMs = s.current_milestone;
+  const ownGateStage = GATE_STAGES.includes(s.stage) && !empty(cur) && ids.includes(String(cur)) && ownGates(String(cur));
+  if (BUILD_STAGES.includes(s.stage) || (GATE_STAGES.includes(s.stage) && empty(curMs))) {
     if (empty(cur)) err(`current_subtask: required at stage ${s.stage}`);
     else if (!ids.includes(String(cur))) err(`current_subtask: "${cur}" is not in subtasks`);
+    else if (GATE_STAGES.includes(s.stage) && !ownGateStage) err(`current_milestone: required at stage ${s.stage}`);
+  } else if (GATE_STAGES.includes(s.stage) && !msIds.includes(String(curMs))) {
+    err(`current_milestone: "${curMs}" is not in milestones`);
   }
+
   const allCases = [];
+  const expectedFor = (st) => (manualGate(st) ? 'accepted (manual mode)' : 'done');
+  function checkList(at, t) {
+    if (t.checks === undefined) return;
+    if (!Array.isArray(t.checks)) { err(`${at}.checks: must be a list`); return; }
+    t.checks.forEach((c, i) => {
+      if (!isMap(c) || empty(c.name)) { err(`${at}.checks[${i}]: needs name and status`); return; }
+      oneOf(`${at}.checks[${c.name}].status`, c.status, CHECK);
+    });
+  }
+  function checkReview(at, id, review) {
+    if (!isMap(review)) return;
+    if (review.round !== undefined && !(Number.isInteger(review.round) && review.round >= 0)) err(`${at}.review.round: must be a non-negative integer`);
+    if (s.mode === 'automatic' && review.round > 2) err(`${at}.review.round: ${review.round} rounds; automatic allows at most 2 (mandatory stop)`);
+    const findings = review.findings ?? {};
+    if (!isMap(findings)) { err(`${at}.review.findings: must be a mapping`); return; }
+    for (const [fid, f] of Object.entries(findings)) {
+      const fa = `${at}.review.findings.${fid}`;
+      if (!fid.startsWith(`${id}-REV-`)) err(`${fa}: ID must start with ${id}-REV-`);
+      if (!isMap(f)) { err(`${fa}: must be a mapping`); continue; }
+      oneOf(`${fa}.severity`, f.severity, SEVERITY);
+      if (f.decision !== undefined) oneOf(`${fa}.decision`, f.decision, DECISION);
+      oneOf(`${fa}.status`, f.status, FINDING);
+      if (DONE.includes(review.status) && f.status === 'open' && ['P0', 'P1', 'P2'].includes(f.severity)) {
+        err(`${fa}: open ${f.severity} while review is "${review.status}"`);
+      }
+    }
+  }
+  function checkVerification(at, id, ver) {
+    if (!isMap(ver) || ver.cases === undefined) return;
+    if (!isMap(ver.cases)) { err(`${at}.verification.cases: must be a mapping`); return; }
+    for (const [cid, c] of Object.entries(ver.cases)) {
+      const ca = `${at}.verification.cases.${cid}`;
+      if (!/^CASE-\d{2,}$/.test(cid)) err(`${ca}: ID must look like CASE-01`);
+      if (!isMap(c)) { err(`${ca}: must be a mapping`); continue; }
+      oneOf(`${ca}.status`, c.status, CASE);
+      if (c.owner !== undefined) oneOf(`${ca}.owner`, c.owner, CASE_OWNER);
+      if (c.owner === 'agent' && c.status === 'pending_developer') err(`${ca}: pending_developer on an agent case; hand it to the developer with owner: developer`);
+      if (c.status === 'agent_passed') {
+        if (!INPUT.includes(c.input_level)) err(`${ca}: agent_passed needs input_level I1 | I2 | I3`);
+        if (empty(c.evidence)) err(`${ca}: agent_passed needs an evidence path`);
+      }
+      if (['agent_failed', 'inconclusive'].includes(c.status) && empty(c.evidence)) err(`${ca}: ${c.status} needs an evidence path`);
+      if (['passed', 'failed'].includes(c.status) && empty(c.source)) err(`${ca}: ${c.status} needs the developer's result as source`);
+      allCases.push([`${id}.${cid}`, c]);
+    }
+    if (DONE.includes(ver.status)) {
+      // agent cases close with agent_passed; developer cases (feel, keyboard/mouse UI, visuals; owner missing
+      // means developer) are passed by the developer or wait for the final developer playtest.
+      const open = Object.entries(ver.cases).filter(([, c]) => isMap(c) && (c.owner === 'agent'
+        ? !['agent_passed', 'passed'].includes(c.status)
+        : !['passed', 'pending_developer'].includes(c.status))).map(([k]) => k);
+      if (open.length) err(`${at}.verification: "${ver.status}" while cases are open: ${open.join(', ')}`);
+    }
+  }
+
   for (const id of ids) {
     const t = subtasks[id]; const at = `subtasks.${id}`;
     if (!FEAT.test(id)) err(`${at}: ID must look like FEAT-01`);
     if (!isMap(t)) { err(`${at}: must be a mapping`); continue; }
+    const stages = ownGates(id) ? SUBTASK_STAGES : BUILD_STAGES;
     for (const st of SUBTASK_STAGES) {
-      if (t[st] === undefined) { err(`${at}.${st}: missing`); continue; }
+      if (t[st] === undefined) { if (stages.includes(st)) err(`${at}.${st}: missing`); continue; }
       checkResult(`${at}.${st}`, t[st]);
     }
+    if (!ownGates(id) && stageIdx > STAGES.indexOf('planning') && !milestoneOf(id)) err(`${at}: not listed in any milestone`);
     // order inside a subtask: a later stage cannot be done before an earlier one
-    for (let i = 1; i < SUBTASK_STAGES.length; i++) {
-      const prev = t[SUBTASK_STAGES[i - 1]]?.status; const now = t[SUBTASK_STAGES[i]]?.status;
-      if (DONE.includes(now) && now !== 'not_applicable' && !doneFor(SUBTASK_STAGES[i - 1]).includes(prev)) err(`${at}.${SUBTASK_STAGES[i]}: "${now}" while ${SUBTASK_STAGES[i - 1]} is "${prev}"`);
+    for (let i = 1; i < stages.length; i++) {
+      const prev = t[stages[i - 1]]?.status; const now = t[stages[i]]?.status;
+      if (DONE.includes(now) && now !== 'not_applicable' && !doneFor(stages[i - 1]).includes(prev)) err(`${at}.${stages[i]}: "${now}" while ${stages[i - 1]} is "${prev}"`);
     }
-    if (String(cur) === id && SUBTASK_STAGES.includes(s.stage)) {
-      const before = SUBTASK_STAGES.slice(0, SUBTASK_STAGES.indexOf(s.stage));
-      for (const st of before) if (!doneFor(st).includes(t[st]?.status)) err(`stage ${s.stage}: ${at}.${st} is "${t[st]?.status}", expected ${manualGate(st) ? 'accepted (manual mode)' : 'done'} first`);
-    }
-    if (t.checks !== undefined) {
-      if (!Array.isArray(t.checks)) err(`${at}.checks: must be a list`);
-      else t.checks.forEach((c, i) => {
-        if (!isMap(c) || empty(c.name)) { err(`${at}.checks[${i}]: needs name and status`); return; }
-        oneOf(`${at}.checks[${c.name}].status`, c.status, CHECK);
-      });
-    }
-    const review = t.review;
-    if (isMap(review)) {
-      if (review.round !== undefined && !(Number.isInteger(review.round) && review.round >= 0)) err(`${at}.review.round: must be a non-negative integer`);
-      if (s.mode === 'automatic' && review.round > 2) err(`${at}.review.round: ${review.round} rounds; automatic allows at most 2 (mandatory stop)`);
-      const findings = review.findings ?? {};
-      if (!isMap(findings)) err(`${at}.review.findings: must be a mapping`);
-      else for (const [fid, f] of Object.entries(findings)) {
-        const fa = `${at}.review.findings.${fid}`;
-        if (!fid.startsWith(`${id}-REV-`)) err(`${fa}: ID must start with ${id}-REV-`);
-        if (!isMap(f)) { err(`${fa}: must be a mapping`); continue; }
-        oneOf(`${fa}.severity`, f.severity, SEVERITY);
-        if (f.decision !== undefined) oneOf(`${fa}.decision`, f.decision, DECISION);
-        oneOf(`${fa}.status`, f.status, FINDING);
-        if (DONE.includes(review.status) && f.status === 'open' && ['P0', 'P1', 'P2'].includes(f.severity)) {
-          err(`${fa}: open ${f.severity} while review is "${review.status}"`);
-        }
+    if (String(cur) === id && (BUILD_STAGES.includes(s.stage) || ownGateStage)) {
+      for (const st of SUBTASK_STAGES.slice(0, SUBTASK_STAGES.indexOf(s.stage))) {
+        if (!doneFor(st).includes(t[st]?.status)) err(`stage ${s.stage}: ${at}.${st} is "${t[st]?.status}", expected ${expectedFor(st)} first`);
       }
     }
-    const ver = t.verification;
-    if (isMap(ver) && ver.cases !== undefined) {
-      if (!isMap(ver.cases)) err(`${at}.verification.cases: must be a mapping`);
-      else for (const [cid, c] of Object.entries(ver.cases)) {
-        const ca = `${at}.verification.cases.${cid}`;
-        if (!/^CASE-\d{2,}$/.test(cid)) err(`${ca}: ID must look like CASE-01`);
-        if (!isMap(c)) { err(`${ca}: must be a mapping`); continue; }
-        oneOf(`${ca}.status`, c.status, CASE);
-        if (c.owner !== undefined) oneOf(`${ca}.owner`, c.owner, CASE_OWNER);
-        if (c.owner === 'agent' && c.status === 'pending_developer') err(`${ca}: pending_developer on an agent case; hand it to the developer with owner: developer`);
-        if (c.status === 'agent_passed') {
-          if (!INPUT.includes(c.input_level)) err(`${ca}: agent_passed needs input_level I1 | I2 | I3`);
-          if (empty(c.evidence)) err(`${ca}: agent_passed needs an evidence path`);
-        }
-        if (['agent_failed', 'inconclusive'].includes(c.status) && empty(c.evidence)) err(`${ca}: ${c.status} needs an evidence path`);
-        if (['passed', 'failed'].includes(c.status) && empty(c.source)) err(`${ca}: ${c.status} needs the developer's result as source`);
-      }
-      if (DONE.includes(ver.status) && isMap(ver.cases)) {
-        // agent cases close with agent_passed; developer cases (feel, keyboard/mouse UI, visuals; owner missing
-        // means developer) are passed by the developer or wait for the final developer playtest.
-        const open = Object.entries(ver.cases).filter(([, c]) => isMap(c) && (c.owner === 'agent'
-          ? !['agent_passed', 'passed'].includes(c.status)
-          : !['passed', 'pending_developer'].includes(c.status))).map(([k]) => k);
-        if (open.length) err(`${at}.verification: "${ver.status}" while cases are open: ${open.join(', ')}`);
-      }
-      if (isMap(ver.cases)) for (const [cid, c] of Object.entries(ver.cases)) if (isMap(c)) allCases.push([`${id}.${cid}`, c]);
-    }
+    checkList(at, t);
+    checkReview(at, id, t.review);
+    checkVerification(at, id, t.verification);
   }
+
+  const listed = new Set();
+  for (const id of msIds) {
+    const m = milestones[id]; const at = `milestones.${id}`;
+    if (!MS.test(id)) err(`${at}: ID must look like MS-01`);
+    if (!isMap(m)) { err(`${at}: must be a mapping`); continue; }
+    if (members(id).length === 0) err(`${at}.subtasks: must list its FEAT-* IDs`);
+    for (const f of members(id)) {
+      if (!ids.includes(f)) err(`${at}.subtasks: "${f}" is not in subtasks`);
+      else if (listed.has(f)) err(`${at}.subtasks: "${f}" is already in another milestone`);
+      listed.add(f);
+    }
+    for (const st of GATE_STAGES) {
+      if (m[st] === undefined) { err(`${at}.${st}: missing`); continue; }
+      checkResult(`${at}.${st}`, m[st]);
+    }
+    if (DONE.includes(m.review?.status) && m.review.status !== 'not_applicable') {
+      const unbuilt = members(id).filter((f) => ids.includes(f) && !doneFor('implementation').includes(subtasks[f]?.implementation?.status));
+      if (unbuilt.length) err(`${at}.review: "${m.review.status}" while implementation is not done: ${unbuilt.join(', ')}`);
+    }
+    if (DONE.includes(m.verification?.status) && m.verification.status !== 'not_applicable' && !doneFor('review').includes(m.review?.status)) {
+      err(`${at}.verification: "${m.verification.status}" while review is "${m.review?.status}"`);
+    }
+    if (String(curMs) === id && GATE_STAGES.includes(s.stage)) {
+      for (const f of members(id)) {
+        for (const st of BUILD_STAGES) if (ids.includes(f) && !doneFor(st).includes(subtasks[f]?.[st]?.status)) err(`stage ${s.stage}: subtasks.${f}.${st} is "${subtasks[f]?.[st]?.status}", expected ${expectedFor(st)} first`);
+      }
+      if (s.stage === 'verification' && !doneFor('review').includes(m.review?.status)) err(`stage verification: ${at}.review is "${m.review?.status}", expected ${expectedFor('review')} first`);
+    }
+    checkList(at, m);
+    checkReview(at, id, m.review);
+    checkVerification(at, id, m.verification);
+  }
+
+  // a later milestone is built only after the earlier ones passed their gates
+  const needClosed = (upto) => {
+    for (const id of msIds.slice(0, upto)) {
+      for (const st of GATE_STAGES) {
+        const status = milestones[id]?.[st]?.status;
+        if (!doneFor(st).includes(status)) err(`stage ${s.stage}: milestones.${id}.${st} is "${status}", expected ${expectedFor(st)} first`);
+      }
+    }
+  };
+  if (BUILD_STAGES.includes(s.stage)) needClosed(Math.max(msIds.indexOf(milestoneOf(String(cur))), 0));
+  if (stageIdx > STAGES.indexOf('verification')) needClosed(msIds.length);
   if (DONE.includes(rs('acceptance'))) {
     const waiting = allCases.filter(([, c]) => c.status === 'pending_developer').map(([k]) => k);
     if (waiting.length) err(`results.acceptance: "${rs('acceptance')}" while cases wait for the developer playtest: ${waiting.join(', ')}`);

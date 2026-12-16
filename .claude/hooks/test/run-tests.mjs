@@ -319,7 +319,37 @@ const MANUAL = [
   ['      status: agent_passed\n      round: 1', '      status: accepted\n      source: x\n      round: 1'],
 ].reduce((t, [from, to]) => { if (!t.includes(from)) throw new Error(`fixture text not found: ${from}`); return t.replace(from, to); }, VALID);
 const sub = (from, to) => { if (!VALID.includes(from)) throw new Error(`fixture text not found: ${from}`); return VALID.replace(from, to); };
+// Current layout: review and verification belong to the milestone.
+const MILESTONE = VALID
+  .replace('current_subtask: FEAT-01\n', 'current_subtask: null\ncurrent_milestone: MS-01\n')
+  .replace(/subtasks:\n  FEAT-01:\n[\s\S]*?(?=next_action:)/, `subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed}
+    implementation: {status: complete}
+  FEAT-02:
+    architecture: {status: agent_passed}
+    implementation: {status: complete}
+milestones:
+  MS-01:
+    subtasks: [FEAT-01, FEAT-02]
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-01-REV-001: {severity: P2, decision: fix, status: fixed}
+    verification:
+      status: in_progress
+      cases:
+        CASE-01: {status: agent_passed, input_level: I1, evidence: .ai/evidence/playtest/x}
+`);
+const ms = (from, to) => { if (!MILESTONE.includes(from)) throw new Error(`fixture text not found: ${from}`); return MILESTONE.replace(from, to); };
 const stateCases = [
+  ['valid milestone state', MILESTONE, null],
+  ['milestone review before implementation', ms('  FEAT-02:\n    architecture: {status: agent_passed}\n    implementation: {status: complete}', '  FEAT-02:\n    architecture: {status: agent_passed}\n    implementation: {status: in_progress}'), /implementation is not done: FEAT-02/],
+  ['subtask outside every milestone', ms('subtasks: [FEAT-01, FEAT-02]', 'subtasks: [FEAT-01]'), /not listed in any milestone/],
+  ['milestone verification before review', ms('      status: agent_passed\n      round: 1', '      status: in_progress\n      round: 1'), /milestones\.MS-01\.review/],
+  ['bad milestone finding ID', ms('MS-01-REV-001:', 'FEAT-01-REV-001:'), /must start with MS-01-REV-/],
+  ['gate stage without milestone', ms('current_milestone: MS-01', 'current_milestone: null'), /current_subtask: required/],
   ['valid automatic state', VALID, null],
   ['folder mismatch', VALID, /does not match folder/, 'other'],
   ['bad mode', sub('mode: automatic', 'mode: auto'), /mode: "auto"/],

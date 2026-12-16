@@ -29,10 +29,14 @@ document: `.ai/features/<feature>/feature-plan.md` from the
    observable outcome, scope, related `RQ-*`/`AC-*`, justified dependencies and a
    short note on how its result can be checked (gameplay scenario, asset inspection or
    automated test). Prefer small coherent changes without fragmenting trivial edits;
-   do not split only by interfaces, DTOs or files. Cover every requirement and add no
-   mechanics outside the contract. Class S: exactly one subtask. Class XL: group the
-   subtasks into milestones `MS-*`, each with a result the developer can playtest; a
-   blocking design unknown becomes a spike subtask whose result is a decision.
+   do not split only by interfaces, DTOs or files. A subtask is a module with its own
+   observable outcome; parts that can only be checked together form one subtask. Cover
+   every requirement and add no mechanics outside the contract. Group the subtasks of
+   every class into milestones `MS-*`, each with a result the developer can playtest:
+   review and agent playtest run once per milestone. Keep within the coordinator's
+   subtask and milestone limits for the class; to exceed them, state why and ask the
+   developer. A blocking design unknown becomes a spike subtask whose result is a
+   decision.
 4. Resolve unknowns that change scope, ownership, feasibility or order before asking
    for acceptance; leave bounded design details to architecture. For each subtask
    explain the added logic, the operating concept, expected created/changed assets and
@@ -46,7 +50,7 @@ document: `.ai/features/<feature>/feature-plan.md` from the
    why.
 2. Each subtask before the table: purpose, concept of how it works, expected assets,
    key existing or proposed entities and their responsibilities. *(S: one short paragraph)*
-3. One plan table: `FEAT-ID`, observable outcome, covered `RQ/AC`, scope, dependencies
+3. One plan table: milestone, `FEAT-ID`, observable outcome, covered `RQ/AC`, scope, dependencies
    with reason, how to check; explicit order. *(S)*
 4. Blocking questions or material risks, if any. *(S)*
 5. The acceptance decision requested. *(S)*
