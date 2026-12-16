@@ -46,6 +46,8 @@ public sealed class Playtest
     private readonly List<string> _notes = new List<string>();
     private readonly List<string> _frames = new List<string>();
     private int _failed;
+    private int _expectedPlayers;
+    private NetworkRunner _startRunner;
     private VirtualPad _pad;
 
     public Playtest(string evidenceDirectory, string expectedScene, float timeoutSeconds)
@@ -120,14 +122,13 @@ public sealed class Playtest
         return ok;
     }
 
+    /// The batch driver restarts the MPPM session before the next scenario when this is false: a peer left, or
+    /// left and rejoined (a new runner).
+    private bool SessionIntact() =>
+        _startRunner != null && Runner == _startRunner && Runner.IsRunning && Runner.ActivePlayers.Count() >= _expectedPlayers;
+
     /// Network mode: applies the network profile, starts the host (main Editor) or, after the host
     /// signals, the client (virtual player) in the run's own room, and waits until both see 2 players.
-    private int _expectedPlayers;
-
-    /// The batch driver restarts the MPPM session before the next scenario when this is false (a peer left).
-    private bool SessionIntact() =>
-        _expectedPlayers > 0 && Runner != null && Runner.IsRunning && Runner.ActivePlayers.Count() >= _expectedPlayers;
-
     public async Task<bool> StartNetwork(int expectedPlayers = 2)
     {
         if (Role == "solo") { Check("start.network", false, "StartNetwork needs Invoke-Playtest.ps1 -Network"); return false; }
@@ -143,6 +144,7 @@ public sealed class Playtest
             int running = NetworkRunner.Instances.Count(r => r != null && r.IsRunning);
             Check("start.network", running == 1, $"role={Role} path={StartPath} runners={running} players={Runner.ActivePlayers.Count()} expected={expectedPlayers} profile={NetworkProfile}");
             if (running != 1) return false;
+            _startRunner = Runner;
             Signal("net.ready." + Role);
             return await WaitSignal("net.ready." + (IsHost ? "client" : "host"));
         }
@@ -178,6 +180,7 @@ public sealed class Playtest
         int runners = NetworkRunner.Instances.Count(r => r != null && r.IsRunning);
         Check("start.network", ok && runners == 1, $"role={Role} path={StartPath} runners={runners} stage={bootstrap.CurrentStage} players={(Runner != null && Runner.IsRunning ? Runner.ActivePlayers.Count() : 0)} expected={expectedPlayers} profile={NetworkProfile}");
         ok = ok && runners == 1;
+        if (ok) _startRunner = Runner;
         if (ok) { Signal("net.ready." + Role); ok = await WaitSignal("net.ready." + (IsHost ? "client" : "host")); }
         return ok;
     }

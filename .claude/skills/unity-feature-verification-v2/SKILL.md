@@ -99,7 +99,7 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   MPPM once per profile; the first scenario starts the Fusion session and the next ones
   reuse it, each with its own verdict and evidence. Scenarios therefore share game state:
   write each one so that it does not depend on what an earlier one left behind. After a
-  case that leaves or ends the session the driver restarts MPPM before the next one. A
+  case that leaves, rejoins or ends the session the driver restarts MPPM before the next one. A
   case that needs a fresh session for another reason runs as its own command. Start a
   new run only after a fix or for a re-run of the failed cases.
 - **Network profiles.** `ideal` (no simulation) by default. `standard` (`ideal` and `poor`:

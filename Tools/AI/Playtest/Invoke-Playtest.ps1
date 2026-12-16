@@ -49,7 +49,8 @@ param(
 # runs in both at once (each `script run` only starts its role; results come back as files), then the MPPM scenario
 # stops. One run = one MPPM start: restarting a Fusion session inside one Play session breaks the game's input.
 # Several scenario files with -Network: one MPPM start per profile for the whole batch; the scenarios run one after
-# another in the same Fusion session, so they must not restart it (a leave and rejoin case runs on its own).
+# another in the same Fusion session, so they must not restart it; after a scenario that leaves or rejoins, the
+# batch restarts MPPM.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -284,39 +285,44 @@ if ($isBatch) {
         try { $child = $text | ConvertFrom-Json } catch { }
         return [pscustomobject]@{ Code = $code; Child = $child; Text = $text }
     }
+    # Session steps exit before their own comparison, so the batch compares the project around all of them.
+    $batchBefore = Get-ProjectSnapshot
     foreach ($profileName in $profileList) {
-        $stop = $false
         $open = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
         if ($open.Code -ne 0) {
             $cases += [pscustomobject][ordered]@{ scenario = '(session)'; profile = $profileName; status = $(if ($open.Child) { $open.Child.status } else { 'not_completed' }); exit_code = $open.Code
                 message = $(if ($open.Child) { $open.Child.message } else { "no result: $($open.Text.Trim())" }); evidence_directory = $(if ($open.Child) { $open.Child.evidence_directory } else { $null }) }
             if ($severity[$open.Code] -gt $severity[$worst]) { $worst = $open.Code }
-            $stop = $true
+            # Nothing of ours is open (Open stops its own partial start): never stop someone else's Play Mode.
+            break
         }
-        if (-not $stop) {
-            foreach ($file in $scenarioFiles) {
-                $caseName = [System.IO.Path]::GetFileNameWithoutExtension($file)
-                $run = Invoke-Child -File $file -ChildLabel "$Label/$caseName/$profileName" -Profile $profileName -SessionMode 'Attached'
-                $cases += [pscustomobject][ordered]@{ scenario = $caseName; profile = $profileName; status = $(if ($run.Child) { $run.Child.status } else { 'not_completed' }); exit_code = $run.Code
-                    message = $(if ($run.Child) { $run.Child.message } else { "no result: $($run.Text.Trim())" }); evidence_directory = $(if ($run.Child) { $run.Child.evidence_directory } else { $null }) }
-                if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
-                # A changed project or a missing Editor makes the remaining scenarios meaningless.
-                if ($run.Code -eq 7 -or $run.Code -eq 4) { break }
-                if ($file -eq $scenarioFiles[-1]) { break }
-                # A scenario that left or broke the session (a peer is gone, or no role result) gets a fresh one.
-                $roles = Get-Prop $run.Child 'scenario'
-                if ((Get-Prop (Get-Prop $roles 'host') 'session_intact') -eq $true -and (Get-Prop (Get-Prop $roles 'client') 'session_intact') -eq $true) { continue }
-                $restarts++
-                $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts-close" -Profile $profileName -SessionMode 'Close'
-                if ($reset.Code -eq 0) { $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts" -Profile $profileName -SessionMode 'Open' }
-                if ($reset.Code -ne 0) {
-                    $cases += [pscustomobject][ordered]@{ scenario = '(session restart)'; profile = $profileName; status = $(if ($reset.Child) { $reset.Child.status } else { 'not_completed' }); exit_code = $reset.Code
-                        message = $(if ($reset.Child) { $reset.Child.message } else { "no result: $($reset.Text.Trim())" }); evidence_directory = $(if ($reset.Child) { $reset.Child.evidence_directory } else { $null }) }
-                    if ($severity[$reset.Code] -gt $severity[$worst]) { $worst = $reset.Code }
-                    break
-                }
+        $sessionOpen = $true
+        foreach ($file in $scenarioFiles) {
+            $caseName = [System.IO.Path]::GetFileNameWithoutExtension($file)
+            $run = Invoke-Child -File $file -ChildLabel "$Label/$caseName/$profileName" -Profile $profileName -SessionMode 'Attached'
+            $cases += [pscustomobject][ordered]@{ scenario = $caseName; profile = $profileName; status = $(if ($run.Child) { $run.Child.status } else { 'not_completed' }); exit_code = $run.Code
+                message = $(if ($run.Child) { $run.Child.message } else { "no result: $($run.Text.Trim())" }); evidence_directory = $(if ($run.Child) { $run.Child.evidence_directory } else { $null }) }
+            if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
+            # A changed project or a missing Editor makes the remaining scenarios meaningless.
+            if ($run.Code -eq 7 -or $run.Code -eq 4) { break }
+            if ($file -eq $scenarioFiles[-1]) { break }
+            # A scenario that did not compile never touched the session.
+            if ($run.Child -and $run.Child.message -match 'does not compile|compile check in time') { continue }
+            # A scenario that left or broke the session (a peer is gone, or no role result) gets a fresh one.
+            $roles = Get-Prop $run.Child 'scenario'
+            if ((Get-Prop (Get-Prop $roles 'host') 'session_intact') -eq $true -and (Get-Prop (Get-Prop $roles 'client') 'session_intact') -eq $true) { continue }
+            $restarts++
+            $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts-close" -Profile $profileName -SessionMode 'Close'
+            if ($reset.Code -eq 0) { $sessionOpen = $false; $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts" -Profile $profileName -SessionMode 'Open' }
+            if ($reset.Code -eq 0) { $sessionOpen = $true }
+            if ($reset.Code -ne 0) {
+                $cases += [pscustomobject][ordered]@{ scenario = '(session restart)'; profile = $profileName; status = $(if ($reset.Child) { $reset.Child.status } else { 'not_completed' }); exit_code = $reset.Code
+                    message = $(if ($reset.Child) { $reset.Child.message } else { "no result: $($reset.Text.Trim())" }); evidence_directory = $(if ($reset.Child) { $reset.Child.evidence_directory } else { $null }) }
+                if ($severity[$reset.Code] -gt $severity[$worst]) { $worst = $reset.Code }
+                break
             }
         }
+        if (-not $sessionOpen) { break }
         $close = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName-close" -Profile $profileName -SessionMode 'Close'
         if ($close.Code -ne 0) {
             $cases += [pscustomobject][ordered]@{ scenario = '(session close)'; profile = $profileName; status = $(if ($close.Child) { $close.Child.status } else { 'not_completed' }); exit_code = $close.Code
@@ -328,7 +334,11 @@ if ($isBatch) {
     }
     $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
     $summary = ($cases | ForEach-Object { "$($_.scenario)@$($_.profile)=$($_.status)" }) -join ', '
-    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary." -Scenario ([pscustomobject]@{ cases = $cases })
+    $batchAfter = Get-ProjectSnapshot
+    $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
+    $projectCheck = [ordered]@{ unchanged = ($batchBefore -eq $batchAfter -and -not $strayAssets); before = $batchBefore; after = $batchAfter; stray_assets_ai = $strayAssets }
+    if (-not $projectCheck.unchanged) { $worst = 7 }
+    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary.$(if (-not $projectCheck.unchanged) { ' Assets/, ProjectSettings/ or Packages/ changed during the batch; review before continuing.' })" -Scenario ([pscustomobject]@{ cases = $cases }) -Project $projectCheck
 }
 
 # -NetworkProfile standard: one child run per standard profile (each its own MPPM start), one combined verdict.
@@ -372,28 +382,31 @@ if ($Session -in @('Own', 'Open')) {
 
 $before = Get-ProjectSnapshot
 
-# Harness + scenario -> one in-memory compilation unit (outside Assets/, no domain reload).
-$harness = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PlaytestHarness.cs') -Raw
-$scenarioText = Get-Content -LiteralPath $scenarioPath -Raw
-$usingPattern = '(?m)^\s*using\s+[A-Za-z0-9_.=\s]+;\s*$'
-$usings = @([regex]::Matches($harness + "`n" + $scenarioText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
-$body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, ''))
-$combinedPath = Join-Path $runDirectory 'playtest-run.cs'
-Set-Content -LiteralPath $combinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
+# Open and Close only control the session; they do not depend on any scenario compiling.
+if ($Session -in @('Own', 'Attached')) {
+    # Harness + scenario -> one in-memory compilation unit (outside Assets/, no domain reload).
+    $harness = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PlaytestHarness.cs') -Raw
+    $scenarioText = Get-Content -LiteralPath $scenarioPath -Raw
+    $usingPattern = '(?m)^\s*using\s+[A-Za-z0-9_.=\s]+;\s*$'
+    $usings = @([regex]::Matches($harness + "`n" + $scenarioText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
+    $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, ''))
+    $combinedPath = Join-Path $runDirectory 'playtest-run.cs'
+    Set-Content -LiteralPath $combinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
 
-# 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
-# after an Editor start can be slow, so give it room and retry a timeout once; a timeout is not a
-# compile error.
-$compileArgs = @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '150')
-$compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
-if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+    # 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
+    # after an Editor start can be slow, so give it room and retry a timeout once; a timeout is not a
+    # compile error.
+    $compileArgs = @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '150')
     $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
-}
-if ($compile.ExitCode -ne 0) {
-    if ($compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
-        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
+    if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+        $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
     }
-    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile: $($compile.Error)" -Scenario (Get-Prop $compile.Payload 'diagnostics')
+    if ($compile.ExitCode -ne 0) {
+        if ($compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
+        }
+        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario does not compile: $($compile.Error)" -Scenario (Get-Prop $compile.Payload 'diagnostics')
+    }
 }
 
 if ($Network) {
@@ -431,11 +444,15 @@ if ($Network) {
         Write-PlaytestResult -Status 'passed' -ExitCode 0 -Message 'The MPPM scenario is stopped.'
     }
 
-    # A clone kept running from an earlier run keeps its console; clear it so only this run counts.
-    foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
-        [void](Invoke-Pipeline -Name 'console clear' -Arguments @() -Instance ([string](Get-Prop $instance 'projectPath')))
+    # A clone kept running from an earlier run keeps its console; clear it so only this run counts. An Attached
+    # step keeps what the session logged while starting and clears after it has collected its results.
+    function Clear-Consoles {
+        foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
+            [void](Invoke-Pipeline -Name 'console clear' -Arguments @() -Instance ([string](Get-Prop $instance 'projectPath')))
+        }
+        [void](Invoke-Pipeline -Name 'console clear' -Arguments @())
     }
-    [void](Invoke-Pipeline -Name 'console clear' -Arguments @())
+    if ($Session -ne 'Attached') { Clear-Consoles }
     $keepSession = $Session -in @('Open', 'Attached')
     if ($Session -eq 'Attached') {
         $open = Get-PlayMode
@@ -498,6 +515,7 @@ if ($Network) {
             if ($role -eq 'host') { $hostResult = $parsed } else { $clientResult = $parsed }
         }
         if ($problems.Count -gt 0) { $message = $problems -join ' | ' }
+        if ($Session -eq 'Attached') { Clear-Consoles }
         }
     }
     catch { $message = [string]$_ }
