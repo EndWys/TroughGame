@@ -33,7 +33,8 @@ document: `.ai/features/<feature>/feature-plan.md` from the
    observable outcome; parts that can only be checked together form one subtask. Cover
    every requirement and add no mechanics outside the contract. Group the subtasks of
    every class into milestones `MS-*`, each with a result the developer can playtest:
-   review and agent playtest run once per milestone. Keep within the coordinator's
+   review and agent playtest run once per milestone. Mark the last milestone that changes
+   networking as the final network milestone (it runs the `standard` profiles). Keep within the coordinator's
    subtask and milestone limits for the class; to exceed them, state why and ask the
    developer. A blocking design unknown becomes a spike subtask whose result is a
    decision.

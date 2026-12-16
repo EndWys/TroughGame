@@ -92,19 +92,29 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   both (`pt.Role`, `pt.IsHost`/`pt.IsClient`). Start with `pt.StartNetwork()`; exchange
   steps and values with `pt.Signal`/`pt.WaitSignal` and `pt.Publish`/`pt.WaitValue`; the
   side that observes the replicated result makes the `pt.Check`. Example:
-  `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`. One run is one MPPM
-  start; never restart a Fusion session inside a scenario. A run takes minutes (the
-  clone Editor starts each time).
-- **Network profiles.** Players have different connections, so the final run of every
-  network case is `-NetworkProfile standard`: `ideal` (no simulation) and `poor` (200 ms,
-  jitter 50 ms, loss 5%), the bounds of the expected range, one verdict. `agent_passed`
-  only when both pass; `good` (40 ms) and `typical` (100 ms, loss 1%) are for diagnosing
-  a failure, not required. A case that passes
+  `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`. Never restart a
+  Fusion session inside a scenario.
+- **One session for all network cases.** Run the milestone's network cases in one command:
+  `-Scenario "<case1>.cs,<case2>.cs"` with `-Label <feature>/<MS-ID>`. The driver starts
+  MPPM once per profile; the first scenario starts the Fusion session and the next ones
+  reuse it, each with its own verdict and evidence. Scenarios therefore share game state:
+  write each one so that it does not depend on what an earlier one left behind. After a
+  case that leaves or ends the session the driver restarts MPPM before the next one. A
+  case that needs a fresh session for another reason runs as its own command. Start a
+  new run only after a fix or for a re-run of the failed cases.
+- **Network profiles.** `ideal` (no simulation) by default. `standard` (`ideal` and `poor`:
+  200 ms, jitter 50 ms, loss 5%) runs once per task: on the final network milestone marked
+  in the plan (its verification covers the network cases of all milestones), in a bugfix
+  or rework whose fix changes network code (final retest), or when the developer asks.
+  Under `standard`, `agent_passed` only when both profiles pass. A case that passes
   `ideal` and fails `poor` is a finding (the mechanic is not ready for a bad connection),
   never a reason to drop the profile or loosen the check; record the failing profile.
-  Compare replicated values by waiting for agreement within a tolerance, not at one
-  instant. While writing a scenario a single profile (`ideal`, `poor` or
-  `lag<ms>[jit<ms>][loss<percent>]`) is enough.
+  `good` (40 ms), `typical` (100 ms, loss 1%) and `lag<ms>[jit<ms>][loss<percent>]` are
+  for diagnosing a failure. Compare replicated values by waiting for agreement within a
+  tolerance, not at one instant.
+- **Start scene.** The Editor must have the first build scene (`Scene_Preloader`) open;
+  otherwise the driver exits 6 before playing. The playtester reports it; the coordinator
+  opens the scene if it has no unsaved changes.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`
@@ -122,14 +132,14 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
 - **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<MS-ID>/<CASE-ID>`
-  (network case: add `-Network -NetworkProfile standard`; the verdict covers both roles and both profiles).
+  (network cases: add `-Network -NetworkProfile <ideal|standard>` as chosen above; the verdict covers both roles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
   (report `unavailable`); 6 not completed: a scenario that does
   not compile is fixed and run once more, any other reason (Editor busy or already in
   Play Mode) is `inconclusive` with that reason; 7 project changed: stop and report,
   this is a mandatory stop.
-- **Flaky result.** Re-run a failure once; differing outcomes are `inconclusive` with
-  both evidence paths.
+- **Flaky result.** Re-run a failure once (a batched case alone); differing outcomes are
+  `inconclusive` with both evidence paths.
 
 Case statuses recorded by the coordinator: `agent_passed` (with input level and
 evidence), `agent_failed`, `inconclusive`, `pending_developer`, and `passed`/`failed`

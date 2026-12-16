@@ -122,12 +122,30 @@ public sealed class Playtest
 
     /// Network mode: applies the network profile, starts the host (main Editor) or, after the host
     /// signals, the client (virtual player) in the run's own room, and waits until both see 2 players.
+    private int _expectedPlayers;
+
+    /// The batch driver restarts the MPPM session before the next scenario when this is false (a peer left).
+    private bool SessionIntact() =>
+        _expectedPlayers > 0 && Runner != null && Runner.IsRunning && Runner.ActivePlayers.Count() >= _expectedPlayers;
+
     public async Task<bool> StartNetwork(int expectedPlayers = 2)
     {
         if (Role == "solo") { Check("start.network", false, "StartNetwork needs Invoke-Playtest.ps1 -Network"); return false; }
         var bootstrap = Object.FindFirstObjectByType<FusionBootstrap>();
         if (bootstrap == null) { Check("start.network", false, "FusionBootstrap not found"); return false; }
         if (!ApplyNetworkProfile()) return false;
+        _expectedPlayers = expectedPlayers;
+        // Batch run (Invoke-Playtest.ps1 with several scenarios): an earlier scenario of the same MPPM session
+        // already started Fusion. Never restart it; attach to the running session and only synchronize.
+        if (Runner != null && Runner.IsRunning && Runner.ActivePlayers.Count() >= expectedPlayers)
+        {
+            StartPath = "reused session";
+            int running = NetworkRunner.Instances.Count(r => r != null && r.IsRunning);
+            Check("start.network", running == 1, $"role={Role} path={StartPath} runners={running} players={Runner.ActivePlayers.Count()} expected={expectedPlayers} profile={NetworkProfile}");
+            if (running != 1) return false;
+            Signal("net.ready." + Role);
+            return await WaitSignal("net.ready." + (IsHost ? "client" : "host"));
+        }
         bootstrap.DefaultRoomName = _room;
         if (IsHost)
         {
@@ -375,6 +393,11 @@ public sealed class Playtest
         _pad?.Dispose();
         RestoreNetworkConditions();
         var console = ConsoleErrors();
+        // Unity's read-only virtual player logs this from its own asset refresh when it starts; clearing its Library
+        // cache does not stop it. Ignored in the client only, and recorded in the notes.
+        const string CloneAssetNoise = "Asset Database is set to Read Only, but it has found out-of-date assets.";
+        int ignored = IsClient ? console.RemoveAll(m => m.StartsWith(CloneAssetNoise, StringComparison.Ordinal)) : 0;
+        if (ignored > 0) Note($"ignored {ignored} console message(s) of the virtual player: {CloneAssetNoise}");
         string status = error != null ? "inconclusive"
             : _failed > 0 || console.Count > 0 ? "failed"
             : _checks.Count == 0 ? "inconclusive" : "passed";
@@ -382,6 +405,7 @@ public sealed class Playtest
         sb.Append("{");
         sb.Append($"\"status\":{Json(status)},\"role\":{Json(Role)},\"network_profile\":{Json(NetworkProfile)},");
         sb.Append($"\"error\":{(error == null ? "null" : Json(error))},");
+        sb.Append($"\"session_intact\":{(SessionIntact() ? "true" : "false")},");
         sb.Append($"\"input_level\":{Json(InputLevel)},\"start_path\":{Json(StartPath)},");
         sb.Append($"\"checks\":[{string.Join(",", _checks)}],");
         sb.Append($"\"console_errors\":[{string.Join(",", console.Select(Json))}],");

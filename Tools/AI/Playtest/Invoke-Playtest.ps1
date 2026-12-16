@@ -1,8 +1,9 @@
 [CmdletBinding()]
 param(
     # Scenario .cs file defining `public static class PlaytestScenario { public static async Task Run(Playtest pt) }`.
+    # Several files with -Network run as one batch: one MPPM start per network profile for all of them.
     [Parameter(Mandatory = $true)]
-    [string]$Scenario,
+    [string[]]$Scenario,
 
     # Gameplay scene the scenario expects to become active (the open Editor scene is played as is).
     [string]$Scene = 'Scene_TechnicalPrototype',
@@ -26,7 +27,18 @@ param(
     [string]$NetworkProfile = 'none',
 
     # MPPM Play Mode Scenario with the main Editor and one clone, made active before the run.
-    [string]$MppmScenario = 'Assets/Settings/PlayMode/AgentNetTest.asset'
+    [string]$MppmScenario = 'Assets/Settings/PlayMode/AgentNetTest.asset',
+
+    # Unity project to drive; defaults to the project this script lives in (use it to run a copy of the tools
+    # from another worktree against the project the Editor has open).
+    [string]$ProjectRoot,
+
+    # -Network MPPM session handling. Own: start, run, stop (default). Open: only start the MPPM scenario and wait
+    # until both Editors play. Attached: run the scenario in an already open session and leave it open. Close: stop it.
+    # Batch runs use Open, Attached and Close internally; the first Attached scenario starts the Fusion session
+    # and the later ones reuse it.
+    [ValidateSet('Own', 'Open', 'Attached', 'Close')]
+    [string]$Session = 'Own'
 )
 
 # Agent playtest driver: Edit mode -> Play Mode -> one in-memory `script run` (harness + scenario) -> Edit mode,
@@ -36,14 +48,26 @@ param(
 # -Network: the MPPM scenario starts the main Editor and one virtual player (clone); the same scenario file
 # runs in both at once (each `script run` only starts its role; results come back as files), then the MPPM scenario
 # stops. One run = one MPPM start: restarting a Fusion session inside one Play session breaks the game's input.
+# Several scenario files with -Network: one MPPM start per profile for the whole batch; the scenarios run one after
+# another in the same Fusion session, so they must not restart it (a leave and rejoin case runs on its own).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
-$scenarioPath = if ([System.IO.Path]::IsPathRooted($Scenario)) { $Scenario } else { Join-Path $projectRoot $Scenario }
-$scenarioPath = [System.IO.Path]::GetFullPath($scenarioPath)
-if ([string]::IsNullOrWhiteSpace($Label)) { $Label = [System.IO.Path]::GetFileNameWithoutExtension($scenarioPath) }
+$projectRoot = if ($ProjectRoot) { [System.IO.Path]::GetFullPath($ProjectRoot) } else { [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..')) }
+# `powershell -File ... -Scenario a.cs,b.cs` passes one comma-joined string, so split it here.
+$scenarioFiles = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object {
+    $candidate = if ([System.IO.Path]::IsPathRooted($_)) { $_ } else { Join-Path $projectRoot $_ }
+    [System.IO.Path]::GetFullPath($candidate)
+})
+$scenarioPath = $scenarioFiles[0]
+$isBatch = $scenarioFiles.Count -gt 1
+if ($isBatch -and -not $Network) { throw 'Several scenarios are supported only with -Network.' }
+if ($isBatch -and $Session -ne 'Own') { throw 'A batch of scenarios manages its own session.' }
+if ([string]::IsNullOrWhiteSpace($Label)) {
+    if ($isBatch) { throw 'A batch of scenarios needs -Label.' }
+    $Label = [System.IO.Path]::GetFileNameWithoutExtension($scenarioPath)
+}
 $outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory } else { Join-Path $projectRoot $OutputDirectory }
 $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 $runDirectory = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $outputRoot $Label) $runId))
@@ -188,6 +212,24 @@ function Get-PlayMode {
     return [pscustomobject]@{ Status = [string](Get-Prop $s.Payload 'status'); PlayMode = [string](Get-Prop $s.Payload 'playMode') }
 }
 
+# The game initializes from the first enabled build scene; playing another scene leaves services (input among
+# them) uninitialized. Returns a message when the active Editor scene is a different one, else $null.
+function Get-StartSceneProblem {
+    $settings = Join-Path $projectRoot 'ProjectSettings\EditorBuildSettings.asset'
+    if (-not (Test-Path -LiteralPath $settings)) { return $null }
+    $match = [regex]::Match((Get-Content -LiteralPath $settings -Raw), '(?m)^\s*- enabled: 1\s*\r?\n\s*path: (.+?)\s*$')
+    if (-not $match.Success) { return $null }
+    $startScene = $match.Groups[1].Value
+    $list = Invoke-Pipeline -Name 'scene list_open' -Arguments @()
+    if ($list.ExitCode -ne 0) { return $null }
+    $scenes = $null
+    try { $scenes = @($list.Raw | ConvertFrom-Json) }
+    catch { $scenes = @($list.Raw -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } }) }
+    $active = @($scenes | Where-Object { (Get-Prop $_ 'isActive') -eq $true }) | Select-Object -First 1
+    if (-not $active -or [string](Get-Prop $active 'path') -eq $startScene) { return $null }
+    return "The active Editor scene is '$(Get-Prop $active 'path')', but the game starts from '$startScene'. Open that scene in the Editor and run again. Nothing ran."
+}
+
 function Get-ProjectSnapshot {
     $status = & git -c "safe.directory=$($projectRoot -replace '\\','/')" -C $projectRoot status --porcelain --untracked-files=all --ignored -- Assets ProjectSettings Packages 2>$null
     return (@($status) -join "`n")
@@ -215,9 +257,78 @@ function Stop-PlayModeSafely {
 
 $script:cli = Resolve-UnityCli
 if (-not $script:cli) { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'Unity CLI was not found.' }
-if (-not (Test-Path -LiteralPath $scenarioPath -PathType Leaf)) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario file not found: $scenarioPath" }
-if ($scenarioPath.StartsWith((Join-Path $projectRoot 'Assets'), [StringComparison]::OrdinalIgnoreCase)) {
-    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'Scenario files must live outside Assets/.'
+foreach ($file in $scenarioFiles) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Scenario file not found: $file" }
+    if ($file.StartsWith((Join-Path $projectRoot 'Assets'), [StringComparison]::OrdinalIgnoreCase)) {
+        Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'Scenario files must live outside Assets/.'
+    }
+}
+
+# Batch: per profile one MPPM start for all scenarios (child runs of this script: Open, one Attached per scenario, Close).
+if ($isBatch) {
+    $exe = (Get-Process -Id $PID).Path
+    $severity = @{ 7 = 6; 4 = 5; 6 = 4; 1 = 3; 5 = 2; 0 = 1 }
+    $worst = 0
+    $profileList = if ($NetworkProfile -eq 'standard') { @('ideal', 'poor') } else { @($NetworkProfile) }
+    $cases = @()
+    $restarts = 0
+    function Invoke-Child {
+        param([string]$File, [string]$ChildLabel, [string]$Profile, [string]$SessionMode)
+        $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $Profile,
+            '-Session', $SessionMode, '-Scenario', $File, '-Scene', $Scene, '-Label', $ChildLabel, '-OutputDirectory', $outputRoot,
+            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot)
+        if ($UnityCliPath) { $childArgs += @('-UnityCliPath', $UnityCliPath) }
+        $text = & $exe @childArgs | Out-String
+        $code = $LASTEXITCODE
+        $child = $null
+        try { $child = $text | ConvertFrom-Json } catch { }
+        return [pscustomobject]@{ Code = $code; Child = $child; Text = $text }
+    }
+    foreach ($profileName in $profileList) {
+        $stop = $false
+        $open = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
+        if ($open.Code -ne 0) {
+            $cases += [pscustomobject][ordered]@{ scenario = '(session)'; profile = $profileName; status = $(if ($open.Child) { $open.Child.status } else { 'not_completed' }); exit_code = $open.Code
+                message = $(if ($open.Child) { $open.Child.message } else { "no result: $($open.Text.Trim())" }); evidence_directory = $(if ($open.Child) { $open.Child.evidence_directory } else { $null }) }
+            if ($severity[$open.Code] -gt $severity[$worst]) { $worst = $open.Code }
+            $stop = $true
+        }
+        if (-not $stop) {
+            foreach ($file in $scenarioFiles) {
+                $caseName = [System.IO.Path]::GetFileNameWithoutExtension($file)
+                $run = Invoke-Child -File $file -ChildLabel "$Label/$caseName/$profileName" -Profile $profileName -SessionMode 'Attached'
+                $cases += [pscustomobject][ordered]@{ scenario = $caseName; profile = $profileName; status = $(if ($run.Child) { $run.Child.status } else { 'not_completed' }); exit_code = $run.Code
+                    message = $(if ($run.Child) { $run.Child.message } else { "no result: $($run.Text.Trim())" }); evidence_directory = $(if ($run.Child) { $run.Child.evidence_directory } else { $null }) }
+                if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
+                # A changed project or a missing Editor makes the remaining scenarios meaningless.
+                if ($run.Code -eq 7 -or $run.Code -eq 4) { break }
+                if ($file -eq $scenarioFiles[-1]) { break }
+                # A scenario that left or broke the session (a peer is gone, or no role result) gets a fresh one.
+                $roles = Get-Prop $run.Child 'scenario'
+                if ((Get-Prop (Get-Prop $roles 'host') 'session_intact') -eq $true -and (Get-Prop (Get-Prop $roles 'client') 'session_intact') -eq $true) { continue }
+                $restarts++
+                $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts-close" -Profile $profileName -SessionMode 'Close'
+                if ($reset.Code -eq 0) { $reset = Invoke-Child -File $file -ChildLabel "$Label/_session/$profileName-restart$restarts" -Profile $profileName -SessionMode 'Open' }
+                if ($reset.Code -ne 0) {
+                    $cases += [pscustomobject][ordered]@{ scenario = '(session restart)'; profile = $profileName; status = $(if ($reset.Child) { $reset.Child.status } else { 'not_completed' }); exit_code = $reset.Code
+                        message = $(if ($reset.Child) { $reset.Child.message } else { "no result: $($reset.Text.Trim())" }); evidence_directory = $(if ($reset.Child) { $reset.Child.evidence_directory } else { $null }) }
+                    if ($severity[$reset.Code] -gt $severity[$worst]) { $worst = $reset.Code }
+                    break
+                }
+            }
+        }
+        $close = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName-close" -Profile $profileName -SessionMode 'Close'
+        if ($close.Code -ne 0) {
+            $cases += [pscustomobject][ordered]@{ scenario = '(session close)'; profile = $profileName; status = $(if ($close.Child) { $close.Child.status } else { 'not_completed' }); exit_code = $close.Code
+                message = $(if ($close.Child) { $close.Child.message } else { "no result: $($close.Text.Trim())" }); evidence_directory = $(if ($close.Child) { $close.Child.evidence_directory } else { $null }) }
+            if ($severity[$close.Code] -gt $severity[$worst]) { $worst = $close.Code }
+            break
+        }
+        if ($worst -eq 7 -or $worst -eq 4) { break }
+    }
+    $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
+    $summary = ($cases | ForEach-Object { "$($_.scenario)@$($_.profile)=$($_.status)" }) -join ', '
+    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary." -Scenario ([pscustomobject]@{ cases = $cases })
 }
 
 # -NetworkProfile standard: one child run per standard profile (each its own MPPM start), one combined verdict.
@@ -229,7 +340,7 @@ if ($Network -and $NetworkProfile -eq 'standard') {
     foreach ($profileName in @('ideal', 'poor')) {
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $profileName,
             '-Scenario', $scenarioPath, '-Scene', $Scene, '-Label', "$Label/$profileName", '-OutputDirectory', $outputRoot,
-            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario)
+            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot)
         if ($UnityCliPath) { $childArgs += @('-UnityCliPath', $UnityCliPath) }
         $text = & $exe @childArgs | Out-String
         $code = $LASTEXITCODE
@@ -252,7 +363,12 @@ if ($Network -and $NetworkProfile -eq 'standard') {
 $state = Get-PlayMode
 if ($null -eq $state) { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'No connected Unity Editor for this project (Pipeline unreachable). Do not start a fallback Editor.' }
 if ($state.Status -eq 'blocked_by_dialog') { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'The Editor is blocked by a modal dialog; ask the developer to close it.' }
-if ($state.PlayMode -ne 'stopped') { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The Editor is already in play mode '$($state.PlayMode)'; the developer may be using it." }
+# Attached and Close work on a session an earlier Open step left in play mode.
+if ($Session -in @('Own', 'Open') -and $state.PlayMode -ne 'stopped') { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The Editor is already in play mode '$($state.PlayMode)'; the developer may be using it." }
+if ($Session -in @('Own', 'Open')) {
+    $sceneProblem = Get-StartSceneProblem
+    if ($sceneProblem) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message $sceneProblem }
+}
 
 $before = Get-ProjectSnapshot
 
@@ -294,18 +410,46 @@ if ($Network) {
     $clonePlayers = @(Get-Prop $status.Payload 'players' | Where-Object { (Get-Prop $_ 'type') -eq 'clone' })
     if ($clonePlayers.Count -lt 1) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario $MppmScenario declares no virtual player (clone)." }
 
+    if ($Session -eq 'Close') {
+        $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()
+        $ready = Wait-EditorReady
+        $deadline = (Get-Date).AddSeconds(60)
+        do {
+            $state = Get-PlayMode
+            $hostStopped = [bool]($state -and $state.PlayMode -eq 'stopped')
+            $cloneStopped = $true
+            foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
+                $mode = Get-ClonePlayMode ([string](Get-Prop $instance 'projectPath'))
+                if ($mode -and $mode -ne 'stopped') { $cloneStopped = $false }
+            }
+            if ($hostStopped -and $cloneStopped) { break }
+            Start-Sleep -Seconds 2
+        } while ((Get-Date) -lt $deadline)
+        if (-not ($hostStopped -and $cloneStopped)) {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not stop (stop_scenario exit code $($stop.ExitCode), editor ready $ready, main stopped $hostStopped, clone stopped $cloneStopped)."
+        }
+        Write-PlaytestResult -Status 'passed' -ExitCode 0 -Message 'The MPPM scenario is stopped.'
+    }
+
     # A clone kept running from an earlier run keeps its console; clear it so only this run counts.
     foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
         [void](Invoke-Pipeline -Name 'console clear' -Arguments @() -Instance ([string](Get-Prop $instance 'projectPath')))
     }
     [void](Invoke-Pipeline -Name 'console clear' -Arguments @())
-    $start = Invoke-Pipeline -Name 'editor.playmode start_scenario' -Arguments @()
-    if ($start.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not start: $($start.Error)" }
-    $script:enteredPlayMode = $true
-    $script:playModeStopped = $false
+    $keepSession = $Session -in @('Open', 'Attached')
+    if ($Session -eq 'Attached') {
+        $open = Get-PlayMode
+        if (-not ($open -and $open.PlayMode -eq 'playing')) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'No open MPPM session: the main Editor is not in play mode (run -Session Open first).' }
+    }
+    else {
+        $start = Invoke-Pipeline -Name 'editor.playmode start_scenario' -Arguments @()
+        if ($start.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not start: $($start.Error)" }
+    }
+    $script:enteredPlayMode = -not $keepSession
+    $script:playModeStopped = $keepSession
     $script:stopProblem = $null
 
-    $hostResult = $null; $clientResult = $null; $message = $null; $cloneId = $null
+    $hostResult = $null; $clientResult = $null; $message = $null; $cloneId = $null; $sessionOpened = $false
     try {
         [void](Wait-EditorReady)
         # A clone's first launch can take minutes; later launches reuse the clone Editor.
@@ -323,7 +467,9 @@ if ($Network) {
         } while ((Get-Date) -lt $deadline)
         if (-not $hostPlaying) { throw 'The main Editor did not enter play mode within 240 seconds.' }
         if (-not $clonePlaying) { throw "The MPPM virtual player did not reach play mode within 240 seconds (clone '$cloneId')." }
+        if ($Session -eq 'Open') { $sessionOpened = $true }
 
+        if (-not $sessionOpened) {
         # The clone compiles the scenario on its own; a fresh clone Editor compiles slowly the first time.
         $cloneCompile = Invoke-Pipeline -Name 'script run' -Arguments @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '240') -Instance $cloneId
         if ($cloneCompile.ExitCode -ne 0) { throw "The scenario does not compile in the virtual player: $($cloneCompile.Error)" }
@@ -352,10 +498,13 @@ if ($Network) {
             if ($role -eq 'host') { $hostResult = $parsed } else { $clientResult = $parsed }
         }
         if ($problems.Count -gt 0) { $message = $problems -join ' | ' }
+        }
     }
     catch { $message = [string]$_ }
     finally {
-        # Stop the whole MPPM scenario and confirm both Editors are back in Edit mode.
+        # Stop the whole MPPM scenario and confirm both Editors are back in Edit mode (an Open or Attached session
+        # stays up for the next scenario of the batch, except when this step failed before the session was usable).
+        if ($keepSession -and $message -and -not $sessionOpened -and $Session -eq 'Open') { $script:enteredPlayMode = $true }
         if ($script:enteredPlayMode) {
             $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()
             $ready = Wait-EditorReady
@@ -377,6 +526,9 @@ if ($Network) {
         }
     }
 
+    if ($sessionOpened) {
+        Write-PlaytestResult -Status 'passed' -ExitCode 0 -Message 'The MPPM session is open: the main Editor and the virtual player are playing.'
+    }
     $roles = @(@($hostResult, $clientResult) | Where-Object { $null -ne $_ })
     $combinedStatus = if ($null -eq $hostResult -or $null -eq $clientResult) { $null }
         elseif (@($roles | Where-Object { $_.status -eq 'inconclusive' }).Count -gt 0) { 'inconclusive' }

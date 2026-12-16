@@ -21,7 +21,8 @@ Write only scenario files under `.ai/features/<feature>/playtest/` (bugfix:
 `.ai/bugs/<bug-id>/playtest/`) and evidence under
 `.ai/evidence/playtest/`. Run Play Mode only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1`
-(network cases with `-Network -NetworkProfile standard` for the final verdict) and PlayMode regression tests only through
+(network cases with `-Network`, batched in one command, with the profile the skill's
+"Network profiles" rule selects) and PlayMode regression tests only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode [-Filter <name>]`;
 other `unity command` calls are read-only queries. Never edit code, assets, scenes,
 settings, requirements or state; never commit; never call Notion. Return, per case: status (`agent_passed` with input level I1/I2/I3,

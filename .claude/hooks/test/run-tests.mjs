@@ -170,6 +170,7 @@ const cases = [
   ['agent-guard', 'deny', file('Edit', `${R}/Assets/Code/X.cs`, as('unity-playtester'))],
   ['agent-guard', 'deny', file('Edit', `${R}/.ai/features/f/state.yaml`, as('unity-playtester'))],
   ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario .ai/features/f/playtest/CASE-01.cs', as('unity-playtester'))],
+  ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Network -NetworkProfile ideal -Scenario ".ai/features/f/playtest/CASE-01.cs,.ai/features/f/playtest/CASE-02.cs" -Label f/MS-01', as('unity-playtester'))],
   ['agent-guard', 'deny', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode Compile', as('unity-playtester'))],
   ['agent-guard', 'allow', sh('powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode -Filter ProjectCore.TechnicalPrototype.Enemy', as('unity-playtester'))],
   ['agent-guard', 'allow', sh('powershell -NoProfile -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode', as('unity-playtester'))],

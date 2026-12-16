@@ -1,5 +1,23 @@
 # Workflow Version History
 
+## Shared Network Session — 2026-12-16
+
+- `Invoke-Playtest.ps1 -Network` accepts several scenario files and runs them in one MPPM
+  start per profile; the first starts the Fusion session, the next ones reuse it. When a
+  scenario leaves the session, MPPM is restarted before the next one.
+- Network cases run on `ideal` by default; `standard` runs once per task (final network
+  milestone, network bugfix or rework retest, or developer command).
+- The driver refuses to play when the open Editor scene is not the first build scene.
+- The virtual player's own `Asset Database is set to Read Only` error no longer fails a
+  network case; its count stays in the client notes. Deleting the clone's Library cache
+  did not stop it.
+- New parameters: `-ProjectRoot` (run tools from a worktree) and `-Session`.
+- Measured on the three network cases of combat FEAT-001, `ideal` only: 2 min 48 s for one
+  batch. The previous `standard` run of the same cases took six MPPM starts, about 12 min.
+  The batch under `standard` (two MPPM starts for six case runs) took 5 min 43 s.
+- Trade-off: batched cases share game state, and latency defects surface at the end of a
+  task instead of at each milestone.
+
 ## Checks per Milestone — 2026-12-16
 
 - A subtask keeps architecture, implementation and light checks (compile, filtered
