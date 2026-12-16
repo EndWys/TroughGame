@@ -99,7 +99,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
   `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
   `-Network [-NetworkProfile standard|ideal|good|typical|poor|lag<ms>[jit<ms>][loss<percent>]]`
-  (`standard` runs `ideal` and `poor`, required for a network case's verdict): host in the main Editor and client in a
+  (`standard` runs `ideal` and `poor`, once per task; several `-Scenario` files share one MPPM start per profile): host in the main Editor and client in a
   Multiplayer Play Mode virtual player (scenario `Assets/Settings/PlayMode/AgentNetTest.asset`), one
   scenario file in both roles; example `Scenarios/Network-Move-TechnicalPrototype.cs`.
   Run by `unity-playtester` at verification.

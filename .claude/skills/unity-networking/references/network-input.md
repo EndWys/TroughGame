@@ -58,4 +58,5 @@ if (GetInput(out PlayerInputData input))
 
 - EditMode: conversion and validation logic (clamping, buffer windows).
 - Network `CASE-*`: the client's action is executed once on the host and seen by the
-  client, under all standard profiles (a lost or doubled press shows up under `poor`).
+  client, under the profile the verification skill selects (a lost or doubled press shows up
+  under `poor`).

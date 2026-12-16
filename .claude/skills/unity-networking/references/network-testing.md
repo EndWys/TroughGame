@@ -18,7 +18,8 @@ set for a new mechanic:
 | Late join / rejoin | when session or scene lifetime is touched: leave and join again, the entity works and the console is clean |
 | Invalid request | when an RPC or a client request is added: an invalid request is rejected |
 
-Every case runs with `-NetworkProfile standard`; a failure under `poor` is a finding.
+The verification skill decides the profile (`ideal` by default, `standard` once per task)
+and how cases share one session; a failure under `poor` is a finding.
 
 ## Scenario Pattern
 
@@ -54,11 +55,11 @@ else
 - Leave and rejoin go through the scene's session service (today
   `INetworkSessionService.LeaveAsync`), never
   `FusionBootstrap.Shutdown()`.
-- One run is one MPPM start (about 2 minutes per profile); keep one case per scenario
-  file unless steps share the same session.
+- One command is one MPPM start per profile (about 3 minutes for three short cases);
+  keep one case per scenario file and pass all files in that command. Do not assume a
+  fresh session: entities and positions may come from an earlier case.
 
 ## Before the Network Run
 
 - EditMode tests for logic and prefab composition pass.
-- A single-profile run (`-NetworkProfile ideal`) passes; then the final
-  `-NetworkProfile standard`.
+- A `-NetworkProfile ideal` run passes before any `standard` run.

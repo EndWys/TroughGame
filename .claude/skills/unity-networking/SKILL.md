@@ -54,7 +54,7 @@ context is not a reference; do not copy it.
 | Planning / architecture | an **authority table** (per value or action: who writes, who reads, how it reaches others: state, input, RPC), the replicated fields with types and owner, input changes, spawn path, what runs in `NetworkTick` vs `ClientRender`, resimulation guards, network `CASE-*` list. A new network contract or layout change makes the feature class L at least. |
 | Implementation | follow the references; EditMode tests for pure logic and prefab composition |
 | Review | the `network` focus of the review checks the diff against NETWORK_STANDARD; a deviation from it is a finding, even when the architecture proposed it |
-| Verification | network `CASE-*` through `Invoke-Playtest.ps1 -Network`, final verdict `-NetworkProfile standard`; leave and rejoin when session or scene lifetime changed |
+| Verification | network `CASE-*` through `Invoke-Playtest.ps1 -Network`, profile per the verification skill (`standard` once per task); leave and rejoin when session or scene lifetime changed |
 
 Checklist before handing code to review:
 
@@ -69,4 +69,4 @@ Checklist before handing code to review:
    every registration.
 7. Session exit through the gameplay context's session service (today
    `INetworkSessionService`); no direct scene loads.
-8. Network cases defined and run with `-NetworkProfile standard`.
+8. Network cases defined; the verification skill selects their profile and batching.
