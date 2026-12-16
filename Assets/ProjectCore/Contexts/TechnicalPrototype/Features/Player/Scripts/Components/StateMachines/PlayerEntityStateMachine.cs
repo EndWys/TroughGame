@@ -15,7 +15,8 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class PlayerEntityStateMachine : BaseEntityStateMachine<
             PlayerEntityState,
             BaseEntityState<PlayerEntityState, PlayerEntityPayload>,
-            PlayerEntityPayload>
+            PlayerEntityPayload>,
+        ICombatActiveAttackAccessor
     {
         [SerializeField] private PlayerIdleState _idleState;
         [SerializeField] private PlayerLocomotionState _locomotionState;
@@ -23,7 +24,10 @@ namespace ProjectCore.TechnicalPrototype
 
         [SerializeField] private PlayerAttackState _attackState;
 
+        [SerializeField] private PlayerDeadState _deadState;
+
         private IPlayerInputAccessor _input;
+        private ICombatHealthAccessor _health;
         private IStateDataMutator<PlayerEntityState> _stateData;
 
         public ActionPhase CurrentActionPhase => _stateData.CurrentState switch
@@ -33,9 +37,21 @@ namespace ProjectCore.TechnicalPrototype
             _ => ActionPhase.None,
         };
 
-        [Inject]
-        private void Construct(IPlayerInputAccessor input, IStateDataMutator<PlayerEntityState> stateData)
+        public bool TryGetActiveAttack(out CombatActionProfileConfig profile)
         {
+            bool isActive = _stateData.CurrentState == PlayerEntityState.Attack &&
+                _attackState.Phase == ActionPhase.Active;
+            profile = isActive ? _attackState.ActionProfile : null;
+            return isActive;
+        }
+
+        [Inject]
+        private void Construct(
+            IPlayerInputAccessor input,
+            IStateDataMutator<PlayerEntityState> stateData,
+            ICombatHealthAccessor health)
+        {
+            _health = health ?? throw new ArgumentNullException(nameof(health));
             _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
             _input = input ?? throw new ArgumentNullException(nameof(input));
         }
@@ -55,7 +71,16 @@ namespace ProjectCore.TechnicalPrototype
                 { PlayerEntityState.Locomotion, _locomotionState },
                 { PlayerEntityState.Dodge, _dodgeState },
                 { PlayerEntityState.Attack, _attackState },
+                { PlayerEntityState.Dead, _deadState },
             };
+        }
+
+        protected override void BeforeStateUpdate(PlayerEntityPayload payload)
+        {
+            if (_health.IsDead && _stateData.CurrentState != PlayerEntityState.Dead)
+            {
+                ChangeState(PlayerEntityState.Dead);
+            }
         }
 
         protected override bool TryGetPayload(out PlayerEntityPayload payload)

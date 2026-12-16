@@ -128,7 +128,7 @@ namespace ProjectCore.TechnicalPrototype
         private sealed class InitializationInvulnerability : ICombatInvulnerabilityMutator
         {
             public bool IsInvulnerable => false;
-            public void StartInvulnerability(int durationTicks) =>
+            public void StartInvulnerability(int delayTicks, int durationTicks) =>
                 throw new InvalidOperationException("Initialization must not grant invulnerability.");
             public void ClearInvulnerability() =>
                 throw new InvalidOperationException("Initialization must not clear invulnerability.");

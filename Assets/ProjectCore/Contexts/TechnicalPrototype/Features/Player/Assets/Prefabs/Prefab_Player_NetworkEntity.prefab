@@ -148,6 +148,9 @@ GameObject:
   - component: {fileID: 930001003}
   - component: {fileID: 1058331315508964277}
   - component: {fileID: 3994379520493875385}
+  - component: {fileID: 2581872621668351340}
+  - component: {fileID: 5767597653245547937}
+  - component: {fileID: 8645296773785727570}
   m_Layer: 0
   m_Name: Prefab_Player_NetworkEntity
   m_TagString: Untagged
@@ -245,6 +248,8 @@ MonoBehaviour:
   _playerMediatorComponent: {fileID: 930001003}
   _inputSource: {fileID: 930001002}
   _movementBody: {fileID: 7885406040919925618}
+  _combatHealth: {fileID: 2581872621668351340}
+  _entityStateMachine: {fileID: 3893509649565096512}
 --- !u!114 &8489854188152957200
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -257,6 +262,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a74efc7e6c3c354f8871339f9d10f9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerNetworkEntityComponent
+  _combatHealthComponent: {fileID: 2581872621668351340}
+  _combatHurtboxComponent: {fileID: 5767597653245547937}
+  _combatHitProbeComponent: {fileID: 8645296773785727570}
   _inputSourceComponent: {fileID: 930001002}
   _playerMediatorComponent: {fileID: 930001003}
   _entityStateMachine: {fileID: 3893509649565096512}
@@ -349,6 +357,49 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a518aba6acaec7a4c80d2baf97e50129, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.TargetableNetworkEntityComponent
+--- !u!114 &2581872621668351340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3309667084643460771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1dde7c38a71b5d848ba50a280b3afe5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHealthComponent
+  _config: {fileID: 11400000, guid: 1e84b434380f8984d9807484bb4fce16, type: 2}
+--- !u!114 &5767597653245547937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3309667084643460771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79f3cac799420c041bdd6776c225e42a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHurtboxComponent
+  _shape:
+    _shapeType: 0
+    _offset: {x: 0, y: 0.2}
+    _radius: 0.25
+    _size: {x: 0, y: 0}
+    _rotationDegrees: 0
+--- !u!114 &8645296773785727570
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3309667084643460771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8bb15df7c68af140b66025c8e0a0584, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitProbeComponent
 --- !u!1 &5577852976947837429
 GameObject:
   m_ObjectHideFlags: 0
@@ -363,6 +414,7 @@ GameObject:
   - component: {fileID: 964983221566649929}
   - component: {fileID: 964983221566649930}
   - component: {fileID: 8625441402762842792}
+  - component: {fileID: 5584400328802496421}
   m_Layer: 0
   m_Name: Movement
   m_TagString: Untagged
@@ -401,6 +453,7 @@ MonoBehaviour:
   _locomotionState: {fileID: 964983221566649929}
   _dodgeState: {fileID: 964983221566649930}
   _attackState: {fileID: 8625441402762842792}
+  _deadState: {fileID: 5584400328802496421}
 --- !u!114 &964983221566649931
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -452,3 +505,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerAttackState
   _actionProfile: {fileID: 11400000, guid: 26371f31fef6ae441ba7da39d945fa6b, type: 2}
+--- !u!114 &5584400328802496421
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5577852976947837429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8980249b2e9139c4ea077fc167aa634d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerDeadState

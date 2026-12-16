@@ -16,8 +16,8 @@ rework:
   round: 0
 
 stage: implementation
-status: waiting_for_approval
-current_subtask: FEAT-004
+status: in_progress
+current_subtask: FEAT-006
 current_milestone: MS-02
 
 results:
@@ -111,6 +111,7 @@ subtasks:
       - {name: 'validate-unity Compile', status: not_run, source: 'в Assets нет изменений C#'}
   FEAT-004:
     base_commit: e3910e9
+    commit: 0efbb94
     architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура XL в MS-02'}
     implementation: {status: complete}
     checks:
@@ -123,8 +124,14 @@ subtasks:
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
       - {name: 'Host+Client N1-N3', status: not_run, source: 'сетевая проверка — на verification MS-02; сценарии ещё не написаны'}
   FEAT-006:
-    architecture: {status: pending}
-    implementation: {status: pending}
+    base_commit: 0efbb94
+    architecture: {status: agent_passed, source: 'unity-planner'}
+    implementation: {status: in_progress, source: 'код шагов 1–5 закоммичен; шаг 6 не закончен'}
+    checks:
+      - {name: 'validate-unity Compile и EditMode', status: passed, source: 'отчёт implementer: 636/636'}
+      - {name: 'PlayMode (существующие тесты)', status: passed, source: 'координатор: 277/278; единственный провал — сторонний Zenject.Tests.TestSceneContextEvents.TestScene'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'PlayMode на урон и смерть; EditMode на однократный урон, отклонённый урон, выбор цели и состав prefab; отрисовка hitbox/hurtbox', status: not_run, source: 'ещё не написаны'}
   FEAT-008:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -172,5 +179,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: developer
-  description: 'FEAT-004 реализован и закоммичен. FEAT-006 начать после сброса недельного лимита (или по команде раньше).'
+  owner: agent
+  description: 'Дописать шаг 6 FEAT-006 (тесты из checks, отрисовка hitbox/hurtbox/HitCount, сценарии N1–N5), затем review и verification MS-02.'
+  authorization: 'Ответ разработчика 16.12.2026: «Начинай сейчас»; mode automatic. Остановка: недельный лимит израсходован на 99 %.'

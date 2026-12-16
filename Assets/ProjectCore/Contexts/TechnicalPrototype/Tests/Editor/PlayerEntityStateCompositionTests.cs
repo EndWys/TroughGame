@@ -153,25 +153,25 @@ namespace ProjectCore.TechnicalPrototype
             _dodge.Init();
 
             _dodge.Enter();
+            Assert.That(_invulnerability.Delay, Is.EqualTo(2));
+            Assert.That(_invulnerability.Ticks, Is.EqualTo(12));
 
             // 60 Hz: 2 Preparation, 12 Active and 6 Recovery ticks.
             for (int elapsed = 0; elapsed < 20; elapsed++)
             {
                 _timer.StateTimerRemainingTicks = 20 - elapsed;
-                _invulnerability.Ticks = 0;
                 bool isActive = elapsed >= 2 && elapsed < 14;
 
                 Assert.That(_dodge.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Dodge));
                 Assert.That(_body.Velocity,
                     Is.EqualTo(isActive ? Vector2.right * _dodgeConfig.Speed : Vector2.zero), $"tick {elapsed}");
-                Assert.That(_invulnerability.Ticks, Is.EqualTo(isActive ? 14 - elapsed : 0), $"tick {elapsed}");
             }
 
             _timer.StateTimerRemainingTicks = 0;
             Assert.That(_dodge.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Locomotion));
             Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
 
-            _invulnerability.StartInvulnerability(1);
+            _invulnerability.StartInvulnerability(0, 1);
             _dodge.Exit();
             Assert.That(_invulnerability.IsInvulnerable, Is.False);
         }
@@ -240,7 +240,8 @@ namespace ProjectCore.TechnicalPrototype
         {
             public int Ticks;
             public bool IsInvulnerable => Ticks > 0;
-            public void StartInvulnerability(int durationTicks) { Ticks = durationTicks; }
+            public int Delay;
+            public void StartInvulnerability(int delayTicks, int durationTicks) { Delay = delayTicks; Ticks = durationTicks; }
             public void ClearInvulnerability() { Ticks = 0; }
         }
 

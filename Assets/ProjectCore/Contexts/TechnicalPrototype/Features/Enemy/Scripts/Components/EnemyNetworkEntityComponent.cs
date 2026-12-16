@@ -14,8 +14,11 @@ namespace ProjectCore.TechnicalPrototype
         IEnemyBehaviourStateMutator,
         IEnemyTargetMutator,
         IEnemyDashStateMutator,
-        IStateDataMutator<EnemyEntityState>
+        IStateDataMutator<EnemyEntityState>,
+        ICombatHealthMutator
     {
+        [SerializeField] private CombatHealthComponent _combatHealthComponent;
+        [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyBehaviourStateMachine _behaviourStateMachine;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
@@ -24,6 +27,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private TransformMovementBodyComponent _movementBodyComponent;
 
         private Transform _entitiesContainer;
+        private NetworkEntitySpawner _networkEntitySpawner;
 
         [Networked] public EnemyBehaviourStateType CurrentBehaviourState { get; private set; }
         [Networked] public EnemyBehaviourStateType PreviousBehaviourState { get; private set; }
@@ -31,11 +35,15 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public EnemyEntityState PreviousEntityState { get; private set; }
         [Networked] private uint TargetEntityIdValue { get; set; }
         [Networked] private EnemyDashStateModel DashStateValue { get; set; }
+        [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
 
         [Inject]
         private void Construct(
-            [Inject(Id = EnemyNetworkEntityConstants.EntitiesContainer)] Transform entitiesContainer)
+            [Inject(Id = EnemyNetworkEntityConstants.EntitiesContainer)] Transform entitiesContainer,
+            NetworkEntitySpawner networkEntitySpawner)
         {
+            _networkEntitySpawner = networkEntitySpawner ??
+                throw new ArgumentNullException(nameof(networkEntitySpawner));
             _entitiesContainer = entitiesContainer != null
                 ? entitiesContainer
                 : throw new ArgumentNullException(nameof(entitiesContainer));
@@ -45,6 +53,8 @@ namespace ProjectCore.TechnicalPrototype
         {
             return new INetworkEntityComponent[]
             {
+                _combatHealthComponent,
+                _combatHurtboxComponent,
                 _inputSourceComponent,
                 _abilityCollectionComponent,
                 _behaviourStateMachine,
@@ -53,9 +63,31 @@ namespace ProjectCore.TechnicalPrototype
             };
         }
 
+        public override void FixedUpdateNetwork()
+        {
+            base.FixedUpdateNetwork();
+
+            // Outside the component loop: despawning clears the component list.
+            if (HasStateAuthority && IsDead && DeathTimer.Expired(Runner))
+            {
+                _networkEntitySpawner.Despawn(this);
+            }
+        }
+
         protected override void AfterComponentsInitialized()
         {
             transform.SetParent(_entitiesContainer, true);
+        }
+
+        public int Health => CombatHealth.Health;
+
+        public bool IsDead => CombatHealth.Health <= 0;
+
+        public TickTimer DeathTimer => CombatHealth.DeathTimer;
+
+        public void SetCombatHealth(CombatHealthStateModel state)
+        {
+            CombatHealth = state;
         }
 
         public EnemyBehaviourStateType CurrentState => CurrentBehaviourState;

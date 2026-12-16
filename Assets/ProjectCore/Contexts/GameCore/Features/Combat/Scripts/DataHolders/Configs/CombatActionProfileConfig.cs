@@ -13,6 +13,9 @@ namespace ProjectCore.GameCore
         [SerializeField, Min(0f)] private float _recoverySeconds = 0.3f;
         [SerializeField, Min(0f)] private float _comboWindowStartSeconds = 0.15f;
         [SerializeField, Min(0f)] private float _comboWindowEndSeconds = 0.25f;
+        [SerializeField] private CombatShapeSettings _hitbox = new(CombatShapeType.Box, new Vector2(0.65f, 0f), 0f,
+            new Vector2(0.8f, 0.8f), 45f);
+        [SerializeField, Range(1, byte.MaxValue)] private int _damage = 10;
 
         public ushort ActionId => _actionId;
         public float PreparationSeconds => _preparationSeconds;
@@ -20,5 +23,7 @@ namespace ProjectCore.GameCore
         public float RecoverySeconds => _recoverySeconds;
         public float ComboWindowStartSeconds => _comboWindowStartSeconds;
         public float ComboWindowEndSeconds => _comboWindowEndSeconds;
+        public CombatShapeSettings Hitbox => _hitbox;
+        public int Damage => _damage;
     }
 }

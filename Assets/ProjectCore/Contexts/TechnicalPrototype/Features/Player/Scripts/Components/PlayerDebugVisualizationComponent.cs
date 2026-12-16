@@ -55,6 +55,7 @@ namespace ProjectCore.TechnicalPrototype
             context.Value(StateChannel, "Action Id", _playerNetworkEntity.CombatAction.ActionId);
             context.Value(StateChannel, "Execution Id", _playerNetworkEntity.CombatAction.ExecutionId);
             context.Value(StateChannel, "Invulnerable", _playerNetworkEntity.IsInvulnerable);
+            context.Value(StateChannel, "Health", _playerNetworkEntity.Health);
         }
 
         private void DrawMovement(DebugVisualizationContextAdapter context, Vector3 bodyPosition)

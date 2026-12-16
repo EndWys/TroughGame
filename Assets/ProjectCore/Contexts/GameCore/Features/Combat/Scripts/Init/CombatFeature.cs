@@ -6,6 +6,7 @@ namespace ProjectCore.GameCore
     {
         protected override void InstallBindings()
         {
+            BindAsSingle<CombatHurtboxRegistry>();
             BindAsSingle<IDamageableEntityService, DamageableEntityService>();
             BindAsSingle<IDamageSourceEntityService, DamageSourceEntityService>();
         }

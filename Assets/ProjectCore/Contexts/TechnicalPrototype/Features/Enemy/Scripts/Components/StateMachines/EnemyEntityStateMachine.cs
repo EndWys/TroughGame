@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 using Zenject;
 
@@ -20,11 +21,20 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private EnemyLocomotionState _locomotionState;
         [SerializeField] private EnemyInputSourceComponent _inputSource;
 
+        [SerializeField] private EnemyDeadState _deadState;
+
         private IEnemyAbilityCollection _abilityCollection;
+        private IStateDataMutator<EnemyEntityState> _stateData;
+        private ICombatHealthAccessor _health;
 
         [Inject]
-        private void Construct(IEnemyAbilityCollection abilityCollection)
+        private void Construct(
+            IEnemyAbilityCollection abilityCollection,
+            IStateDataMutator<EnemyEntityState> stateData,
+            ICombatHealthAccessor health)
         {
+            _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
+            _health = health ?? throw new ArgumentNullException(nameof(health));
             _abilityCollection = abilityCollection ??
                 throw new ArgumentNullException(nameof(abilityCollection));
         }
@@ -42,6 +52,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 { EnemyEntityState.Idle, _idleState },
                 { EnemyEntityState.Locomotion, _locomotionState },
+                { EnemyEntityState.Dead, _deadState },
             };
 
             foreach (IEnemyEntityStateContributor ability in
@@ -51,6 +62,14 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             return entityStates;
+        }
+
+        protected override void BeforeStateUpdate(EnemyEntityPayload payload)
+        {
+            if (_health.IsDead && _stateData.CurrentState != EnemyEntityState.Dead)
+            {
+                ChangeState(EnemyEntityState.Dead);
+            }
         }
 
         protected override bool TryGetPayload(out EnemyEntityPayload payload)

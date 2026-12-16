@@ -1,0 +1,70 @@
+using System;
+using Fusion;
+using UnityEngine;
+using Zenject;
+
+namespace ProjectCore.GameCore
+{
+    public sealed class CombatHealthComponent : BaseDamageableComponent
+    {
+        [SerializeField] private CombatHealthConfig _config;
+
+        private ICombatHealthMutator _health;
+        private ICombatInvulnerabilityAccessor _invulnerability;
+
+        [Inject]
+        private void Construct(
+            ICombatHealthMutator health,
+            [InjectOptional] ICombatInvulnerabilityAccessor invulnerability)
+        {
+            _health = health ?? throw new ArgumentNullException(nameof(health));
+            _invulnerability = invulnerability;
+        }
+
+        public CombatTeam Team => _config.Team;
+
+        public int MaxHealth => _config.MaxHealth;
+
+        public bool IsDead => _health.IsDead;
+
+        public override int Durability => _health.Health;
+
+        public override bool IsDestroyed => _health.IsDead;
+
+        public override void ApplyDamage(byte amount)
+        {
+            TryApplyDamage(amount);
+        }
+
+        /// <summary>Host only. Returns false when the damage was rejected.</summary>
+        public bool TryApplyDamage(byte amount)
+        {
+            if (amount == 0 || !IsComponentAvailable || !HasHostAuthority) return false;
+            if (_health.IsDead || _invulnerability?.IsInvulnerable == true) return false;
+
+            int health = Math.Max(0, _health.Health - amount);
+            _health.SetCombatHealth(new CombatHealthStateModel
+            {
+                Health = health,
+                DeathTimer = health == 0
+                    ? TickTimer.CreateFromSeconds(ParentNetworkBehaviour.Runner, _config.DeathSeconds)
+                    : TickTimer.None,
+            });
+            return true;
+        }
+
+        protected override void OnInitialize()
+        {
+            if (_health == null)
+                throw new InvalidOperationException("Combat health requires an injected health state.");
+
+            CombatHealthValidation.Validate(_config);
+
+            if (HasHostAuthority)
+                _health.SetCombatHealth(new CombatHealthStateModel { Health = _config.MaxHealth });
+        }
+
+        private bool HasHostAuthority =>
+            ParentNetworkBehaviour.Runner.IsServer && ParentNetworkBehaviour.HasStateAuthority;
+    }
+}

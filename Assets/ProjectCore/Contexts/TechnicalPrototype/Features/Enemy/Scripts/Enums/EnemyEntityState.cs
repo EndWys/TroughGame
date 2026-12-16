@@ -5,5 +5,6 @@ namespace ProjectCore.TechnicalPrototype
         Idle = 0,
         Locomotion = 1,
         Dash = 2,
+        Dead = 3,
     }
 }

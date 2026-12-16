@@ -18,3 +18,10 @@ MonoBehaviour:
   _recoverySeconds: 0.3
   _comboWindowStartSeconds: 0.15
   _comboWindowEndSeconds: 0.25
+  _hitbox:
+    _shapeType: 1
+    _offset: {x: 0.65, y: 0}
+    _radius: 0
+    _size: {x: 0.8, y: 0.8}
+    _rotationDegrees: 45
+  _damage: 10

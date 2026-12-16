@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1916683656827304820}
   - component: {fileID: 584413201904313257}
   - component: {fileID: 2642395670431192166}
+  - component: {fileID: 2061069901694544690}
   m_Layer: 0
   m_Name: Movement
   m_TagString: Untagged
@@ -49,6 +50,7 @@ MonoBehaviour:
   _idleState: {fileID: 584413201904313257}
   _locomotionState: {fileID: 2642395670431192166}
   _inputSource: {fileID: 1231098527604241315}
+  _deadState: {fileID: 2061069901694544690}
 --- !u!114 &584413201904313257
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -75,6 +77,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyLocomotionState
   _locomotionMovementConfig: {fileID: 11400000, guid: e95343e2e9cf6be478c0ffd9195a1f49, type: 2}
   _chaseConfig: {fileID: 11400000, guid: 35210a2d35cfac446945da603c3122eb, type: 2}
+--- !u!114 &2061069901694544690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192747594508930323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7729ccdbf8ddcd47b2757653f9e9ca2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyDeadState
 --- !u!1 &2524859144858559395
 GameObject:
   m_ObjectHideFlags: 0
@@ -93,6 +107,8 @@ GameObject:
   - component: {fileID: 4465512277710050909}
   - component: {fileID: 8911535481648758648}
   - component: {fileID: 2947910090444434332}
+  - component: {fileID: 2267537632820912589}
+  - component: {fileID: 4968074811970434508}
   m_Layer: 0
   m_Name: Prefab_Enemy_NetworkEntity
   m_TagString: Untagged
@@ -168,6 +184,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0fc2d716ccdd5644829a4c300bc3152, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyNetworkEntityComponent
+  _combatHealthComponent: {fileID: 2267537632820912589}
+  _combatHurtboxComponent: {fileID: 4968074811970434508}
   _inputSourceComponent: {fileID: 1231098527604241315}
   _behaviourStateMachine: {fileID: 4125976174204342296}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
@@ -218,6 +236,7 @@ MonoBehaviour:
   _inputSourceComponent: {fileID: 1231098527604241315}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
   _movementBody: {fileID: 8911535481648758648}
+  _combatHealth: {fileID: 2267537632820912589}
 --- !u!114 &4465512277710050909
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -266,6 +285,37 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyMovementAbilityCollectionComponent
   _abilityComponents: []
+--- !u!114 &2267537632820912589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2524859144858559395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1dde7c38a71b5d848ba50a280b3afe5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHealthComponent
+  _config: {fileID: 11400000, guid: 8a18b88e800dc88429e12401e419a4a8, type: 2}
+--- !u!114 &4968074811970434508
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2524859144858559395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79f3cac799420c041bdd6776c225e42a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHurtboxComponent
+  _shape:
+    _shapeType: 0
+    _offset: {x: 0, y: 0.2}
+    _radius: 0.25
+    _size: {x: 0, y: 0}
+    _rotationDegrees: 0
 --- !u!1 &3359975923103764214
 GameObject:
   m_ObjectHideFlags: 0

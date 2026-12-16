@@ -110,6 +110,10 @@ PrefabInstance:
       propertyPath: '_abilityComponents.Array.data[0]'
       value: 
       objectReference: {fileID: 4583928909564582183}
+    - target: {fileID: 5378894253810491230, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+      propertyPath: _config
+      value: 
+      objectReference: {fileID: 11400000, guid: dca19ef0ebe0ce042bbd02e234a40200, type: 2}
     - target: {fileID: 6646267629646700233, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
       propertyPath: m_Color.b
       value: 0

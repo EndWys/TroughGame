@@ -151,6 +151,7 @@ namespace ProjectCore.TechnicalPrototype
                 Is.EquivalentTo(new[]
                 {
                     EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dash,
+                    EnemyEntityState.Dead,
                 }));
         }
 
@@ -161,7 +162,7 @@ namespace ProjectCore.TechnicalPrototype
 
             Assert.That(
                 _machine.CreateStatesDictionary().Keys,
-                Is.EquivalentTo(new[] { EnemyEntityState.Idle, EnemyEntityState.Locomotion }));
+                Is.EquivalentTo(new[] { EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dead }));
         }
 
         [Test]
@@ -200,6 +201,7 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IEnemyAbilityCollection>().FromInstance(_abilities);
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
             container.Bind<IStateDataMutator<EnemyEntityState>>().FromInstance(new TestStateData());
+            container.Bind<ICombatHealthAccessor>().FromInstance(new TestHealth());
             container.Inject(_idle);
             container.Inject(_locomotion);
             container.Inject(_dash);
@@ -290,6 +292,13 @@ namespace ProjectCore.TechnicalPrototype
         private sealed class TestNetworkAccessor : INetworkBehaviourAccessor
         {
             public NetworkBehaviour ParentNetworkBehaviour => null;
+        }
+
+        private sealed class TestHealth : ICombatHealthAccessor
+        {
+            public int Health => 1;
+            public bool IsDead => false;
+            public Fusion.TickTimer DeathTimer => Fusion.TickTimer.None;
         }
 
         private sealed class TestStateData : IStateDataMutator<EnemyEntityState>

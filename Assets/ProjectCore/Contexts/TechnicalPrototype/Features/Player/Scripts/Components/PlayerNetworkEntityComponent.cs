@@ -18,10 +18,14 @@ namespace ProjectCore.TechnicalPrototype
         IPlayerInputStateMutator,
         ICombatInvulnerabilityMutator,
         ICombatActionMutator,
-        IPlayerFacingDirectionMutator
+        IPlayerFacingDirectionMutator,
+        ICombatHealthMutator
     {
         #region Components
 
+        [SerializeField] private CombatHealthComponent _combatHealthComponent;
+        [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
+        [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
         [FormerlySerializedAs("_movementStateMachine")]
@@ -54,8 +58,10 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
         [Networked] public NetworkButtons PreviousButtons { get; private set; }
         [Networked] public Vector2 LatestInputDirection { get; private set; }
+        [Networked] public TickTimer InvulnerabilityStartTimer { get; private set; }
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
+        [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
 
         #endregion
 
@@ -130,16 +136,34 @@ namespace ProjectCore.TechnicalPrototype
         #region Invulnerability
 
         public bool IsInvulnerable =>
+            InvulnerabilityStartTimer.Expired(Runner) &&
             InvulnerabilityTimer.IsRunning && !InvulnerabilityTimer.Expired(Runner);
 
-        public void StartInvulnerability(int durationTicks)
+        public void StartInvulnerability(int delayTicks, int durationTicks)
         {
-            InvulnerabilityTimer = TickTimer.CreateFromTicks(Runner, durationTicks);
+            InvulnerabilityStartTimer = TickTimer.CreateFromTicks(Runner, delayTicks);
+            InvulnerabilityTimer = TickTimer.CreateFromTicks(Runner, delayTicks + durationTicks);
         }
 
         public void ClearInvulnerability()
         {
+            InvulnerabilityStartTimer = TickTimer.None;
             InvulnerabilityTimer = TickTimer.None;
+        }
+
+        #endregion
+
+        #region Combat Health
+
+        public int Health => CombatHealth.Health;
+
+        public bool IsDead => CombatHealth.Health <= 0;
+
+        public TickTimer DeathTimer => CombatHealth.DeathTimer;
+
+        public void SetCombatHealth(CombatHealthStateModel state)
+        {
+            CombatHealth = state;
         }
 
         #endregion
@@ -232,10 +256,13 @@ namespace ProjectCore.TechnicalPrototype
         {
             return new INetworkEntityComponent[]
             {
+                _combatHealthComponent,
+                _combatHurtboxComponent,
                 _inputSourceComponent,
                 _playerMediatorComponent,
                 _entityStateMachine,
                 _movementBodyComponent,
+                _combatHitProbeComponent,
                 _cameraTargetComponent,
                 _targetableNetworkEntityComponent,
             };

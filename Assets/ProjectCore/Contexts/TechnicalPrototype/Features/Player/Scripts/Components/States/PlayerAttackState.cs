@@ -21,6 +21,8 @@ namespace ProjectCore.TechnicalPrototype
         private IMovementBodyVelocityMutator _body;
         private ActionTimingData _timing;
 
+        public CombatActionProfileConfig ActionProfile => _actionProfile;
+
         public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
 
         private int ElapsedTicks => _timing.TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;

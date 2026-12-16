@@ -36,6 +36,7 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             context.Value(BehaviourChannel, "Current", _enemyNetworkEntity.CurrentBehaviourState);
+            context.Value(BehaviourChannel, "Health", _enemyNetworkEntity.Health);
             context.Value(BehaviourChannel, "Previous", _enemyNetworkEntity.PreviousBehaviourState);
             context.Value(TargetChannel, "Entity", _enemyNetworkEntity.TargetEntityId);
             EnemySteeringData steering = _enemySteeringService.LastCalculation;

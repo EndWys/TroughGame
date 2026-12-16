@@ -48,19 +48,8 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             _entityStateTimerMutator.StartStateTimerTicks(_timing.TotalTicks);
-        }
-
-        public override PlayerEntityState Tick(PlayerEntityPayload payload)
-        {
-            int elapsed = ElapsedTicks;
-
-            if (_timing.Evaluate(elapsed).Phase == ActionPhase.Active)
-            {
-                // The end tick is the same on every call, so resimulation is harmless.
-                _invulnerability.StartInvulnerability(_timing.ActiveEndTicks - elapsed);
-            }
-
-            return base.Tick(payload);
+            // The whole window is scheduled up front, so it does not depend on the entity tick order.
+            _invulnerability.StartInvulnerability(_timing.PreparationTicks, _timing.ActiveTicks);
         }
 
         public override void Exit()
