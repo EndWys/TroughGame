@@ -241,7 +241,7 @@ function Wait-ForTests {
             }
             return [pscustomobject]@{ Outcome = 'not_completed'; Payload = $payload }
         }
-        if ($statusValue -in @('no_tests', 'cancelled', 'timeout')) {
+        if ($statusValue -in @('no_tests', 'cancelled', 'timeout', 'error')) {
             return [pscustomobject]@{ Outcome = 'not_completed'; Payload = $payload }
         }
     }
@@ -298,6 +298,11 @@ if ($autotick.ExitCode -ne 0) {
 
 $recompileCommand = Invoke-PipelineCommand -Label 'recompile' -CommandArguments @('script recompile')
 if ($recompileCommand.ExitCode -ne 0) {
+    # Compile errors left from an earlier attempt come back here as a failed result, not as a rejection.
+    $recompilePayload = Get-PipelinePayload -Envelope $recompileCommand.Envelope
+    if ([string](Get-PropertyValue -Object $recompilePayload -Name 'status') -eq 'failed') {
+        Write-ValidationResult -Status 'failed' -ExitCode 6 -Message 'Connected Editor compilation failed.' -ResolvedMode 'connected_editor' -Details $recompilePayload
+    }
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor did not accept the recompile command.' -ResolvedMode 'connected_editor'
 }
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
