@@ -3,6 +3,7 @@ using System.Reflection;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
+using ProjectCore.Template;
 using UnityEngine;
 using Zenject;
 using Object = UnityEngine.Object;
@@ -30,15 +31,18 @@ namespace ProjectCore.TechnicalPrototype
             _dodgeState = _player.AddComponent<PlayerDodgeState>();
             _dashState = _enemy.AddComponent<EnemyDashState>();
 
-            SetField(_dodgeState, "_movementBody", _player.AddComponent<TransformMovementBodyComponent>());
             SetField(_dodgeState, "_dodgeMovementConfig", _dodgeConfig);
-            SetField(_dashState, "_movementBody", _enemy.AddComponent<TransformMovementBodyComponent>());
             SetField(_dashState, "_dashMovementConfig", _dashConfig);
 
             var container = new DiContainer();
             var movementState = new InitializationMovementState();
             container.Bind<IInputBufferController>().FromInstance(new InitializationInputController());
-            container.Bind<IMovementStateTimerMutator>().FromInstance((IMovementStateTimerMutator)movementState);
+            container.Bind<IClassFactory>().To<ClassFactory>().AsSingle();
+            var body = new InitializationBody();
+            container.Bind<IMovementBodyVelocityMutator>().FromInstance(body);
+            container.Bind<IMovementCollisionBodyAccessor>().FromInstance(body);
+            container.Bind<IEntityStateTimerMutator>().FromInstance((IEntityStateTimerMutator)movementState);
+            container.Bind<IEntityStateTimerAccessor>().FromInstance((IEntityStateTimerAccessor)movementState);
             container.Bind<IEnemyDashStateMutator>().FromInstance((IEnemyDashStateMutator)movementState);
             container.Bind<IMovementObstacleProbe>().FromInstance(new InitializationObstacleProbe());
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new InitializationNetworkAccessor());
@@ -107,6 +111,19 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Initialization must not end an action.");
         }
 
+        private sealed class InitializationBody : IMovementBodyVelocityMutator, IMovementCollisionBodyAccessor
+        {
+            public Vector2 Velocity
+            {
+                get => throw new InvalidOperationException("Initialization must not read velocity.");
+                set => throw new InvalidOperationException("Initialization must not write velocity.");
+            }
+
+            public Vector2 Position => throw new InvalidOperationException("Initialization must not read position.");
+            public float CollisionRadius => throw new InvalidOperationException("Initialization must not read collision.");
+            public LayerMask CollisionMask => throw new InvalidOperationException("Initialization must not read collision.");
+        }
+
         private sealed class InitializationObstacleProbe : IMovementObstacleProbe
         {
             public bool TryProbe(
@@ -114,7 +131,7 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Initialization must not simulate movement.");
         }
 
-        private sealed class InitializationMovementState : IMovementStateTimerMutator, IEnemyDashStateMutator
+        private sealed class InitializationMovementState : IEntityStateTimerMutator, IEnemyDashStateMutator
         {
             public bool IsStateTimerFinished => throw new InvalidOperationException("Unexpected timer read.");
             public Vector2 DashTargetPosition => throw new InvalidOperationException("Unexpected dash state read.");

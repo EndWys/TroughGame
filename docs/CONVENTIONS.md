@@ -71,7 +71,7 @@ categories. All feature contracts remain in the owning feature's `Abstract`.
 | `Logger` | Accepts diagnostic messages at defined severity levels; does not expose log storage or UI management. | `IDebugLogger` |
 | `Probe` | Performs a bounded observation/query and reports its result; does not own the workflow that acts on it. | `IMovementObstacleProbe` |
 | `Presenter` | Shows or hides a particular presentation for a caller; does not own the caller's application flow. | `ISceneTransitionPresenter` |
-| `Contributor` | Supplies behavior or registrations to composition owned by another object; does not become that composition's coordinator. | `IEnemyMovementAbilityContributor` |
+| `Contributor` | Supplies behavior or registrations to composition owned by another object; does not become that composition's coordinator. | `IEnemyEntityStateContributor` |
 | `Backend` | Implements the operations and lifecycle behind a public facade; consumers normally use the narrower public contract. | `IDebugVisualizationBackend` (internal) |
 | `Drawable` | Supplies drawing commands through the provided drawing context; does not own rendering infrastructure. | `IDebugDrawable` |
 | `Collection` | Exposes a cohesive typed group and its queries; use an explicit mutation contract if registration or removal is needed. | `IEnemyAbilityCollection` |

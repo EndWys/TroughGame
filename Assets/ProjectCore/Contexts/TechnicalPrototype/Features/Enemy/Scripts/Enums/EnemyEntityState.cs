@@ -1,9 +1,9 @@
 namespace ProjectCore.TechnicalPrototype
 {
-    public enum PlayerMovementState : byte
+    public enum EnemyEntityState : byte
     {
         Idle = 0,
         Locomotion = 1,
-        Dodge = 2,
+        Dash = 2,
     }
 }

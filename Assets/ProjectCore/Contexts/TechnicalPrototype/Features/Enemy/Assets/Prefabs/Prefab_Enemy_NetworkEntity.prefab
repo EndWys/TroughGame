@@ -75,7 +75,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyLocomotionState
   _locomotionMovementConfig: {fileID: 11400000, guid: e95343e2e9cf6be478c0ffd9195a1f49, type: 2}
   _chaseConfig: {fileID: 11400000, guid: 35210a2d35cfac446945da603c3122eb, type: 2}
-  _movementBody: {fileID: 8911535481648758648}
 --- !u!1 &2524859144858559395
 GameObject:
   m_ObjectHideFlags: 0
@@ -93,7 +92,6 @@ GameObject:
   - component: {fileID: 1660854554113357123}
   - component: {fileID: 4465512277710050909}
   - component: {fileID: 8911535481648758648}
-  - component: {fileID: 3526974178999751230}
   - component: {fileID: 2947910090444434332}
   m_Layer: 0
   m_Name: Prefab_Enemy_NetworkEntity
@@ -140,7 +138,6 @@ MonoBehaviour:
   - {fileID: 3195028490362469912}
   - {fileID: 1259357564330911874}
   - {fileID: 8911535481648758648}
-  - {fileID: 3526974178999751230}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3195028490362469912
 MonoBehaviour:
@@ -174,11 +171,12 @@ MonoBehaviour:
   _inputSourceComponent: {fileID: 1231098527604241315}
   _behaviourStateMachine: {fileID: 4125976174204342296}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
-  _movementStateComponent: {fileID: 3526974178999751230}
-  _movementStateMachine: {fileID: 1916683656827304820}
+  _entityStateMachine: {fileID: 1916683656827304820}
   _movementBodyComponent: {fileID: 8911535481648758648}
   _CurrentBehaviourState: 0
   _PreviousBehaviourState: 0
+  _CurrentEntityState: 0
+  _PreviousEntityState: 0
 --- !u!114 &1231098527604241315
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,16 +216,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyNetworkEntityInstaller
   _networkEntity: {fileID: 1259357564330911874}
   _inputSourceComponent: {fileID: 1231098527604241315}
-  _behaviourStateMachine: {fileID: 4125976174204342296}
-  _disabledState: {fileID: 3524133119621996886}
-  _targetSelectionState: {fileID: 4206805771678922955}
-  _waitingState: {fileID: 8792766857729800281}
-  _chasingState: {fileID: 2694764230141271905}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
-  _movementStateComponent: {fileID: 3526974178999751230}
-  _movementStateMachine: {fileID: 1916683656827304820}
-  _idleState: {fileID: 584413201904313257}
-  _locomotionState: {fileID: 2642395670431192166}
+  _movementBody: {fileID: 8911535481648758648}
 --- !u!114 &4465512277710050909
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -263,20 +253,6 @@ MonoBehaviour:
   _collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &3526974178999751230
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2524859144858559395}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f2f7795f916366d45a96ef023d1a7251, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyMovementStateComponent
-  _CurrentState: 0
-  _PreviousState: 0
 --- !u!114 &2947910090444434332
 MonoBehaviour:
   m_ObjectHideFlags: 0

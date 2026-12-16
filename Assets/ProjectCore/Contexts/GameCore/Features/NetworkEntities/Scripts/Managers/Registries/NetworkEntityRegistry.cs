@@ -49,12 +49,20 @@ namespace ProjectCore.GameCore
 
         public void Unregister(BaseNetworkEntityRoot entity)
         {
-            if (entity == null || !entity.EntityId.IsValid)
+            if (entity == null)
             {
                 return;
             }
 
-            NetworkEntityIdData entityId = entity.EntityId;
+            Unregister(entity, entity.EntityId);
+        }
+
+        internal void Unregister(BaseNetworkEntityRoot entity, NetworkEntityIdData entityId)
+        {
+            if (entity == null || !entityId.IsValid)
+            {
+                return;
+            }
 
             if (_entitiesById.TryGetValue(entityId, out BaseNetworkEntityRoot registeredEntity) &&
                 registeredEntity == entity)

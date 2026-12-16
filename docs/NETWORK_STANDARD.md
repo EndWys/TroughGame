@@ -127,7 +127,7 @@ it for a critical decision.
   value changes in `Render`; it does not fire for the initial value on a client. *(Fusion manual; not in the SDK reference)*.
   Presentation therefore initializes from current state in `Spawned` /
   `AfterComponentsInitialized` and updates on change, as
-  `PlayerNetworkEntityComponent.NotifyMovementStateChanged` does.
+  `PlayerNetworkEntityComponent.NotifyEntityStateChanged` does.
 - For gameplay reactions in host mode use a `ChangeDetector`
   (`GetChangeDetector(...)`) inside `FixedUpdateNetwork`; in `Render` for visuals.
 - A value that can change and return within one snapshot (a repeated trigger) needs a

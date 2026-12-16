@@ -23,7 +23,7 @@ namespace ProjectCore.Prototype
 
         private List<Action<HandlerPayload>> _handlers;
 
-        public override void Init()
+        protected override void OnInitialize()
         {
             _handlers = new List<Action<HandlerPayload>>
             {

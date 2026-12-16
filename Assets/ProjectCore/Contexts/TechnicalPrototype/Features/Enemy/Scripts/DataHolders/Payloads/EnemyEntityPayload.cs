@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace ProjectCore.TechnicalPrototype
 {
-    public readonly struct EnemyMovementPayload : ILocomotionPayload
+    public readonly struct EnemyEntityPayload : ILocomotionPayload
     {
-        public EnemyMovementPayload(
+        public EnemyEntityPayload(
             Vector2 direction,
             bool isDashRequested,
             Vector2 dashTargetPosition)

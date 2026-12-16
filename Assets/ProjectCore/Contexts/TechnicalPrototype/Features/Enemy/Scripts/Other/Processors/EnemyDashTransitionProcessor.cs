@@ -1,11 +1,12 @@
 using System;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 
 namespace ProjectCore.TechnicalPrototype
 {
     public sealed class EnemyDashTransitionProcessor :
-        IMovementStateProcessor<EnemyMovementState, EnemyMovementPayload>
+        IStateProcessor<EnemyEntityState, EnemyEntityPayload>
     {
         private readonly IMovementCollisionBodyAccessor _movementCollisionBodyAccessor;
         private readonly IMovementObstacleProbe _movementObstacleProbe;
@@ -28,7 +29,7 @@ namespace ProjectCore.TechnicalPrototype
                 throw new ArgumentNullException(nameof(dashMovementConfig));
         }
 
-        public bool Execute(EnemyMovementPayload payload, out EnemyMovementState resultState)
+        public bool Execute(EnemyEntityPayload payload, out EnemyEntityState resultState)
         {
             if (!payload.IsDashRequested ||
                 payload.Direction.sqrMagnitude <= Mathf.Epsilon ||
@@ -43,7 +44,7 @@ namespace ProjectCore.TechnicalPrototype
                 direction: payload.Direction,
                 durationSeconds: _dashMovementConfig.DurationSeconds,
                 cooldownSeconds: _dashMovementConfig.CooldownSeconds);
-            resultState = EnemyMovementState.Dash;
+            resultState = EnemyEntityState.Dash;
             return true;
         }
 

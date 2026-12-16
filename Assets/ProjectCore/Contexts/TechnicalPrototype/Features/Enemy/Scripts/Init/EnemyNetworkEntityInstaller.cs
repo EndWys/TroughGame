@@ -1,4 +1,5 @@
 using ProjectCore.GameCore;
+using ProjectCore.Template;
 using UnityEngine;
 
 namespace ProjectCore.TechnicalPrototype
@@ -8,16 +9,19 @@ namespace ProjectCore.TechnicalPrototype
     {
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
-        [SerializeField] private EnemyMovementStateComponent _movementStateComponent;
+        [SerializeField] private TransformMovementBodyComponent _movementBody;
 
         protected override void BindAdditionalComponents()
         {
+            Container.BindInterfacesAndSelfTo<ClassFactory>().AsSingle();
+
+            Container.BindInterfacesAndSelfTo<TransformMovementBodyComponent>()
+                .FromInstance(_movementBody)
+                .AsSingle();
+
             BindComponentFromInstance(_inputSourceComponent);
             Container.BindInterfacesAndSelfTo<EnemyAbilityCollectionComponent>()
                 .FromInstance(_abilityCollectionComponent)
-                .AsCached();
-            Container.BindInterfacesAndSelfTo<EnemyMovementStateComponent>()
-                .FromInstance(_movementStateComponent)
                 .AsCached();
 
             Container.Bind<IEnemyTargetingService>().To<EnemyTargetingService>().AsSingle();

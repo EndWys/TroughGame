@@ -13,13 +13,18 @@ namespace ProjectCore.TechnicalPrototype
 
         private List<Action<HandlerPayload>> _handlers;
 
-        public override void Init()
+        protected override void OnInitialize()
         {
             _handlers = new List<Action<HandlerPayload>>
             {
-                HandleMovementStateChanged,
+                HandleEntityStateChanged,
                 HandleFacingDirectionChanged,
             };
+        }
+
+        protected override void OnResetLocalRuntime()
+        {
+            _handlers = null;
         }
 
         public void Notify(HandlerPayload payload)
@@ -29,38 +34,43 @@ namespace ProjectCore.TechnicalPrototype
                 throw new ArgumentNullException(nameof(payload));
             }
 
+            if (!IsComponentAvailable)
+            {
+                return;
+            }
+
             foreach (Action<HandlerPayload> handler in _handlers)
             {
                 handler.Invoke(payload);
             }
         }
 
-        private void HandleMovementStateChanged(HandlerPayload payload)
+        private void HandleEntityStateChanged(HandlerPayload payload)
         {
-            if (payload is not PlayerMovementStateChangedPayload movementStateChangedPayload)
+            if (payload is not PlayerEntityStateChangedPayload entityStateChangedPayload)
             {
                 return;
             }
 
-            switch (movementStateChangedPayload.CurrentMovementState)
+            switch (entityStateChangedPayload.CurrentEntityState)
             {
-                case PlayerMovementState.Idle:
+                case PlayerEntityState.Idle:
                     _playerAnimatorComponent.PlayIdle();
                     break;
 
-                case PlayerMovementState.Locomotion:
+                case PlayerEntityState.Locomotion:
                     _playerAnimatorComponent.PlayLocomotion();
                     break;
 
-                case PlayerMovementState.Dodge:
+                case PlayerEntityState.Dodge:
                     _playerAnimatorComponent.PlayDodge();
                     break;
 
                 default:
                     throw new ArgumentOutOfRangeException(
-                        nameof(movementStateChangedPayload.CurrentMovementState),
-                        movementStateChangedPayload.CurrentMovementState,
-                        "Player movement state does not have a presentation handler.");
+                        nameof(entityStateChangedPayload.CurrentEntityState),
+                        entityStateChangedPayload.CurrentEntityState,
+                        "Player entity state does not have a presentation handler.");
             }
         }
 

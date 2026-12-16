@@ -52,6 +52,26 @@ generation and must not be used as a persistent cross-world identity.
 A well-formed ID does not mean its entity still exists. Use
 `NetworkEntityRegistry.TryGet` to resolve a live entity.
 
+## Component lifecycle
+
+`INetworkEntityComponent` exposes `IsInitialized`, `IsComponentAvailable` and
+`ResetLocalRuntime()` next to `Init`, `NetworkTick` and `ClientRender`. Components derive
+from `BaseNetworkEntityComponent` (MonoBehaviour) or `BaseNetworkEntityBehaviourComponent`
+(NetworkBehaviour) and override `OnInitialize`, `OnNetworkTick`, `OnClientRender` and
+`OnResetLocalRuntime`; the public methods are not virtual.
+
+- `Init` publishes readiness only after `OnInitialize` succeeds. A failure resets what was
+  initialized and rethrows the original error (a reset failure is added in an
+  `AggregateException`).
+- `NetworkTick` and `ClientRender` run only when the component is available: initialized,
+  valid network context (`Object.IsValid`, runner present) and `isActiveAndEnabled`.
+- `BaseNetworkEntityRoot.Despawned` undoes `Spawned`: it resets components in reverse
+  order, clears the component list and removes the registry entry by the ID saved at
+  registration (the replicated ID is not read after the state is gone). A failed `Spawned`
+  rolls back the same way and the root skips tick and render.
+- `OnResetLocalRuntime` clears local runtime only (velocity, input frame, registrations,
+  mediator handlers); it never writes replicated state. Reset is idempotent.
+
 ## Fusion state
 
 `BaseNetworkEntityRoot` replicates one uint NetworkEntityIdValue.

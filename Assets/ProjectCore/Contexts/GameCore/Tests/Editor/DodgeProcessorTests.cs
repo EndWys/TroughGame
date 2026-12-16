@@ -36,7 +36,7 @@ namespace ProjectCore.GameCore
         public void DodgeProcessorWritesVelocityWhileCommandIsLocked()
         {
             var body = new TestMovementBody();
-            var timerAccessor = new TestMovementStateTimerAccessor
+            var timerAccessor = new TestEntityStateTimerAccessor
             {
                 IsStateTimerFinished = false,
             };
@@ -49,7 +49,7 @@ namespace ProjectCore.GameCore
                     TestState,
                     TestPayload>(
                     movementBodyVelocityMutator: body,
-                    movementStateTimerAccessor: timerAccessor,
+                    entityStateTimerAccessor: timerAccessor,
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 
@@ -74,7 +74,7 @@ namespace ProjectCore.GameCore
             {
                 Velocity = Vector2.up,
             };
-            var timerAccessor = new TestMovementStateTimerAccessor
+            var timerAccessor = new TestEntityStateTimerAccessor
             {
                 IsStateTimerFinished = true,
             };
@@ -87,7 +87,7 @@ namespace ProjectCore.GameCore
                     TestState,
                     TestPayload>(
                     movementBodyVelocityMutator: body,
-                    movementStateTimerAccessor: timerAccessor,
+                    entityStateTimerAccessor: timerAccessor,
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 
@@ -158,8 +158,8 @@ namespace ProjectCore.GameCore
             }
         }
 
-        private sealed class TestMovementStateTimerAccessor :
-            IMovementStateTimerAccessor
+        private sealed class TestEntityStateTimerAccessor :
+            IEntityStateTimerAccessor
         {
             public bool IsStateTimerFinished { get; set; }
         }
