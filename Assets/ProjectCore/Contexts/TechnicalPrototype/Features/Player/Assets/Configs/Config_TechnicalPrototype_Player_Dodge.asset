@@ -13,4 +13,6 @@ MonoBehaviour:
   m_Name: Config_TechnicalPrototype_Player_Dodge
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.DodgeMovementConfig
   _speed: 8
+  _preparationSeconds: 0.03
   _durationSeconds: 0.2
+  _recoverySeconds: 0.1

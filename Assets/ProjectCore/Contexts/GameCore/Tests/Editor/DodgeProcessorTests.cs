@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -11,15 +12,15 @@ namespace ProjectCore.GameCore
             var inputBufferController = new TestInputBufferController();
             inputBufferController.BufferCommand(
                 new InputBufferCommandDescriptor(
-                    MovementInputCommandConstants.DodgeCommandId),
+                    InputCommandConstants.DodgeCommandId),
                 0.15f);
 
-            var processor = new DodgeTransitionProcessor<
+            var processor = new BufferedCommandTransitionProcessor<
                 TestState,
                 TestPayload>(
                 inputBufferController: inputBufferController,
-                dodgeCommandId: MovementInputCommandConstants.DodgeCommandId,
-                dodgeMovementState: TestState.Dodge);
+                commandId: InputCommandConstants.DodgeCommandId,
+                targetState: TestState.Dodge);
 
             bool transitioned = processor.Execute(
                 default,
@@ -28,18 +29,15 @@ namespace ProjectCore.GameCore
             Assert.That(transitioned, Is.True);
             Assert.That(resultState, Is.EqualTo(TestState.Dodge));
             Assert.That(inputBufferController.HasBufferedCommand(
-                MovementInputCommandConstants.DodgeCommandId), Is.True);
+                InputCommandConstants.DodgeCommandId), Is.True);
             Assert.That(inputBufferController.IsLocked, Is.False);
         }
 
         [Test]
-        public void DodgeProcessorWritesVelocityWhileCommandIsLocked()
+        public void DodgeProcessorWritesVelocityOnlyDuringActive()
         {
             var body = new TestMovementBody();
-            var timerAccessor = new TestEntityStateTimerAccessor
-            {
-                IsStateTimerFinished = false,
-            };
+            var phase = ActionPhase.Active;
             DodgeMovementConfig config =
                 ScriptableObject.CreateInstance<DodgeMovementConfig>();
 
@@ -49,7 +47,8 @@ namespace ProjectCore.GameCore
                     TestState,
                     TestPayload>(
                     movementBodyVelocityMutator: body,
-                    entityStateTimerAccessor: timerAccessor,
+                    phaseSource: new Func<ActionPhaseSnapshotData>(
+                        () => new ActionPhaseSnapshotData(phase, false, false)),
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 
@@ -60,10 +59,14 @@ namespace ProjectCore.GameCore
                 Assert.That(transitioned, Is.False);
                 Assert.That(resultState, Is.EqualTo(default(TestState)));
                 Assert.That(body.Velocity, Is.EqualTo(Vector2.right * config.Speed));
+
+                phase = ActionPhase.Recovery;
+                processor.Execute(new TestPayload(Vector2.right), out _);
+                Assert.That(body.Velocity, Is.EqualTo(Vector2.zero));
             }
             finally
             {
-                Object.DestroyImmediate(config);
+                UnityEngine.Object.DestroyImmediate(config);
             }
         }
 
@@ -74,10 +77,6 @@ namespace ProjectCore.GameCore
             {
                 Velocity = Vector2.up,
             };
-            var timerAccessor = new TestEntityStateTimerAccessor
-            {
-                IsStateTimerFinished = true,
-            };
             DodgeMovementConfig config =
                 ScriptableObject.CreateInstance<DodgeMovementConfig>();
 
@@ -87,7 +86,8 @@ namespace ProjectCore.GameCore
                     TestState,
                     TestPayload>(
                     movementBodyVelocityMutator: body,
-                    entityStateTimerAccessor: timerAccessor,
+                    phaseSource: new Func<ActionPhaseSnapshotData>(
+                        () => new ActionPhaseSnapshotData(ActionPhase.None, true, false)),
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 
@@ -101,7 +101,7 @@ namespace ProjectCore.GameCore
             }
             finally
             {
-                Object.DestroyImmediate(config);
+                UnityEngine.Object.DestroyImmediate(config);
             }
         }
 
@@ -156,12 +156,6 @@ namespace ProjectCore.GameCore
             {
                 IsLocked = false;
             }
-        }
-
-        private sealed class TestEntityStateTimerAccessor :
-            IEntityStateTimerAccessor
-        {
-            public bool IsStateTimerFinished { get; set; }
         }
 
         private sealed class TestMovementBody : IMovementBodyVelocityMutator

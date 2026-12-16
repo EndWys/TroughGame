@@ -105,6 +105,15 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(entityStateMachine.FindProperty("_dodgeState").objectReferenceValue, Is.Not.Null);
             Assert.That(entityStateMachine.FindProperty("_inputSource"), Is.Null);
 
+            PlayerAttackState attackState = movement.GetComponent<PlayerAttackState>();
+            Assert.That(attackState, Is.Not.Null);
+            Assert.That(entityStateMachine.FindProperty("_attackState").objectReferenceValue,
+                Is.SameAs(attackState));
+            Assert.That(new SerializedObject(attackState).FindProperty("_actionProfile").objectReferenceValue,
+                Is.Not.Null);
+            Assert.That(serializedPlayerDebugVisualization.FindProperty("_entityStateMachine").objectReferenceValue,
+                Is.SameAs(movement.GetComponent<PlayerEntityStateMachine>()));
+
             TransformMovementBodyComponent movementBody =
                 prefab.GetComponent<TransformMovementBodyComponent>();
 

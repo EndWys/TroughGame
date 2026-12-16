@@ -15,6 +15,9 @@ namespace ProjectCore.TechnicalPrototype
         IStateDataMutator<PlayerEntityState>,
         IEntityStateTimerMutator,
         IInputBufferStateMutator,
+        IPlayerInputStateMutator,
+        ICombatInvulnerabilityMutator,
+        ICombatActionMutator,
         IPlayerFacingDirectionMutator
     {
         #region Components
@@ -49,6 +52,10 @@ namespace ProjectCore.TechnicalPrototype
         public PlayerFacingDirection FacingDirection { get; private set; }
         [Networked] public TickTimer EntityStateTimer { get; private set; }
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
+        [Networked] public NetworkButtons PreviousButtons { get; private set; }
+        [Networked] public Vector2 LatestInputDirection { get; private set; }
+        [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
+        [Networked] public CombatActionStateModel CombatAction { get; private set; }
 
         #endregion
 
@@ -82,9 +89,79 @@ namespace ProjectCore.TechnicalPrototype
             EntityStateTimer = TickTimer.CreateFromSeconds(Runner, durationSeconds);
         }
 
+        public void StartStateTimerTicks(int durationTicks)
+        {
+            if (durationTicks <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(durationTicks), "State timer duration must be positive.");
+            }
+
+            EntityStateTimer = TickTimer.CreateFromTicks(Runner, durationTicks);
+        }
+
         public void StopStateTimer()
         {
             EntityStateTimer = TickTimer.None;
+        }
+
+        public int StateTimerRemainingTicks => EntityStateTimer.TargetTick.HasValue
+            ? Math.Max(0, EntityStateTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public float TickDeltaSeconds => Runner.DeltaTime;
+
+        #endregion
+
+        #region Player Input State
+
+        public void SetPreviousButtons(NetworkButtons buttons)
+        {
+            PreviousButtons = buttons;
+        }
+
+        public void SetLatestInputDirection(Vector2 direction)
+        {
+            LatestInputDirection = direction;
+        }
+
+        #endregion
+
+        #region Invulnerability
+
+        public bool IsInvulnerable =>
+            InvulnerabilityTimer.IsRunning && !InvulnerabilityTimer.Expired(Runner);
+
+        public void StartInvulnerability(int durationTicks)
+        {
+            InvulnerabilityTimer = TickTimer.CreateFromTicks(Runner, durationTicks);
+        }
+
+        public void ClearInvulnerability()
+        {
+            InvulnerabilityTimer = TickTimer.None;
+        }
+
+        #endregion
+
+        #region Combat Action
+
+        public void BeginCombatAction(ushort actionId, Vector2 direction)
+        {
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = actionId;
+            state.ExecutionId++;
+            state.Direction = direction;
+            CombatAction = state;
+        }
+
+        public void EndCombatAction()
+        {
+            // ExecutionId is never reset: consumers distinguish executions by it.
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = 0;
+            state.Direction = default;
+            CombatAction = state;
         }
 
         #endregion

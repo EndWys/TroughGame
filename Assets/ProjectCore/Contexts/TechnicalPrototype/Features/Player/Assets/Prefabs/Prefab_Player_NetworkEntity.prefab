@@ -266,6 +266,7 @@ MonoBehaviour:
   _CurrentState: 0
   _PreviousState: 0
   _FacingDirection: 0
+  _LatestInputDirection: {x: 0, y: 0}
 --- !u!114 &7885406040919925618
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -335,6 +336,7 @@ MonoBehaviour:
   _playerNetworkEntity: {fileID: 8489854188152957200}
   _inputSource: {fileID: 930001002}
   _movementBody: {fileID: 7885406040919925618}
+  _entityStateMachine: {fileID: 3893509649565096512}
 --- !u!114 &3994379520493875385
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -360,6 +362,7 @@ GameObject:
   - component: {fileID: 964983221566649931}
   - component: {fileID: 964983221566649929}
   - component: {fileID: 964983221566649930}
+  - component: {fileID: 8625441402762842792}
   m_Layer: 0
   m_Name: Movement
   m_TagString: Untagged
@@ -397,6 +400,7 @@ MonoBehaviour:
   _idleState: {fileID: 964983221566649931}
   _locomotionState: {fileID: 964983221566649929}
   _dodgeState: {fileID: 964983221566649930}
+  _attackState: {fileID: 8625441402762842792}
 --- !u!114 &964983221566649931
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -435,3 +439,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.DodgeState
   _dodgeMovementConfig: {fileID: 11400000, guid: 7b064509350d44c5a34d122b4e0f3a26, type: 2}
+--- !u!114 &8625441402762842792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5577852976947837429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69ea52913b6d379408593153fae21fb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerAttackState
+  _actionProfile: {fileID: 11400000, guid: 26371f31fef6ae441ba7da39d945fa6b, type: 2}

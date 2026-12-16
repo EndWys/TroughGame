@@ -250,7 +250,6 @@ that touches it; do not copy these patterns.
 
 | Where | Deviation | Standard |
 | --- | --- | --- |
-| `TechnicalPrototype` `PlayerInputData.DodgePressed` | dodge is a `bool` edge computed on the client and sent in the input struct | `NetworkButtons` in input; edges from networked previous buttons in the simulation |
 | `GameCore` `TransformMovementBodyComponent._velocity` | predicted velocity is a plain field, not rolled back on resimulation | `[Networked]` or derived each tick |
 | `GameCore` `TickTimerExtensions.IsEnabled` | returns `ExpiredOrNotRunning` (true when the timer is not active); the name reads the opposite | name by meaning (`IsInactive`) when touched |
 | `TechnicalPrototype` `PlayerNetworkEntityFactory` | no state-authority guard (Enemy factory has `EnsureHost`) | factories check state authority |

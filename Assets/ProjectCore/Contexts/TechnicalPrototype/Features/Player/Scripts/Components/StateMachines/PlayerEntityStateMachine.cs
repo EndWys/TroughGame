@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 using Zenject;
 
@@ -20,11 +21,22 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private PlayerLocomotionState _locomotionState;
         [SerializeField] private PlayerDodgeState _dodgeState;
 
+        [SerializeField] private PlayerAttackState _attackState;
+
         private IPlayerInputAccessor _input;
+        private IStateDataMutator<PlayerEntityState> _stateData;
+
+        public ActionPhase CurrentActionPhase => _stateData.CurrentState switch
+        {
+            PlayerEntityState.Dodge => _dodgeState.Phase,
+            PlayerEntityState.Attack => _attackState.Phase,
+            _ => ActionPhase.None,
+        };
 
         [Inject]
-        private void Construct(IPlayerInputAccessor input)
+        private void Construct(IPlayerInputAccessor input, IStateDataMutator<PlayerEntityState> stateData)
         {
+            _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
             _input = input ?? throw new ArgumentNullException(nameof(input));
         }
 
@@ -42,6 +54,7 @@ namespace ProjectCore.TechnicalPrototype
                 { PlayerEntityState.Idle, _idleState },
                 { PlayerEntityState.Locomotion, _locomotionState },
                 { PlayerEntityState.Dodge, _dodgeState },
+                { PlayerEntityState.Attack, _attackState },
             };
         }
 

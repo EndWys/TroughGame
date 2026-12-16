@@ -17,9 +17,12 @@ namespace ProjectCore.TechnicalPrototype
             return new IStateProcessor<PlayerEntityState, PlayerEntityPayload>[]
             {
                 CreateProcessor<PlayerFourDirectionalFacingProcessor<PlayerEntityState, PlayerEntityPayload>>(),
-                CreateProcessor<DodgeTransitionProcessor<PlayerEntityState, PlayerEntityPayload>>(
-                    MovementInputCommandConstants.DodgeCommandId,
+                CreateProcessor<BufferedCommandTransitionProcessor<PlayerEntityState, PlayerEntityPayload>>(
+                    InputCommandConstants.DodgeCommandId,
                     PlayerEntityState.Dodge),
+                CreateProcessor<BufferedCommandTransitionProcessor<PlayerEntityState, PlayerEntityPayload>>(
+                    InputCommandConstants.AttackCommandId,
+                    PlayerEntityState.Attack),
                 CreateProcessor<DirectionalLocomotionTransitionProcessor<PlayerEntityState, PlayerEntityPayload>>(
                     PlayerEntityState.Locomotion),
             };

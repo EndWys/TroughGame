@@ -20,6 +20,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private PlayerNetworkEntityComponent _playerNetworkEntity;
         [SerializeField] private PlayerInputSourceComponent _inputSource;
         [SerializeField] private TransformMovementBodyComponent _movementBody;
+        [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
 
         public void DrawDebug(DebugVisualizationContextAdapter context)
         {
@@ -44,6 +45,16 @@ namespace ProjectCore.TechnicalPrototype
                 StateChannel,
                 "Action Timer",
                 GetTimerStatus(_playerNetworkEntity.EntityStateTimer));
+
+            if (_playerNetworkEntity.Runner == null || _entityStateMachine == null)
+            {
+                return;
+            }
+
+            context.Value(StateChannel, "Phase", _entityStateMachine.CurrentActionPhase);
+            context.Value(StateChannel, "Action Id", _playerNetworkEntity.CombatAction.ActionId);
+            context.Value(StateChannel, "Execution Id", _playerNetworkEntity.CombatAction.ExecutionId);
+            context.Value(StateChannel, "Invulnerable", _playerNetworkEntity.IsInvulnerable);
         }
 
         private void DrawMovement(DebugVisualizationContextAdapter context, Vector3 bodyPosition)

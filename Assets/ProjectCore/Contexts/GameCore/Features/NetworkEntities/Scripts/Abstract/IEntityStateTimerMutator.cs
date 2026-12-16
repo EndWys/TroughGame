@@ -4,6 +4,12 @@ namespace ProjectCore.GameCore
     {
         void StartStateTimer(float durationSeconds);
 
+        void StartStateTimerTicks(int durationTicks);
+
         void StopStateTimer();
+
+        int StateTimerRemainingTicks { get; }
+
+        float TickDeltaSeconds { get; }
     }
 }

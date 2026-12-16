@@ -55,6 +55,8 @@ namespace ProjectCore.TechnicalPrototype
             switch (entityStateChangedPayload.CurrentEntityState)
             {
                 case PlayerEntityState.Idle:
+                // No attack presentation yet; the idle clip stands in for it.
+                case PlayerEntityState.Attack:
                     _playerAnimatorComponent.PlayIdle();
                     break;
 

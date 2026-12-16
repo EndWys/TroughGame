@@ -45,6 +45,7 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IEntityStateTimerAccessor>().FromInstance((IEntityStateTimerAccessor)movementState);
             container.Bind<IEnemyDashStateMutator>().FromInstance((IEnemyDashStateMutator)movementState);
             container.Bind<IMovementObstacleProbe>().FromInstance(new InitializationObstacleProbe());
+            container.Bind<ICombatInvulnerabilityMutator>().FromInstance(new InitializationInvulnerability());
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new InitializationNetworkAccessor());
             container.Inject(_dodgeState);
             container.Inject(_dashState);
@@ -124,6 +125,15 @@ namespace ProjectCore.TechnicalPrototype
             public LayerMask CollisionMask => throw new InvalidOperationException("Initialization must not read collision.");
         }
 
+        private sealed class InitializationInvulnerability : ICombatInvulnerabilityMutator
+        {
+            public bool IsInvulnerable => false;
+            public void StartInvulnerability(int durationTicks) =>
+                throw new InvalidOperationException("Initialization must not grant invulnerability.");
+            public void ClearInvulnerability() =>
+                throw new InvalidOperationException("Initialization must not clear invulnerability.");
+        }
+
         private sealed class InitializationObstacleProbe : IMovementObstacleProbe
         {
             public bool TryProbe(
@@ -140,6 +150,12 @@ namespace ProjectCore.TechnicalPrototype
             public bool IsDashCooldownFinished => throw new InvalidOperationException("Unexpected dash state read.");
             public TickTimer DashActionTimer => throw new InvalidOperationException("Unexpected dash timer read.");
             public TickTimer DashCooldownTimer => throw new InvalidOperationException("Unexpected dash timer read.");
+
+            public float TickDeltaSeconds => 1f / 60f;
+            public int StateTimerRemainingTicks => throw new InvalidOperationException("Unexpected timer read.");
+
+            public void StartStateTimerTicks(int durationTicks) =>
+                throw new InvalidOperationException("Initialization must not start a timer.");
 
             public void StartStateTimer(float durationSeconds) =>
                 throw new InvalidOperationException("Initialization must not start a timer.");

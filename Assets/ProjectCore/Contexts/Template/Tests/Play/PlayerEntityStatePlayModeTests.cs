@@ -94,8 +94,8 @@ namespace ProjectCore.Template
                         }
 
                         buffer.BufferCommand(
-                            new InputBufferCommandDescriptor(MovementInputCommandConstants.DodgeCommandId),
-                            MovementInputCommandConstants.DodgeInputBufferLifetimeSeconds);
+                            new InputBufferCommandDescriptor(InputCommandConstants.DodgeCommandId),
+                            InputCommandConstants.BufferLifetimeSeconds);
                         step = 1;
                         break;
                     case 1:
@@ -135,7 +135,7 @@ namespace ProjectCore.Template
                 Vector3.Distance(dodgeStart, dodgeEnd),
                 Is.EqualTo(1.6f).Within(0.3f),
                 $"Dodge displacement {Vector3.Distance(dodgeStart, dodgeEnd)} from {dodgeStart} to {dodgeEnd}.");
-            Assert.That(dodgeTicks * deltaTime, Is.EqualTo(0.2f).Within(deltaTime * 3f));
+            Assert.That(dodgeTicks * deltaTime, Is.EqualTo(0.33f).Within(deltaTime * 3f));
         }
 
         [UnityTest]
@@ -177,6 +177,130 @@ namespace ProjectCore.Template
             Assert.That(fresh.EntityStateTimer.IsRunning, Is.False);
             Assert.That(cameraTargets.CurrentTarget, Is.SameAs(fresh.GetComponent<CameraTargetComponent>()));
             Assert.That(fresh.GetComponentInChildren<PlayerEntityStateMachine>().IsComponentAvailable, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloHeldAttackRunsOnceAndKeepsPositionAndFacing()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedInputReader input = UseScriptedInput();
+            input.Move = Vector2.right;
+            input.Attack = true;
+            Vector3 position = default;
+            PlayerFacingDirection facing = default;
+            int attackTicks = 0;
+            int idleTicks = 0;
+
+            yield return RunTickSequence(() =>
+            {
+                if (player.CurrentState == PlayerEntityState.Attack)
+                {
+                    if (attackTicks++ == 0)
+                    {
+                        position = player.transform.position;
+                        facing = player.FacingDirection;
+                        input.Move = Vector2.up + Vector2.left;
+                    }
+
+                    Assert.That(player.transform.position, Is.EqualTo(position));
+                    Assert.That(player.FacingDirection, Is.EqualTo(facing));
+                }
+                else if (attackTicks > 0)
+                {
+                    idleTicks++;
+                }
+            }, () => idleTicks > 10);
+
+            Assert.That(attackTicks, Is.EqualTo(36).Within(1));
+            Assert.That(player.CombatAction.ExecutionId, Is.EqualTo(1u));
+            Assert.That(player.CombatAction.ActionId, Is.Zero);
+            Assert.That(player.FacingDirection, Is.Not.EqualTo(facing));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloAttackChainsInWindowAndDodgeCancelsWithInvulnerabilityOnlyInActive()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            var machine = player.GetComponentInChildren<PlayerEntityStateMachine>();
+            ScriptedInputReader input = UseScriptedInput();
+            input.Attack = true;
+            int chainedAtElapsed = -1;
+            int lastElapsed = 0;
+            int invulnerableTicks = 0;
+            bool dodged = false;
+            bool finished = false;
+
+            yield return RunTickSequence(() =>
+            {
+                int elapsed = 36 - player.StateTimerRemainingTicks;
+
+                if (player.CurrentState == PlayerEntityState.Attack)
+                {
+                    uint execution = player.CombatAction.ExecutionId;
+
+                    if (execution == 2 && chainedAtElapsed < 0)
+                    {
+                        chainedAtElapsed = lastElapsed + 1;
+                    }
+
+                    lastElapsed = elapsed;
+                    // The early press expires before the window; the late one chains.
+                    input.Attack = execution == 1 && (elapsed < 2 || (elapsed >= 4 && elapsed < 6) || elapsed >= 22);
+
+                    if (execution == 2 && elapsed >= 22)
+                    {
+                        input.Move = Vector2.right;
+                        input.Dodge = true;
+                    }
+                }
+                else if (player.CurrentState == PlayerEntityState.Dodge)
+                {
+                    dodged = true;
+                    bool isActive = machine.CurrentActionPhase == ActionPhase.Active;
+                    Assert.That(player.IsInvulnerable, Is.EqualTo(isActive));
+                    invulnerableTicks += isActive ? 1 : 0;
+                }
+                else if (dodged)
+                {
+                    Assert.That(player.IsInvulnerable, Is.False);
+                    finished = true;
+                }
+            }, () => finished);
+
+            Assert.That(chainedAtElapsed, Is.InRange(27, 33));
+            Assert.That(player.CombatAction.ExecutionId, Is.EqualTo(2u));
+            Assert.That(invulnerableTicks, Is.EqualTo(12));
+        }
+
+        private static ScriptedInputReader UseScriptedInput()
+        {
+            var reader = new ScriptedInputReader();
+            typeof(PlayerNetworkInputComponent)
+                .GetField("_localInputReader", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(Object.FindFirstObjectByType<PlayerNetworkInputComponent>(), reader);
+            return reader;
+        }
+
+        private sealed class ScriptedInputReader : ILocalInputReader
+        {
+            public Vector2 Move;
+            public bool Attack;
+            public bool Dodge;
+
+            public void Capture() { }
+
+            public T ReadValue<T>(string actionPath) where T : struct =>
+                typeof(T) == typeof(Vector2) ? (T)(object)Move : default;
+
+            public LocalButtonStateData ReadButton(string actionPath)
+            {
+                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack : Dodge;
+                return new LocalButtonStateData(isHeld, false, false, false);
+            }
         }
 
         private PlayerNetworkEntityComponent FindPlayer()

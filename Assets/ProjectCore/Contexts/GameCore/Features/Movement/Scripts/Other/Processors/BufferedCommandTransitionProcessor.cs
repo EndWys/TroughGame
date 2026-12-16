@@ -3,37 +3,37 @@ using Shared;
 
 namespace ProjectCore.GameCore
 {
-    public sealed class DodgeTransitionProcessor<TStateType, TStatePayload> :
+    public sealed class BufferedCommandTransitionProcessor<TStateType, TStatePayload> :
         IMovementStateProcessor<TStateType, TStatePayload>
         where TStateType : struct, Enum
         where TStatePayload : struct
     {
         private readonly IInputBufferController _inputBufferController;
-        private readonly ushort _dodgeCommandId;
-        private readonly TStateType _dodgeMovementState;
+        private readonly ushort _commandId;
+        private readonly TStateType _targetState;
 
-        public DodgeTransitionProcessor(
+        public BufferedCommandTransitionProcessor(
             IInputBufferController inputBufferController,
-            ushort dodgeCommandId,
-            TStateType dodgeMovementState)
+            ushort commandId,
+            TStateType targetState)
         {
             _inputBufferController = inputBufferController ??
                 throw new ArgumentNullException(nameof(inputBufferController));
-            _dodgeCommandId = dodgeCommandId;
-            _dodgeMovementState = dodgeMovementState;
+            _commandId = commandId;
+            _targetState = targetState;
         }
 
         public bool Execute(
             TStatePayload payload,
             out TStateType resultState)
         {
-            if (!_inputBufferController.HasBufferedCommand(_dodgeCommandId))
+            if (!_inputBufferController.HasBufferedCommand(_commandId))
             {
                 resultState = default;
                 return false;
             }
 
-            resultState = _dodgeMovementState;
+            resultState = _targetState;
             return true;
         }
     }
