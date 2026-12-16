@@ -4,6 +4,7 @@ using Shared;
 using Fusion;
 using ProjectCore.GameCore;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
@@ -12,19 +13,22 @@ namespace ProjectCore.TechnicalPrototype
         BaseNetworkEntityRoot,
         IEnemyBehaviourStateMutator,
         IEnemyTargetMutator,
-        IEnemyDashStateMutator
+        IEnemyDashStateMutator,
+        IStateDataMutator<EnemyEntityState>
     {
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyBehaviourStateMachine _behaviourStateMachine;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
-        [SerializeField] private EnemyMovementStateComponent _movementStateComponent;
-        [SerializeField] private EnemyMovementStateMachine _movementStateMachine;
+        [FormerlySerializedAs("_movementStateMachine")]
+        [SerializeField] private EnemyEntityStateMachine _entityStateMachine;
         [SerializeField] private TransformMovementBodyComponent _movementBodyComponent;
 
         private Transform _entitiesContainer;
 
         [Networked] public EnemyBehaviourStateType CurrentBehaviourState { get; private set; }
         [Networked] public EnemyBehaviourStateType PreviousBehaviourState { get; private set; }
+        [Networked] public EnemyEntityState CurrentEntityState { get; private set; }
+        [Networked] public EnemyEntityState PreviousEntityState { get; private set; }
         [Networked] private uint TargetEntityIdValue { get; set; }
         [Networked] private EnemyDashStateModel DashStateValue { get; set; }
 
@@ -44,8 +48,7 @@ namespace ProjectCore.TechnicalPrototype
                 _inputSourceComponent,
                 _abilityCollectionComponent,
                 _behaviourStateMachine,
-                _movementStateComponent,
-                _movementStateMachine,
+                _entityStateMachine,
                 _movementBodyComponent,
             };
         }
@@ -76,6 +79,16 @@ namespace ProjectCore.TechnicalPrototype
             !DashCooldownTimer.IsRunning || DashCooldownTimer.ExpiredOrNotRunning(Runner);
 
         public bool IsStateTimerFinished => IsDashActionFinished;
+
+        EnemyEntityState IStateDataAccessor<EnemyEntityState>.CurrentState => CurrentEntityState;
+
+        EnemyEntityState IStateDataAccessor<EnemyEntityState>.PreviousState => PreviousEntityState;
+
+        void IStateDataMutator<EnemyEntityState>.ChangeState(EnemyEntityState newState)
+        {
+            PreviousEntityState = CurrentEntityState;
+            CurrentEntityState = newState;
+        }
 
         public void ChangeState(EnemyBehaviourStateType newState)
         {

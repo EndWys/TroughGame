@@ -51,7 +51,9 @@ namespace ProjectCore.TechnicalPrototype
             EnemyAbilityCollectionComponent abilityCollection =
                 prefab.GetComponent<EnemyAbilityCollectionComponent>();
             Assert.That(abilityCollection, Is.Not.Null);
-            Assert.That(prefab.GetComponent<EnemyMovementStateComponent>(), Is.Not.Null);
+            Assert.That(
+                prefab.GetComponents<NetworkBehaviour>().Select(component => component.GetType().Name),
+                Does.Not.Contain("EnemyMovementStateComponent"));
 
             SerializedObject serializedEnemyEntity = new(enemyEntity);
             Assert.That(
@@ -63,12 +65,17 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(
                 serializedEnemyEntity.FindProperty("_abilityCollectionComponent").objectReferenceValue,
                 Is.SameAs(abilityCollection));
+            Assert.That(serializedEnemyEntity.FindProperty("_movementStateComponent"), Is.Null);
+            Assert.That(serializedEnemyEntity.FindProperty("_movementStateMachine"), Is.Null);
             Assert.That(
-                serializedEnemyEntity.FindProperty("_movementStateComponent").objectReferenceValue,
-                Is.SameAs(prefab.GetComponent<EnemyMovementStateComponent>()));
+                serializedEnemyEntity.FindProperty("_entityStateMachine").objectReferenceValue,
+                Is.SameAs(prefab.transform.Find("Movement").GetComponent<EnemyEntityStateMachine>()));
+            SerializedObject serializedInstaller =
+                new(prefab.GetComponent<EnemyNetworkEntityInstaller>());
+            Assert.That(serializedInstaller.FindProperty("_movementStateComponent"), Is.Null);
             Assert.That(
-                serializedEnemyEntity.FindProperty("_movementStateMachine").objectReferenceValue,
-                Is.Not.Null);
+                serializedInstaller.FindProperty("_movementBody").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<TransformMovementBodyComponent>()));
             Assert.That(
                 serializedEnemyEntity.FindProperty("_movementBodyComponent").objectReferenceValue,
                 Is.SameAs(prefab.GetComponent<TransformMovementBodyComponent>()));
@@ -98,22 +105,26 @@ namespace ProjectCore.TechnicalPrototype
 
             Transform movement = prefab.transform.Find("Movement");
             Assert.That(movement, Is.Not.Null);
-            EnemyMovementStateMachine movementStateMachine =
-                movement.GetComponent<EnemyMovementStateMachine>();
-            Assert.That(movementStateMachine, Is.Not.Null);
+            EnemyEntityStateMachine entityStateMachine =
+                movement.GetComponent<EnemyEntityStateMachine>();
+            Assert.That(entityStateMachine, Is.Not.Null);
             Assert.That(movement.GetComponent<EnemyIdleState>(), Is.Not.Null);
             Assert.That(movement.GetComponent<EnemyLocomotionState>(), Is.Not.Null);
 
-            SerializedObject serializedMovementStateMachine = new(movementStateMachine);
+            SerializedObject serializedEntityStateMachine = new(entityStateMachine);
             Assert.That(
-                serializedMovementStateMachine.FindProperty("_idleState").objectReferenceValue,
+                serializedEntityStateMachine.FindProperty("_idleState").objectReferenceValue,
                 Is.SameAs(movement.GetComponent<EnemyIdleState>()));
             Assert.That(
-                serializedMovementStateMachine.FindProperty("_locomotionState").objectReferenceValue,
+                serializedEntityStateMachine.FindProperty("_locomotionState").objectReferenceValue,
                 Is.SameAs(movement.GetComponent<EnemyLocomotionState>()));
             Assert.That(
-                serializedMovementStateMachine.FindProperty("_inputSource").objectReferenceValue,
+                serializedEntityStateMachine.FindProperty("_inputSource").objectReferenceValue,
                 Is.SameAs(prefab.GetComponent<EnemyInputSourceComponent>()));
+            Assert.That(
+                new SerializedObject(movement.GetComponent<EnemyLocomotionState>())
+                    .FindProperty("_movementBody"),
+                Is.Null);
 
             SerializedObject serializedAbilityCollection = new(abilityCollection);
             Assert.That(
@@ -146,8 +157,6 @@ namespace ProjectCore.TechnicalPrototype
             EnemyAbilityCollectionComponent abilityCollection =
                 prefab.GetComponent<EnemyAbilityCollectionComponent>();
             EnemyNetworkEntityComponent networkEntity = prefab.GetComponent<EnemyNetworkEntityComponent>();
-            TransformMovementBodyComponent movementBody =
-                prefab.GetComponent<TransformMovementBodyComponent>();
             DashMovementConfig dashMovementConfig =
                 AssetDatabase.LoadAssetAtPath<DashMovementConfig>(DashMovementConfigPath);
             EnemyDashAbilityConfig dashAbilityConfig =
@@ -161,6 +170,9 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(dashAbility, Is.Not.Null);
 
             SerializedObject serializedInstaller = new(installer);
+            Assert.That(
+                serializedInstaller.FindProperty("_movementBody").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<TransformMovementBodyComponent>()));
             Assert.That(
                 serializedInstaller.FindProperty("_abilityCollectionComponent").objectReferenceValue,
                 Is.SameAs(abilityCollection));
@@ -180,9 +192,7 @@ namespace ProjectCore.TechnicalPrototype
                 Is.SameAs(dashAbility));
 
             SerializedObject serializedDashState = new(dashState);
-            Assert.That(
-                serializedDashState.FindProperty("_movementBody").objectReferenceValue,
-                Is.SameAs(movementBody));
+            Assert.That(serializedDashState.FindProperty("_movementBody"), Is.Null);
             Assert.That(
                 serializedDashState.FindProperty("_dashMovementConfig").objectReferenceValue,
                 Is.SameAs(dashMovementConfig));
@@ -191,15 +201,39 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(
                 serializedDashAbility.FindProperty("_dashState").objectReferenceValue,
                 Is.SameAs(dashState));
-            Assert.That(
-                serializedDashAbility.FindProperty("_movementBody").objectReferenceValue,
-                Is.SameAs(movementBody));
+            Assert.That(serializedDashAbility.FindProperty("_movementBody"), Is.Null);
             Assert.That(
                 serializedDashAbility.FindProperty("_dashAbilityConfig").objectReferenceValue,
                 Is.SameAs(dashAbilityConfig));
 
             SerializedObject serializedChasingState = new(chasingState);
             Assert.That(serializedChasingState.FindProperty("_chaseAbilityDefinitions"), Is.Null);
+        }
+
+        [TestCase(PrefabPath)]
+        [TestCase(DashPrefabPath)]
+        public void EnemyPrefabsHaveNoMissingScriptsAndMatchingNetworkedBehaviours(string path)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Assert.That(prefab, Is.Not.Null);
+
+            foreach (Transform transform in prefab.GetComponentsInChildren<Transform>(true))
+            {
+                Assert.That(
+                    GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject),
+                    Is.Zero,
+                    transform.name);
+            }
+
+            NetworkObject networkObject = prefab.GetComponent<NetworkObject>();
+            Assert.That(networkObject, Is.Not.Null);
+            Assert.That(prefab.GetComponent<EnemyNetworkEntityComponent>(), Is.Not.Null);
+            Assert.That(
+                prefab.GetComponentsInChildren<NetworkBehaviour>(true).Select(component => component.GetType().Name),
+                Does.Not.Contain("EnemyMovementStateComponent"));
+            Assert.That(
+                networkObject.NetworkedBehaviours,
+                Is.EquivalentTo(prefab.GetComponentsInChildren<NetworkBehaviour>(true)));
         }
 
         [Test]

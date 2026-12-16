@@ -1,12 +1,11 @@
 using System;
-using ProjectCore.Template;
 
 namespace ProjectCore.GameCore
 {
     public abstract class BaseEntityStateMachine<TStateType, TState, TPayload> :
         BaseNetworkEntityStateMachine<TStateType, TState, TPayload>
         where TStateType : struct, Enum
-        where TState : BaseProcessorsBasedMonoBehaviourState<TStateType, TPayload>
+        where TState : BaseEntityState<TStateType, TPayload>
         where TPayload : struct
     {
         protected abstract TStateType InitialState { get; }

@@ -32,14 +32,15 @@ namespace ProjectCore.TechnicalPrototype
             _dashState = _enemy.AddComponent<EnemyDashState>();
 
             SetField(_dodgeState, "_dodgeMovementConfig", _dodgeConfig);
-            SetField(_dashState, "_movementBody", _enemy.AddComponent<TransformMovementBodyComponent>());
             SetField(_dashState, "_dashMovementConfig", _dashConfig);
 
             var container = new DiContainer();
             var movementState = new InitializationMovementState();
             container.Bind<IInputBufferController>().FromInstance(new InitializationInputController());
             container.Bind<IClassFactory>().To<ClassFactory>().AsSingle();
-            container.Bind<IMovementBodyVelocityMutator>().FromInstance(new InitializationBody());
+            var body = new InitializationBody();
+            container.Bind<IMovementBodyVelocityMutator>().FromInstance(body);
+            container.Bind<IMovementCollisionBodyAccessor>().FromInstance(body);
             container.Bind<IEntityStateTimerMutator>().FromInstance((IEntityStateTimerMutator)movementState);
             container.Bind<IEntityStateTimerAccessor>().FromInstance((IEntityStateTimerAccessor)movementState);
             container.Bind<IEnemyDashStateMutator>().FromInstance((IEnemyDashStateMutator)movementState);
@@ -110,13 +111,17 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Initialization must not end an action.");
         }
 
-        private sealed class InitializationBody : IMovementBodyVelocityMutator
+        private sealed class InitializationBody : IMovementBodyVelocityMutator, IMovementCollisionBodyAccessor
         {
             public Vector2 Velocity
             {
                 get => throw new InvalidOperationException("Initialization must not read velocity.");
                 set => throw new InvalidOperationException("Initialization must not write velocity.");
             }
+
+            public Vector2 Position => throw new InvalidOperationException("Initialization must not read position.");
+            public float CollisionRadius => throw new InvalidOperationException("Initialization must not read collision.");
+            public LayerMask CollisionMask => throw new InvalidOperationException("Initialization must not read collision.");
         }
 
         private sealed class InitializationObstacleProbe : IMovementObstacleProbe

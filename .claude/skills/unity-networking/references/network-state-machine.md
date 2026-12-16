@@ -1,10 +1,10 @@
 # Network State Machines
 
-Reference: TechnicalPrototype `PlayerEntityStateMachine`
+Reference: TechnicalPrototype `PlayerEntityStateMachine` and `EnemyEntityStateMachine`
 (`BaseEntityStateMachine` → `BaseNetworkEntityStateMachine`); states derive from
-`BaseEntityState` and create processors through `IClassFactory`. Enemy machines
-(`EnemyBehaviourStateMachine`, `EnemyMovementStateMachine`) still use the older bases until
-they move to the same entity state machine.
+`BaseEntityState` and create processors through `IClassFactory`. The enemy AI machine
+`EnemyBehaviourStateMachine` stays separate on the older base and only reads the enemy
+entity state.
 
 ## Shape
 

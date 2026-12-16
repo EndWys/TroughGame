@@ -9,20 +9,20 @@ namespace ProjectCore.GameCore
         where TStatePayload : struct, ILocomotionPayload
     {
         private readonly IMovementBodyVelocityMutator _movementBodyVelocityMutator;
-        private readonly IEntityStateTimerAccessor _movementStateTimerAccessor;
+        private readonly IEntityStateTimerAccessor _entityStateTimerAccessor;
         private readonly DodgeMovementConfig _dodgeMovementConfig;
         private readonly TStateType _locomotionMovementState;
 
         public DodgeProcessor(
             IMovementBodyVelocityMutator movementBodyVelocityMutator,
-            IEntityStateTimerAccessor movementStateTimerAccessor,
+            IEntityStateTimerAccessor entityStateTimerAccessor,
             DodgeMovementConfig dodgeMovementConfig,
             TStateType locomotionMovementState)
         {
             _movementBodyVelocityMutator = movementBodyVelocityMutator ??
                 throw new ArgumentNullException(nameof(movementBodyVelocityMutator));
-            _movementStateTimerAccessor = movementStateTimerAccessor ??
-                throw new ArgumentNullException(nameof(movementStateTimerAccessor));
+            _entityStateTimerAccessor = entityStateTimerAccessor ??
+                throw new ArgumentNullException(nameof(entityStateTimerAccessor));
             _dodgeMovementConfig = dodgeMovementConfig ??
                 throw new ArgumentNullException(nameof(dodgeMovementConfig));
             _locomotionMovementState = locomotionMovementState;
@@ -32,7 +32,7 @@ namespace ProjectCore.GameCore
             TStatePayload payload,
             out TStateType resultState)
         {
-            if (_movementStateTimerAccessor.IsStateTimerFinished)
+            if (_entityStateTimerAccessor.IsStateTimerFinished)
             {
                 _movementBodyVelocityMutator.Velocity = Vector2.zero;
                 resultState = _locomotionMovementState;

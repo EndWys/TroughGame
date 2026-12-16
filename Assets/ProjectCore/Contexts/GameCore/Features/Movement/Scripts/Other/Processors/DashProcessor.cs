@@ -11,7 +11,7 @@ namespace ProjectCore.GameCore
         private readonly IMovementBodyVelocityMutator _movementBodyVelocityMutator;
         private readonly IMovementCollisionBodyAccessor _movementCollisionBodyAccessor;
         private readonly IMovementObstacleProbe _movementObstacleProbe;
-        private readonly IEntityStateTimerAccessor _movementStateTimerAccessor;
+        private readonly IEntityStateTimerAccessor _entityStateTimerAccessor;
         private readonly DashMovementConfig _dashMovementConfig;
         private readonly Func<Vector2> _dashDirectionProvider;
         private readonly Func<float> _simulationDeltaTimeProvider;
@@ -21,7 +21,7 @@ namespace ProjectCore.GameCore
             IMovementBodyVelocityMutator movementBodyVelocityMutator,
             IMovementCollisionBodyAccessor movementCollisionBodyAccessor,
             IMovementObstacleProbe movementObstacleProbe,
-            IEntityStateTimerAccessor movementStateTimerAccessor,
+            IEntityStateTimerAccessor entityStateTimerAccessor,
             DashMovementConfig dashMovementConfig,
             Func<Vector2> dashDirectionProvider,
             Func<float> simulationDeltaTimeProvider,
@@ -33,8 +33,8 @@ namespace ProjectCore.GameCore
                 throw new ArgumentNullException(nameof(movementCollisionBodyAccessor));
             _movementObstacleProbe = movementObstacleProbe ??
                 throw new ArgumentNullException(nameof(movementObstacleProbe));
-            _movementStateTimerAccessor = movementStateTimerAccessor ??
-                throw new ArgumentNullException(nameof(movementStateTimerAccessor));
+            _entityStateTimerAccessor = entityStateTimerAccessor ??
+                throw new ArgumentNullException(nameof(entityStateTimerAccessor));
             _dashMovementConfig = dashMovementConfig ??
                 throw new ArgumentNullException(nameof(dashMovementConfig));
             _dashDirectionProvider = dashDirectionProvider ??
@@ -46,7 +46,7 @@ namespace ProjectCore.GameCore
 
         public bool Execute(TStatePayload payload, out TStateType resultState)
         {
-            if (_movementStateTimerAccessor.IsStateTimerFinished || IsObstacleAhead())
+            if (_entityStateTimerAccessor.IsStateTimerFinished || IsObstacleAhead())
             {
                 _movementBodyVelocityMutator.Velocity = Vector2.zero;
                 resultState = _nextMovementState;

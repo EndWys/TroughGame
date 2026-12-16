@@ -106,13 +106,13 @@ namespace ProjectCore.Template
                     Is.True);
                 Assert.That(behaviourStateMachine, Is.Not.Null);
                 Assert.That(
-                    enemy.TryGetEntityComponent(out EnemyMovementStateMachine movementStateMachine),
+                    enemy.TryGetEntityComponent(out EnemyEntityStateMachine entityStateMachine),
                     Is.True);
-                Assert.That(movementStateMachine, Is.Not.Null);
+                Assert.That(entityStateMachine, Is.Not.Null);
+                Assert.That(entityStateMachine.IsComponentAvailable, Is.True);
                 Assert.That(
-                    enemy.TryGetEntityComponent(out EnemyMovementStateComponent movementState),
-                    Is.True);
-                Assert.That(movementState, Is.Not.Null);
+                    enemyComponent.CurrentEntityState,
+                    Is.EqualTo(EnemyEntityState.Locomotion).Or.EqualTo(EnemyEntityState.Idle));
                 Assert.That(
                     enemy.TryGetEntityComponent(out TransformMovementBodyComponent movementBody),
                     Is.True);
