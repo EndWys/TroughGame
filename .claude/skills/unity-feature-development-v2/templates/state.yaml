@@ -19,6 +19,7 @@ rework:
 stage: requirements
 status: in_progress
 current_subtask: null
+current_milestone: null
 
 results:
   requirements:
@@ -35,6 +36,7 @@ results:
     status: pending
 
 subtasks: {}
+milestones: {}
 
 next_action:
   owner: agent
@@ -55,14 +57,21 @@ next_action:
 # subtasks.<FEAT-ID>, one per planned subtask:
 #   architecture: {status: pending}
 #   implementation: {status: pending}
-#   review: {status: pending, round: 0}
-#   verification: {status: pending}
 #   checks: []            # name, status (passed | failed | not_run | unavailable), source
 #   base_commit, commit   # actual commits, when known
-#   review.findings.<ID>: summary, severity (P0-P3), decision (pending | fix | reject |
-#       defer), solution, status (open | fixed | rejected | deferred), source
+# milestones.<MS-ID>, one per planned milestone; every subtask belongs to one:
+#   subtasks: [FEAT-01, FEAT-02]
+#   review: {status: pending, round: 0}
+#   verification: {status: pending}
+#   checks: []            # milestone-level checks (PlayMode tests)
+#   base_commit, commit   # base_commit: HEAD before the first subtask (review base);
+#                         # commit: the commit of the review fixes
+#   review.findings.<MS-ID>-REV-<n>: summary, severity (P0-P3), decision (pending | fix |
+#       reject | defer), solution, status (open | fixed | rejected | deferred), source
 #   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
 #       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
 #       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# A subtask verified before milestones existed (own review and verification keys) keeps
+# them with finding IDs <FEAT-ID>-REV-<n> and the old rules.
 # rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
 #       status (open | fixed | confirmed | split), affected checks

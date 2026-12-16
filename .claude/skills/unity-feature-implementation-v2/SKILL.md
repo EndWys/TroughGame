@@ -47,11 +47,12 @@ Run the AGENTS checks: strict architecture validation and `git diff --check`;
 `dotnet build` only as the AGENTS fallback when the Editor is unavailable. After
 runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the
-relevant tests: EditMode for logic, PlayMode for Unity runtime behavior, filtered to
-the change (`-Filter` takes one test name or namespace prefix; run once per filter).
-Add regression tests where they meaningfully protect it. Keep actual
-outcomes for the coordinator's state; automated tests do not replace the developer's
-playtest.
+relevant EditMode tests, filtered to the change (`-Filter` takes one test name or
+namespace prefix; run once per filter). These are the light checks of a subtask: do not
+run PlayMode tests or agent playtests here; they run once at milestone verification.
+Add regression tests, PlayMode ones included, where they meaningfully protect the
+change. Keep actual outcomes for the coordinator's state; automated tests do not
+replace the developer's playtest.
 
 ## Response Standard
 
@@ -82,4 +83,6 @@ Use the same entity names across sections; no pasted classes or diffs.
 
 Report ready only when the agreed integration is complete and required checks pass;
 otherwise return what is implemented, the exact failed or unavailable work and its
-impact. A handoff does not accept the diff or complete the subtask.
+impact. A handoff does not accept the diff. Manual: the subtask completes on the
+developer's acceptance of the diff. Automatic: with the light checks passed the
+coordinator commits the subtask and continues; review happens at the milestone.

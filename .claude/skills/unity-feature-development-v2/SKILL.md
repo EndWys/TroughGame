@@ -35,12 +35,23 @@ At the start of a new feature ask once, in one AskUserQuestion round:
 | S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report after the short check of the retrospective skill; no run card unless the developer asks |
 | M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line (same check) unless `process-history.md` has events; no run card unless the developer asks |
 | L | several systems; network authority or replication; new contracts or data; scene changes | all stages; requirements always confirmed by the developer; planning and architecture by `unity-planner`; network review pass for Fusion changes |
-| XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus milestones (below) |
+| XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus the XL rules (below) |
+
+Every class groups its `FEAT-*` subtasks into milestones `MS-*`, each ending in a
+playable or observable result. A subtask is the unit of architecture and implementation;
+a milestone is the unit of independent review and agent playtest. Planning keeps within
+these limits and exceeds them only with the developer's accepted reason:
+
+| Class | Subtasks | Milestones |
+| --- | --- | --- |
+| S | 1 | 1 |
+| M | up to 3 | 1 |
+| L | up to 6 | up to 2 |
+| XL | up to 12 | up to 5 |
 
 Class XL: requirements reference the design document (GDD/Notion page) instead of
-copying it and keep only the RQ/AC this feature delivers. Planning groups the `FEAT-*`
-subtasks into milestones `MS-*`, each ending in a playable or observable result; the
-coordinator adds a developer playtest checkpoint after every milestone. The first
+copying it and keep only the RQ/AC this feature delivers. The coordinator adds a
+developer playtest checkpoint after every milestone. The first
 architecture of each milestone stops for developer acceptance in both modes. An
 unknown that blocks the design becomes an explicit spike subtask whose result is a
 decision, not production code.
@@ -70,8 +81,10 @@ permission for `Assets/` yet.
 
 ## Stage Route
 
-Per planned subtask repeat architecture → implementation → review → verification.
-Then Manual → acceptance; Automatic → `manual_check` → acceptance. Then
+Per milestone: for each of its subtasks architecture → implementation (with light
+checks), then one review and one verification of the whole milestone. A subtask gets no
+reviewer and no playtest of its own; the developer may request either by command
+(record it in `checkpoints`). Then Manual → acceptance; Automatic → `manual_check` → acceptance. Then
 notion_finalization → retrospective → complete. Plan changes need an explicit developer
 decision; there is no plan-update stage.
 
@@ -79,9 +92,9 @@ decision; there is no plan-update stage.
 | --- | --- | --- | --- |
 | `requirements` | `unity-feature-requirements-v2` | developer accepts the document | one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
 | `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue; XL: the first architecture of each milestone stops |
-| `implementation` | `unity-feature-implementation-v2` | permission to enter | implement and run all technical checks |
-| `review` | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the diff | fix P0–P2, record P3, at most 2 rounds, then local commit |
-| `verification` | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the subtask verification | agent playtest and EditMode/PlayMode checks; `agent_failed` returns to implementation |
+| `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
+| `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
+| `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
 | `manual_check` | this skill | — | **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
 | `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | coverage summary, then developer decision |
 | `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and a separate explicit "yes" |
@@ -89,6 +102,14 @@ decision; there is no plan-update stage.
 
 Developer remarks after the final developer playtest go to
 [unity-feature-rework](../unity-feature-rework/SKILL.md).
+
+### Milestone Rework
+
+When `agent_failed` or a fix of a review finding changes code of a milestone's subtask,
+set that subtask's `implementation` back to `in_progress` and the milestone's `review`
+and `verification` to `pending` (keep findings and case results as history). After the
+fix and the light checks the milestone is reviewed and verified again; the review base
+stays the milestone's `base_commit`. In Automatic the attempt limits below still count.
 
 ### Mandatory Stops in Automatic
 
@@ -143,8 +164,8 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Coordinator, requirements, S/M planning and architecture, default implementation | main session (session model; Sonnet recommended) | always |
 | Planning and architecture | `unity-planner` | L and XL |
 | Delegated implementation | `unity-implementer` | large M/L/XL subtasks; by default the coordinator implements |
-| Independent review | `unity-code-reviewer` (pass effort `high` for L/XL) | review stage, both modes; one reviewer per subtask round |
-| Network review pass | `unity-code-reviewer` with focus `network` | L/XL subtasks that change Fusion networking: authority, RPCs, replicated state |
+| Independent review | `unity-code-reviewer` (pass effort `high` for L/XL) | review stage, both modes; one reviewer per milestone round |
+| Network review pass | `unity-code-reviewer` with focus `network` | L/XL milestones that change Fusion networking: authority, RPCs, replicated state |
 | Agent playtest | `unity-playtester` | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
 | Coverage check | `unity-acceptance` | M/L/XL acceptance; not for S |
 | Notion intake | `notion-requirements` | requirements with a selected Notion source |
@@ -156,7 +177,7 @@ Opus in this feature (CLAUDE.md), apply it as the per-invocation model of
 `unity-planner` or by the developer switching the session model.
 
 A subagent starts with an empty context: pass the absolute path of the stage
-`SKILL.md`, feature/subtask IDs, mode, class and the artifact paths it needs; reviewer
+`SKILL.md`, feature and subtask or milestone IDs, mode, class and the artifact paths it needs; reviewer
 inputs follow the [Review Standard](../../../docs/ai-workflow/review-standard.md#independence).
 The coordinator presents `unity-planner` documents as
 its own and records every returned result; subagents never write workflow state.
@@ -191,7 +212,8 @@ standards by section.
 
 ## Commits and Completion
 
-Commit per the AGENTS Git rules and record each commit in state. At completion make one
+Commit per the AGENTS Git rules and record each commit in state. Record a milestone's
+`base_commit` before its first subtask; it is the review comparison base. At completion make one
 final local commit of `.ai/features/<feature>/` only; it needs no separate request.
 
 The whole-feature acceptance question also asks whether to publish the branch. With

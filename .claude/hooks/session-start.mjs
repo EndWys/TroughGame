@@ -18,7 +18,7 @@ export function summary(root = ROOT, features = active(root), bug = currentBug(r
   if (!features.length) lines.push('- No active feature workflow.');
   for (const f of features) {
     const mode = f.mode ? `${f.mode}${f.task_class ? `, class ${f.task_class}` : ''}` : 'mode not set';
-    lines.push(`- Feature ${f.name}: ${mode}; stage ${f.stage}${f.current_subtask && f.current_subtask !== 'null' ? ` (${f.current_subtask})` : ''}, status ${f.status || '?'}.`);
+    lines.push(`- Feature ${f.name}: ${mode}; stage ${f.stage}${[f.current_milestone, f.current_subtask].filter((v) => v && v !== 'null').map((v) => ` (${v})`).join('')}, status ${f.status || '?'}.`);
     if (f.next_action) lines.push(`  Next (${f.next_owner || '?'}): ${f.next_action}`);
     try {
       const { errors } = checkStateText(fs.readFileSync(path.join(root, '.ai', 'features', f.name, 'state.yaml'), 'utf8'), { folder: f.name });

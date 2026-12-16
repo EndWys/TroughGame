@@ -12,7 +12,7 @@ secrets, dumps or personal data. Generate the token table with Tools/AI/Run-Repo
 | Class and reason; reclassified? | |
 | Mode; `mode_authorization` | |
 | Permission mode (app session info, or the developer at start) | default / acceptEdits / auto |
-| Subtasks planned / delivered | |
+| Milestones and subtasks planned / delivered | |
 | Base commit → last commit; branch | |
 | Process snapshot | last commit touching `.claude/` (`git log -1 --format=%h -- .claude`) |
 
@@ -30,7 +30,7 @@ secrets, dumps or personal data. Generate the token table with Tools/AI/Run-Repo
 ## Results
 
 - **Commits:** one line per subtask.
-- **Review:** rounds per subtask; findings by severity (P0/P1/P2/P3) and how many were fixed,
+- **Review:** rounds per milestone; findings by severity (P0/P1/P2/P3) and how many were fixed,
   deferred or rejected.
 - **Agent playtest:** cases `agent_passed` (by input level) / `agent_failed` / `inconclusive`;
   failures the agent found before the developer.

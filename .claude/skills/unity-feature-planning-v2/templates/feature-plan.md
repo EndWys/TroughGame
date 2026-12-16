@@ -20,11 +20,11 @@ Choose coherent scopes that keep each diff manageable for developer review. -->
 
 ## Plan Overview
 
-| ID | Observable Outcome | RQ / AC | Scope | Dependencies / Reason | How to Check the Result |
-| --- | --- | --- | --- | --- | --- |
+| Milestone | ID | Observable Outcome | RQ / AC | Scope | Dependencies / Reason | How to Check the Result |
+| --- | --- | --- | --- | --- | --- | --- |
 
-<!-- Class XL only: add a Milestone column (MS-*) and list each milestone's playable
-or observable result below the table. Spike subtasks are marked as spikes. -->
+<!-- List each milestone's (MS-*) playable or observable result below the table.
+Spike subtasks are marked as spikes. -->
 
 <!-- Stable FEAT IDs in proposed order; cover accepted RQ/AC. Prefer reviewable
 subtasks without artificial fragmentation. Checking the result means a short

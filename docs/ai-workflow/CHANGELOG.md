@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Checks per Milestone — 2026-12-16
+
+- A subtask keeps architecture, implementation and light checks (compile, filtered
+  EditMode tests, strict architecture check, `git diff --check`). Independent review,
+  PlayMode tests and agent playtest run once per milestone `MS-*`.
+- Every class groups subtasks into milestones. Limits: S 1 subtask, 1 milestone; M 3, 1;
+  L 6, 2; XL 12, 5.
+- State: new `milestones` mapping and `current_milestone`; subtasks verified under the
+  previous rules keep their own `review` and `verification`.
+- Reason: the first XL run (combat system) planned 18 subtasks, and two of them cost
+  about 70 and 95 minutes of agent work and 99.5 million tokens together with planning.
+- Trade-off: a defect is found at the end of its milestone, after later subtasks were
+  built on it.
+
 ## GD Documentation in Notion — 2026-12-10
 
 - New developer-invoked skill `notion-gd` and subagent `notion-gd`: game-design

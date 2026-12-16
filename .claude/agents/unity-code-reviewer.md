@@ -1,6 +1,6 @@
 ---
 name: unity-code-reviewer
-description: Independent read-only code reviewer for one implemented TroughGame feature subtask or bugfix. Use at the review stage of unity-feature-development-v2, unity-bugfix or unity-feature-rework, never by the agent that implemented the change.
+description: Independent read-only code reviewer for one implemented TroughGame feature milestone or bugfix. Use at the review stage of unity-feature-development-v2, unity-bugfix or unity-feature-rework, never by the agent that implemented the change.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Bash

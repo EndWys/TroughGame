@@ -13,7 +13,7 @@ is `unity-acceptance`.
 ## Inputs
 
 Feature ID, accepted `requirements.md` and `feature-plan.md`, relevant decisions and
-the coordinator's recorded subtask review and playtest results. This is not another
+the coordinator's recorded milestone review and playtest results. This is not another
 review or playtest.
 
 ## Task
@@ -47,7 +47,7 @@ review or playtest.
 For classes M, L and XL the coordinator may dispatch the read-only `unity-acceptance`
 subagent with this skill's path, `requirements.md`, `feature-plan.md` and the state
 file; it returns the coverage table built from recorded facts only. Class S skips the
-subagent. Manual S: the verification response of the single subtask also carries the
+subagent. Manual S: the verification response of the single milestone also carries the
 final developer playtest and the coverage table; one developer answer records
 verification, the developer cases and acceptance. Automatic S: a short coverage table
 after `manual_check`, then the developer decision.

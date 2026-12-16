@@ -1,6 +1,6 @@
 # Review Standard
 
-Shared rules for every TroughGame code review: the subtask review
+Shared rules for every TroughGame code review: the milestone or bugfix review
 ([unity-feature-review-v2](../../.claude/skills/unity-feature-review-v2/SKILL.md)) and the
 pull request review ([unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md)).
 Each review skill adds only its scope, inputs, response and completion.

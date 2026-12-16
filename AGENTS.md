@@ -114,10 +114,12 @@ record `not_run`.
 - Preserve Unity GUIDs and keep `.meta` files with their assets during moves/renames.
 - One scoped local commit per feature subtask or standalone bugfix, staging only its
   paths and related records:
-  - Manual: after developer diff acceptance, accepted subtask verification and passing
-    applicable checks.
-  - Automatic: after independent review with no open P0–P2 findings and passing
-    applicable checks.
+  - Feature subtask, Manual: after developer diff acceptance and passing light checks.
+    Automatic: after passing light checks. Independent review and agent playtest run
+    once per milestone; its fixes are committed separately.
+  - Standalone bugfix: Manual after developer diff acceptance, accepted verification and
+    passing checks; Automatic after independent review with no open P0–P2 findings and
+    passing checks.
 - At feature completion, one final local commit of the feature's workflow records
   (`.ai/features/<feature>/` only) without a separate request. After git-flow publish,
   one more records commit (PR URL and PR review result) is made and pushed under the

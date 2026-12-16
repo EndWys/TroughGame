@@ -45,8 +45,11 @@ recorded in `state.yaml` (schema 2) and change only by developer command.
   [Mode and Task Class](../../.claude/skills/unity-feature-development-v2/SKILL.md#mode-and-task-class).
 - **Classes**: S (1–3 files, short route), M (one mechanism, all stages), L (several
   systems or networking; requirements always confirmed, `unity-planner` plans),
-  XL (a whole game system or epic: design-document reference, milestones `MS-*` with a
-  playtest after each, spike subtasks for unknowns). Signals and routing are in the coordinator.
+  XL (a whole game system or epic: design-document reference, a developer playtest after
+  each milestone, spike subtasks for unknowns). Signals and routing are in the coordinator.
+- **Milestones**: every class groups subtasks into milestones `MS-*`. A subtask gets
+  architecture, implementation and light checks; review and agent playtest run once per
+  milestone. The coordinator limits the number of subtasks and milestones per class.
 
 Remarks after the manual check are recorded verbatim and classified as defect /
 misread / new by `unity-feature-rework`.
@@ -80,7 +83,7 @@ Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after ch
 `node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
 wall and active time for the feature's `run-card.md` (class L/XL or on developer request, written before the retrospective).
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
-enums, stage order, subtask and case evidence, review rounds and rework escalation.
+enums, stage order, subtask, milestone and case evidence, review rounds and rework escalation.
 Chat answers follow the project output style `.claude/output-styles/trough-plain.md`
 (concise technical register; tables for files, checks, stages, subtasks, findings and cases);
 it applies from the next session and not to subagents or workflow documents.

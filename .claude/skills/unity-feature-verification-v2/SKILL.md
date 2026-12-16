@@ -1,21 +1,21 @@
 ---
 name: unity-feature-verification-v2
-description: Verify one reviewed TroughGame subtask: split its cases between the agent (pass/fail criteria) and the developer (feel and what the agent cannot observe), have the independent unity-playtester run the agent cases, and collect developer cases for the final developer playtest. Dispatched by the feature coordinator at the verification stage. Do not fix code or start another stage.
+description: Verify one reviewed TroughGame milestone: split its cases between the agent (pass/fail criteria) and the developer (feel and what the agent cannot observe), have the independent unity-playtester run the agent cases, and collect developer cases for the final developer playtest. Dispatched by the feature coordinator at the verification stage. Do not fix code or start another stage.
 disable-model-invocation: true
 ---
 
-# Subtask Verification V2
+# Milestone Verification V2
 
 Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
 adds only the verification stage specifics. Editor control happens only through the
 `unity-playtester` subagent and `Tools/AI/Playtest/Invoke-Playtest.ps1`; no code,
-asset or instrumentation edits. Acceptance here concerns only the selected subtask.
+asset or instrumentation edits. Acceptance here concerns only the selected milestone.
 
 ## Inputs
 
-Feature ID, selected `FEAT-*`, accepted requirements, plan, architecture and the
-reviewed implementation. Technical checks from implementation and review are not
-repeated here.
+Feature ID, selected `MS-*` with its `FEAT-*`, accepted requirements, plan, the
+subtasks' architecture and the reviewed implementation. Technical checks from implementation and review are not
+repeated here, except PlayMode tests, which run only at this stage.
 
 ## Case Owners
 
@@ -33,22 +33,22 @@ case only to confirm what the agent already verified.
 
 ## Task
 
-1. Derive a focused set of cases from the subtask's agreed behavior and criteria, with
+1. Derive a focused set of cases from the milestone's agreed behavior and criteria, with
    adjacent, edge and network-role cases only where needed. Inspect the
    implementation to find the actual controls, scene and observable output; do not
-   test behavior later subtasks will add.
+   test behavior later milestones will add. One case may cover several subtasks.
 2. Give each case an owner, starting conditions, actions and a mandatory observable
    expected result. Developer cases name what to judge ("enemy hit reads as heavy",
-   "count is readable at a glance"), not only what to see. For intermediate subtasks
+   "count is readable at a glance"), not only what to see. For intermediate milestones
    existing debug visualization or logs are valid: name the signal and where to look,
    after checking that it exists. With no observation available, report the gap.
-3. Run the agent playtest (below) for the agent cases. `agent_failed` returns the
-   subtask to implementation; Manual: present the failing case with its evidence and
-   the developer decides. Never diagnose or fix here.
+3. Run the agent playtest (below) for the agent cases. `agent_failed` reopens the
+   affected subtask (coordinator, Milestone Rework); Manual: present the failing case
+   with its evidence and the developer decides. Never diagnose or fix here.
 4. Record developer cases as `pending_developer`. They are played once at the end of
    the feature: Automatic at `manual_check`, Manual at the start of `acceptance`. A
    developer checkpoint in `checkpoints` (or an XL milestone) moves them earlier.
-5. Manual: present the result and ask for acceptance of this subtask's verification.
+5. Manual: present the result and ask for acceptance of this milestone's verification.
    Automatic: record it and continue.
 
 ## Response Standard
@@ -59,7 +59,7 @@ case only to confirm what the agent already verified.
    for the final developer playtest. *(S)*
 3. **Not verified:** what neither the agent cases nor the developer cases cover, and
    why. *(S)*
-4. **Decision:** Manual: accept this subtask's verification, or name the case to
+4. **Decision:** Manual: accept this milestone's verification, or name the case to
    correct. *(S)*
 
 No request to re-check agent cases, no build summary. Ask for screenshots or logs only
@@ -77,12 +77,12 @@ or looked wrong. Matching cases become `passed`; remarks go to
 ## Agent Playtest
 
 The coordinator dispatches the independent `unity-playtester` subagent with this
-skill's path, the feature and subtask IDs, class, requirements, `architecture.md`, the
+skill's path, the feature, milestone and subtask IDs, class, requirements, the `architecture.md` files, the
 agent `CASE-*` list and the comparison base. It never runs in the implementer's context.
 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
   observable. M: smoke and one case scenario per agent case. L/XL: as M, plus the
-  PlayMode regression tests for key `AC-*` that the architecture planned and
+  PlayMode regression tests for key `AC-*` that the architectures planned and
   implementation added, run only as `Tools/AI/validate-unity.ps1 -Mode PlayMode
   [-Filter <name>]`. Before and after the tests record
   `git status --porcelain --ignored -- Assets ProjectSettings Packages`; any difference
@@ -121,7 +121,7 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
-- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<FEAT-ID>/<CASE-ID>`
+- **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<MS-ID>/<CASE-ID>`
   (network case: add `-Network -NetworkProfile standard`; the verdict covers both roles and both profiles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
   (report `unavailable`); 6 not completed: a scenario that does
@@ -141,6 +141,7 @@ The coordinator does not stop here: it runs the agent cases and the available
 automated checks (EditMode/PlayMode tests through `./Tools/AI/validate-unity.ps1`),
 records actual statuses including `unavailable`, and collects developer cases for
 `manual_check`. A passing test marks a case `agent_passed` only when it exercises that
-case's expected behavior. `agent_failed` returns the subtask to implementation (at most
+case's expected behavior. `agent_failed` reopens the affected subtask's implementation and resets the
+milestone's `review` and `verification` to `pending` (coordinator, Milestone Rework; at most
 2 attempts, then a mandatory stop). Never present agent results as the developer
 playtest.
