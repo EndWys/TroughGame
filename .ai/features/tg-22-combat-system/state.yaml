@@ -67,7 +67,7 @@ subtasks:
         CASE-005: {owner: agent, expected: 'Solo: Enemy преследует как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-005/20261216-072951-201f18'}
         CASE-006: {owner: agent, expected: 'Solo: рывок Dash Enemy как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-006/20261216-073140-92c6af'}
         CASE-007: {owner: agent, expected: 'despawn/respawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-007/20261216-073230-ae0005'}
-        CASE-008: {owner: developer, expected: 'Host+Client: прокси врагов, рывок, despawn, поздний вход, чистая консоль', actual: 'перезапуск 16.12.2026 новым драйвером на ideal: passed, Host 15/15, клиент 35/35, консоли чистые. Прежний прогон (ideal и poor): проверки прошли, но в консоли клиента MPPM было 4x Asset Database is set to Read Only. poor новым драйвером не запускался. Визуальная проверка врагов на клиенте не выполнена', status: pending_developer, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-01/CASE-008/20261216-140601-705a8e; прежние: FEAT-002/CASE-008 и CONTROL-CASE-002', source: 'визуальную проверку разработчик оставил себе (запрос 16.12.2026)'}
+        CASE-008: {owner: developer, expected: 'Host+Client: прокси врагов, рывок, despawn, поздний вход, чистая консоль', actual: 'перезапуск 16.12.2026 новым драйвером на ideal: passed, Host 15/15, клиент 35/35, консоли чистые. Прежний прогон (ideal и poor): проверки прошли, но в консоли клиента MPPM было 4x Asset Database is set to Read Only. poor новым драйвером не запускался. Визуальная проверка врагов на клиенте: разработчик принял', status: passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-01/CASE-008/20261216-140601-705a8e; прежние: FEAT-002/CASE-008 и CONTROL-CASE-002', source: 'Ответ разработчика 16.12.2026 на вопрос о визуальной проверке CASE-008: «Всё в порядке»'}
   FEAT-001:
     architecture: {status: accepted, source: 'Ответ разработчика 15.12.2026: «Принять с L1»; объём lifecycle L1 (D5), сужение плана по architecture.md'}
     implementation: {status: complete}
@@ -133,7 +133,7 @@ milestones:
   MS-01: # закрытая часть: сделанные подзадачи; ревью и verification у каждой свои
     subtasks: [FEAT-001, FEAT-002]
     review: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (review agent_passed)'}
-    verification: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (verification agent_passed); CASE-008 ждёт разработчика'}
+    verification: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (verification agent_passed); CASE-008 passed разработчиком'}
     base_commit: 94ac4eeba14d538677b95071a17ec84b5714a955
   MS-02:
     subtasks: [FEAT-003, FEAT-004, FEAT-006]
@@ -154,4 +154,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Проверить CASE-008 визуально (враги на клиенте, консоль клиента MPPM). По команде начать FEAT-003 (spike анимаций, первый в MS-02).'
+  description: 'По команде начать FEAT-003 (spike анимаций, первый в MS-02).'
