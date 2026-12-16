@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## Cheaper Implementer, No Repeated Checks — 2026-12-16
+
+- `unity-implementer` gets only `Read, Grep, Glob, Bash, Write, Edit`.
+- `validate-unity.ps1` prints a short result (the command log stays in `result.json`),
+  runs as one foreground call, and reuses a pass on identical `Assets/`, `Packages/` and
+  `ProjectSettings/` unless `-Force`.
+- `Invoke-Playtest.ps1 -CompileOnly` checks scenarios without Play Mode; after the same
+  check has failed twice the playtester reports it.
+- Reason: in the combat FEAT-001/002 runs the implementer started at about 60k tokens of
+  context against 11–14k for agents with a tool list, and repeated requests while
+  waiting for checks.
+
 ## PlayMode Runs That Did Not Finish — 2026-12-16
 
 - `validate-unity.ps1` reads the result of `test status` and `recompile_status` also when the

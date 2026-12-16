@@ -131,6 +131,9 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Input level.** I1 virtual gamepad (device path), I2 replaced input reader, I3
   direct gameplay API. An AC about controls needs I1; keyboard and mouse need Game view
   focus and stay with the developer. Name the level for every case.
+- **Compile first.** Check all scenarios without entering Play Mode:
+  `Invoke-Playtest.ps1 -CompileOnly -Scenario <file>[,<file>...]`. Fix compile errors
+  there, not through a run.
 - **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file> -Label <feature>/<MS-ID>/<CASE-ID>`
   (network cases: add `-Network -NetworkProfile <ideal|standard>` as chosen above; the verdict covers both roles).
   Exit 0 `agent_passed`; 1 `agent_failed`; 5 `inconclusive`; 4 Editor unavailable
@@ -138,8 +141,11 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   not compile is fixed and run once more, any other reason (Editor busy or already in
   Play Mode) is `inconclusive` with that reason; 7 project changed: stop and report,
   this is a mandatory stop.
-- **Flaky result.** Re-run a failure once (a batched case alone); differing outcomes are
-  `inconclusive` with both evidence paths.
+- **Failure and repeats.** Read the failed checks, then re-run once (a batched case
+  alone); differing outcomes are `inconclusive` with both evidence paths. A mistake in
+  the scenario's setup (not in its expected result) may be fixed before that run. When
+  the same check fails twice, stop: report it with both evidence paths and do not run the
+  case again to diagnose it.
 
 Case statuses recorded by the coordinator: `agent_passed` (with input level and
 evidence), `agent_failed`, `inconclusive`, `pending_developer`, and `passed`/`failed`

@@ -90,6 +90,12 @@ Do not start a fallback Editor. Use `./Tools/AI/validate-unity.ps1` for applicab
 connected-Editor compilation/tests. Report blocking failures and unavailable required
 checks honestly; do not claim unexecuted checks passed.
 
+Run `validate-unity.ps1` as one foreground call with a 600000 ms tool timeout; do not run
+it in the background or poll it. It prints a short result; the full one is in
+`evidence.result`. A check that already passed on identical `Assets/`, `Packages/` and
+`ProjectSettings/` is reported as reused; pass `-Force` only when something outside them
+changed (not available to `unity-playtester`, which accepts the reused result).
+
 Run when relevant (forward slashes work in both PowerShell and Git Bash):
 
 ```powershell

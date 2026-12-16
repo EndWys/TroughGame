@@ -38,7 +38,10 @@ param(
     # Batch runs use Open, Attached and Close internally; the first Attached scenario starts the Fusion session
     # and the later ones reuse it.
     [ValidateSet('Own', 'Open', 'Attached', 'Close')]
-    [string]$Session = 'Own'
+    [string]$Session = 'Own',
+
+    # Only compile the scenario files in the connected Editor: no Play Mode, no scene or project check.
+    [switch]$CompileOnly
 )
 
 # Agent playtest driver: Edit mode -> Play Mode -> one in-memory `script run` (harness + scenario) -> Edit mode,
@@ -63,11 +66,11 @@ $scenarioFiles = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object {
 })
 $scenarioPath = $scenarioFiles[0]
 $isBatch = $scenarioFiles.Count -gt 1
-if ($isBatch -and -not $Network) { throw 'Several scenarios are supported only with -Network.' }
+if ($isBatch -and -not $Network -and -not $CompileOnly) { throw 'Several scenarios are supported only with -Network.' }
 if ($isBatch -and $Session -ne 'Own') { throw 'A batch of scenarios manages its own session.' }
 if ([string]::IsNullOrWhiteSpace($Label)) {
-    if ($isBatch) { throw 'A batch of scenarios needs -Label.' }
-    $Label = [System.IO.Path]::GetFileNameWithoutExtension($scenarioPath)
+    if ($isBatch -and -not $CompileOnly) { throw 'A batch of scenarios needs -Label.' }
+    $Label = if ($CompileOnly) { 'compile-check' } else { [System.IO.Path]::GetFileNameWithoutExtension($scenarioPath) }
 }
 $outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory } else { Join-Path $projectRoot $OutputDirectory }
 $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
@@ -265,6 +268,49 @@ foreach ($file in $scenarioFiles) {
     }
 }
 
+# Harness + scenario -> one in-memory compilation unit (outside Assets/, no domain reload), compiled
+# without running it.
+function Invoke-ScenarioCompile {
+    param([string]$File, [string]$CombinedPath)
+    $harness = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PlaytestHarness.cs') -Raw
+    $scenarioText = Get-Content -LiteralPath $File -Raw
+    $usingPattern = '(?m)^\s*using\s+[A-Za-z0-9_.=\s]+;\s*$'
+    $usings = @([regex]::Matches($harness + "`n" + $scenarioText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
+    $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, ''))
+    Set-Content -LiteralPath $CombinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
+
+    # 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
+    # after an Editor start can be slow, so give it room and retry a timeout once; a timeout is not a
+    # compile error.
+    $compileArgs = @('--file', $CombinedPath, '--dry-run', 'true', '--timeout', '150')
+    $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
+    if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+        $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
+    }
+    return $compile
+}
+
+if ($CompileOnly) {
+    if ($null -eq (Get-PlayMode)) { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'No connected Unity Editor for this project (Pipeline unreachable). Do not start a fallback Editor.' }
+    $cases = @()
+    for ($index = 0; $index -lt $scenarioFiles.Count; $index++) {
+        $file = $scenarioFiles[$index]
+        $compile = Invoke-ScenarioCompile -File $file -CombinedPath (Join-Path $runDirectory "compile-$($index + 1).cs")
+        # Only compiler diagnostics mean the scenario is wrong.
+        if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
+        }
+        if ($compile.ExitCode -ne 0 -and -not (Get-Prop $compile.Payload 'diagnostics')) {
+            Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The compile check failed without compiler diagnostics: $($compile.Error) Nothing ran."
+        }
+        $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($file); compiles = ($compile.ExitCode -eq 0)
+            error = $(if ($compile.ExitCode -ne 0) { $compile.Error } else { $null }); diagnostics = $(if ($compile.ExitCode -ne 0) { Get-Prop $compile.Payload 'diagnostics' } else { $null }) }
+    }
+    $broken = @($cases | Where-Object { -not $_.compiles } | ForEach-Object { $_.scenario })
+    if ($broken.Count -gt 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Does not compile: $($broken -join ', '). Nothing ran." -Scenario ([pscustomobject]@{ cases = $cases }) }
+    Write-PlaytestResult -Status 'passed' -ExitCode 0 -Message "$($cases.Count) scenario(s) compile. Nothing ran; this is not a playtest result." -Scenario ([pscustomobject]@{ cases = $cases })
+}
+
 # Batch: per profile one MPPM start for all scenarios (child runs of this script: Open, one Attached per scenario, Close).
 if ($isBatch) {
     $exe = (Get-Process -Id $PID).Path
@@ -384,23 +430,8 @@ $before = Get-ProjectSnapshot
 
 # Open and Close only control the session; they do not depend on any scenario compiling.
 if ($Session -in @('Own', 'Attached')) {
-    # Harness + scenario -> one in-memory compilation unit (outside Assets/, no domain reload).
-    $harness = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PlaytestHarness.cs') -Raw
-    $scenarioText = Get-Content -LiteralPath $scenarioPath -Raw
-    $usingPattern = '(?m)^\s*using\s+[A-Za-z0-9_.=\s]+;\s*$'
-    $usings = @([regex]::Matches($harness + "`n" + $scenarioText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
-    $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, ''))
     $combinedPath = Join-Path $runDirectory 'playtest-run.cs'
-    Set-Content -LiteralPath $combinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
-
-    # 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
-    # after an Editor start can be slow, so give it room and retry a timeout once; a timeout is not a
-    # compile error.
-    $compileArgs = @('--file', $combinedPath, '--dry-run', 'true', '--timeout', '150')
-    $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
-    if ($compile.ExitCode -ne 0 -and $compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
-        $compile = Invoke-Pipeline -Name 'script run' -Arguments $compileArgs
-    }
+    $compile = Invoke-ScenarioCompile -File $scenarioPath -CombinedPath $combinedPath
     if ($compile.ExitCode -ne 0) {
         if ($compile.ErrorCode -eq 'EDITOR_TIMEOUT') {
             Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not finish the scenario compile check in time (twice); it may be busy. Nothing ran.'
