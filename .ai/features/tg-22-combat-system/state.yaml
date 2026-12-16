@@ -6,24 +6,26 @@ mode: automatic
 task_class: XL
 mode_authorization: 'Ответ разработчика в AskUserQuestion: режим automatic, класс XL, ID tg-22 (после «Запустить workflow»).'
 checkpoints:
-  - 'Остановка после FEAT-002 (завершены реализация, ревью, verification и коммит), не начиная FEAT-003; причина: не расходовать лимиты за один запуск. Ответ разработчика 15.12.2026.'
+  - 'Миграция на обновлённый процесс завершена; FEAT-003 начинать только по команде разработчика (запрос 16.12.2026).'
+  - 'XL: developer playtest после каждого milestone (правило координатора).'
 git:
-  branch: feature/tg-22-combat-system
-  base: 94ac4eeba14d538677b95071a17ec84b5714a955
+  branch: feature/tg-27-combat-system # папка фичи и ID остаются tg-22-combat-system
+  base: d04b32aa9edeffdec84f85d392535d6f50c0224c # origin/main; tg-22 влита merge-коммитом 40bf132
 rework:
   round: 0
 
 stage: verification
-status: complete
+status: waiting_for_approval
 current_subtask: FEAT-002
+current_milestone: MS-01
 
 results:
   requirements:
     status: accepted
     source: 'Ответ разработчика 15.12.2026: «Принимаю, но стоит учитывать рефакторинг…»; requirements.md ред. 1 + DEC-003; Notion не перечитывался.'
   planning:
-    status: agent_passed
-    source: feature-plan.md (18 подзадач FEAT-001..018, 8 milestone MS-1..MS-8); самопроверка: каждый RQ-001..014 и AC-001..016 упомянут в плане; порядок строгий.
+    status: accepted
+    source: 'Ответ разработчика 16.12.2026: «Принимаю» — перегруппировка в feature-plan.md: 12 подзадач, 5 milestone MS-01..MS-05, последний сетевой MS-05.'
   manual_check:
     status: pending
   acceptance:
@@ -65,7 +67,7 @@ subtasks:
         CASE-005: {owner: agent, expected: 'Solo: Enemy преследует как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-005/20261216-072951-201f18'}
         CASE-006: {owner: agent, expected: 'Solo: рывок Dash Enemy как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-006/20261216-073140-92c6af'}
         CASE-007: {owner: agent, expected: 'despawn/respawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-007/20261216-073230-ae0005'}
-        CASE-008: {owner: developer, expected: 'Host+Client: прокси врагов, рывок, despawn, поздний вход, чистая консоль', actual: 'поведенческие проверки прошли на ideal и poor (Host 15/15, клиент 35/35); консоль клиента MPPM: 4x Asset Database is set to Read Only; та же ошибка в контрольном прогоне CASE-002 без запуска сессии, то есть вероятно окружение клона (не доказано)', status: pending_developer, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-008 и CONTROL-CASE-002', source: 'агентский результат inconclusive (окружение MPPM), передан разработчику'}
+        CASE-008: {owner: developer, expected: 'Host+Client: прокси врагов, рывок, despawn, поздний вход, чистая консоль', actual: 'перезапуск 16.12.2026 новым драйвером на ideal: passed, Host 15/15, клиент 35/35, консоли чистые. Прежний прогон (ideal и poor): проверки прошли, но в консоли клиента MPPM было 4x Asset Database is set to Read Only. poor новым драйвером не запускался. Визуальная проверка врагов на клиенте не выполнена', status: pending_developer, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-01/CASE-008/20261216-140601-705a8e; прежние: FEAT-002/CASE-008 и CONTROL-CASE-002', source: 'визуальную проверку разработчик оставил себе (запрос 16.12.2026)'}
   FEAT-001:
     architecture: {status: accepted, source: 'Ответ разработчика 15.12.2026: «Принять с L1»; объём lifecycle L1 (D5), сужение плана по architecture.md'}
     implementation: {status: complete}
@@ -96,7 +98,60 @@ subtasks:
         FEAT-001-REV-004: {summary: 'Нет автотеста despawn без hasState и Unregister(entity, id)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
         FEAT-001-REV-005: {summary: 'Устаревшая строка в new-network-entity.md и m_EditorClassIdentifier в prefab', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
       network_review: 'focus network: 0 замечаний'
+  FEAT-003:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-004:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-006:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-008:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-009:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-011:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-013:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-015:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-016:
+    architecture: {status: pending}
+    implementation: {status: pending}
+  FEAT-018:
+    architecture: {status: pending}
+    implementation: {status: pending}
+
+milestones:
+  MS-01: # закрытая часть: сделанные подзадачи; ревью и verification у каждой свои
+    subtasks: [FEAT-001, FEAT-002]
+    review: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (review agent_passed)'}
+    verification: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (verification agent_passed); CASE-008 ждёт разработчика'}
+    base_commit: 94ac4eeba14d538677b95071a17ec84b5714a955
+  MS-02:
+    subtasks: [FEAT-003, FEAT-004, FEAT-006]
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+  MS-03:
+    subtasks: [FEAT-008, FEAT-009, FEAT-011]
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+  MS-04:
+    subtasks: [FEAT-013, FEAT-015]
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+  MS-05: # последний сетевой milestone: профиль standard
+    subtasks: [FEAT-016, FEAT-018]
+    review: {status: pending, round: 0}
+    verification: {status: pending}
 
 next_action:
   owner: developer
-  description: Остановка по checkpoint после FEAT-002. По команде разработчика начать FEAT-003 (spike анимаций); к ручному playtest MS-1 отнести визуальную парность врагов (Solo и Host+Client) и чистоту консоли клиента MPPM.
+  description: 'Проверить CASE-008 визуально (враги на клиенте, консоль клиента MPPM). По команде начать FEAT-003 (spike анимаций, первый в MS-02).'
