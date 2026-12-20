@@ -48,6 +48,11 @@ param(
     [ValidateRange(5, 240)]
     [int]$MaxBatchMinutes = 45,
 
+    # Wall-clock cap of one invocation (one scenario run, or one step of a batch), in minutes. Past it the run stops
+    # itself: diagnosis, cleanup of Play Mode, status 'stalled'. Every CLI call also has its own timeout and is killed.
+    [ValidateRange(3, 120)]
+    [int]$MaxRunMinutes = 15,
+
     # Internal: process id that owns the Play Mode session (the batch parent for its child steps).
     [int]$OwnerPid = 0
 )
@@ -62,6 +67,9 @@ param(
 # Several scenario files with -Network: one MPPM start per profile for the whole batch; the scenarios run one after
 # another in the same Fusion session, so they must not restart it; after a scenario that leaves or rejoins, the
 # batch restarts MPPM.
+# Stalls: every Unity CLI call runs as a child process with a timeout (its own --timeout plus 120 s, else 600 s) and is
+# killed past it; the wait loops check -MaxRunMinutes. A stall writes diagnosis.txt (Editor status, instances, signals,
+# last commands, suggested action), stops Play Mode through the normal cleanup and ends as status 'stalled' (exit 6).
 # Batch session health: after each scenario the harness reports session_intact and state_clean (the feature's optional
 # `_baseline.cs`, class PlaytestBaseline). Either one false -> the next scenario gets a fresh MPPM session. A scenario that
 # reports setup_failed (its start-up baseline was dirty) is retried once in a fresh session; setup_failed in a session
@@ -95,6 +103,8 @@ $resultPath = Join-Path $runDirectory 'result.json'
 $script:commandRecords = [System.Collections.Generic.List[object]]::new()
 $script:cli = $null
 $script:enteredPlayMode = $false
+$script:runStarted = Get-Date
+$script:diagnosing = $false
 $markerPath = Join-Path $outputRoot '.active-run.json'
 
 function Set-ActiveMarker {
@@ -127,6 +137,9 @@ function Get-ActiveMarker {
 
 function Write-PlaytestResult {
     param([string]$Status, [int]$ExitCode, [string]$Message, [AllowNull()][object]$Scenario = $null, [AllowNull()][object]$Project = $null)
+
+    # A stall (CLI call killed on timeout, or the run cap reached) is reported under its own status.
+    if ($Status -eq 'not_completed' -and $Message -match 'STALLED:') { $Status = 'stalled' }
 
     $result = [ordered]@{
         schema_version = 1
@@ -179,20 +192,44 @@ function Get-TargetArguments {
     return $target + @('--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager')
 }
 
+# Runs the Unity CLI as a child process with a timeout; a call past it is killed with its process tree (exit code 124).
+# The command line is built here, so on Windows PowerShell 5.1 (which does not escape embedded quotes) the callers'
+# pre-escaped quotes (\") pass through unchanged, and on PowerShell 7 they are escaped here.
+function Invoke-CliProcess {
+    param([string[]]$Arguments, [string]$OutPath, [string]$ErrPath, [int]$TimeoutSeconds)
+    $line = (@($Arguments) | ForEach-Object {
+        $a = [string]$_
+        if ($PSVersionTable.PSVersion.Major -ge 7) { $a = $a -replace '"', '\"' }
+        if ($a -eq '' -or $a -match '\s') { '"' + $a + '"' } else { $a }
+    }) -join ' '
+    $p = Start-Process -FilePath $script:cli -ArgumentList $line -NoNewWindow -PassThru -RedirectStandardOutput $OutPath -RedirectStandardError $ErrPath
+    $null = $p.Handle   # keeps the exit code readable after WaitForExit(ms)
+    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
+        & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null
+        return [pscustomobject]@{ ExitCode = 124; TimedOut = $true }
+    }
+    $p.WaitForExit()
+    return [pscustomobject]@{ ExitCode = [int]$p.ExitCode; TimedOut = $false }
+}
+
 function Invoke-Pipeline {
-    param([string]$Name, [string[]]$Arguments, [string]$Instance)
+    param([string]$Name, [string[]]$Arguments, [string]$Instance, [int]$CliTimeout = 0)
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
     $slug = $(if ($Instance) { 'clone-' } else { '' }) + ($Name -replace '[^A-Za-z0-9]+', '_')
     $out = Join-Path $logDirectory "$seq-$slug.json"
     $err = Join-Path $logDirectory "$seq-$slug.stderr.log"
     $all = @('command') + @($Name -split ' ') + $Arguments + (Get-TargetArguments $Instance)
-    # Failures arrive on stderr; keep them as data instead of a terminating NativeCommandError.
-    $previousPreference = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try { $stdout = & $script:cli @all 2> $err }
-    finally { $ErrorActionPreference = $previousPreference }
-    $code = $LASTEXITCODE
-    Set-Content -LiteralPath $out -Value $stdout -Encoding utf8
+    # The CLI's own --timeout (seconds) plus 120 s; a call without one gets 600 s unless the caller says otherwise.
+    $cliSeconds = if ($CliTimeout -gt 0) { $CliTimeout } else { 600 }
+    $timeoutAt = [array]::IndexOf(@($all), '--timeout')
+    if ($CliTimeout -le 0 -and $timeoutAt -ge 0 -and $timeoutAt + 1 -lt $all.Count) {
+        $declared = 0
+        if ([int]::TryParse([string]$all[$timeoutAt + 1], [ref]$declared)) { $cliSeconds = $declared + 120 }
+    }
+    $proc = Invoke-CliProcess -Arguments $all -OutPath $out -ErrPath $err -TimeoutSeconds $cliSeconds
+    $code = $proc.ExitCode
+    $stdout = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out -Encoding UTF8) } else { @() }
+    if ($proc.TimedOut) { Add-Content -LiteralPath $err -Value "STALLED: CLI command '$Name' exceeded $cliSeconds s (timed out) and was killed." }
     $payload = $null
     try { $payload = ($stdout | Out-String) | ConvertFrom-Json } catch { }
     $stderrText = ''
@@ -236,8 +273,11 @@ function Wait-EditorReady {
     $deadline = (Get-Date).AddSeconds($Seconds)
     $ready = $false
     do {
-        $text = & $script:cli command editor status --project-path $projectRoot --caller plugin --skill unity-agent-playtest --format json --no-banner --no-pager 2>$null
-        $ok = $LASTEXITCODE -eq 0
+        $pollOut = Join-Path $logDirectory 'wait-ready-poll.json'
+        $pollErr = Join-Path $logDirectory 'wait-ready-poll.err'
+        $poll = Invoke-CliProcess -Arguments @('command', 'editor', 'status', '--project-path', $projectRoot, '--caller', 'plugin', '--skill', 'unity-agent-playtest', '--format', 'json', '--no-banner', '--no-pager') -OutPath $pollOut -ErrPath $pollErr -TimeoutSeconds 60
+        $ok = $poll.ExitCode -eq 0
+        $text = if (Test-Path -LiteralPath $pollOut) { Get-Content -LiteralPath $pollOut -Encoding UTF8 } else { @() }
         $r = $null
         try { $r = ($text | Out-String) | ConvertFrom-Json } catch { }
         if (-not $ok -or $null -eq $r -or $null -eq (Get-Prop $r 'playMode')) { $log.Add("$(Get-Date -Format o) unreachable") }
@@ -300,6 +340,48 @@ function Stop-PlayModeSafely {
         $script:stopProblem = "stop exit code $($stop.ExitCode), editor ready $ready, play mode '$(if ($state) { $state.PlayMode } else { 'unreachable' })'"
     }
     $script:enteredPlayMode = $false
+}
+
+# Collects what is needed to tell why a run is stuck, writes diagnosis.txt and returns it as one line.
+function Get-StallDiagnosis {
+    if ($script:diagnosing) { return '' }
+    $script:diagnosing = $true
+    try {
+        $lines = @()
+        $recent = @($script:commandRecords | Select-Object -Last 3 | ForEach-Object { "$($_.command)=$($_.exit_code)" })
+        $lines += "last commands: $($recent -join '; ')"
+        $status = Invoke-Pipeline -Name 'editor status' -Arguments @() -CliTimeout 30
+        $action = $null
+        if ($status.ExitCode -ne 0 -or $null -eq $status.Payload) {
+            $lines += 'editor: unreachable (hung, closed or blocked)'
+            $action = 'The Editor does not answer. Do not start another Editor or run; report it to the developer.'
+        }
+        else {
+            $lines += "editor: status=$(Get-Prop $status.Payload 'status') compiling=$(Get-Prop $status.Payload 'compiling') reload=$(Get-Prop $status.Payload 'domainReloadInProgress') playMode=$(Get-Prop $status.Payload 'playMode')"
+            if ((Get-Prop $status.Payload 'status') -eq 'blocked_by_dialog') { $action = 'A modal dialog blocks the Editor; the developer must close it.' }
+            elseif ((Get-Prop $status.Payload 'compiling') -eq $true -or (Get-Prop $status.Payload 'domainReloadInProgress') -eq $true) { $action = 'The Editor is compiling or reloading. Wait until it is ready, then run once more.' }
+            else { $action = 'The Editor answers and is idle. The scenario or the session did not progress: read the signals below; run the case once more in a fresh session, and report it if it stalls again.' }
+        }
+        foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
+            $mode = Get-ClonePlayMode ([string](Get-Prop $instance 'projectPath'))
+            $lines += "clone: playMode=$mode"
+            if (-not $mode) { $action = 'The virtual player does not answer: run -Session Close, then run the case once more; report it if it stalls again.' }
+        }
+        $sync = Join-Path $runDirectory 'sync'
+        if (Test-Path -LiteralPath $sync) { $lines += "signals: $((Get-ChildItem -LiteralPath $sync -File | ForEach-Object { $_.Name }) -join ', ')" }
+        foreach ($role in @('host', 'client')) { $lines += "$role result file: $(Test-Path -LiteralPath (Join-Path $runDirectory "$role\scenario-result.json"))" }
+        $lines += "suggested action: $action"
+        Set-Content -LiteralPath (Join-Path $runDirectory 'diagnosis.txt') -Value ($lines -join "`n") -Encoding utf8
+        return ($lines -join ' | ')
+    }
+    catch { return "diagnosis failed: $($_.Exception.Message)" }
+    finally { $script:diagnosing = $false }
+}
+
+# Wait loops call this; past -MaxRunMinutes the run throws and the normal cleanup (stop Play Mode) runs.
+function Assert-RunBudget {
+    if (((Get-Date) - $script:runStarted).TotalMinutes -le $MaxRunMinutes) { return }
+    throw "STALLED: the run exceeded $MaxRunMinutes min. $(Get-StallDiagnosis)"
 }
 
 $script:cli = Resolve-UnityCli
@@ -372,7 +454,7 @@ if ($isBatch) {
         param([string]$File, [string]$ChildLabel, [string]$Profile, [string]$SessionMode)
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $Profile,
             '-Session', $SessionMode, '-Scenario', $File, '-Scene', $Scene, '-Label', $ChildLabel, '-OutputDirectory', $outputRoot,
-            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot, '-OwnerPid', [string]$PID)
+            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot, '-OwnerPid', [string]$PID, '-MaxRunMinutes', [string]$MaxRunMinutes)
         if ($UnityCliPath) { $childArgs += @('-UnityCliPath', $UnityCliPath) }
         $text = & $exe @childArgs | Out-String
         $code = $LASTEXITCODE
@@ -416,6 +498,17 @@ if ($isBatch) {
             $setupFailed = ((Get-Prop $hostRole 'setup_failed') -eq $true) -or ((Get-Prop $clientRole 'setup_failed') -eq $true)
             $entry = [pscustomobject][ordered]@{ scenario = $caseName; profile = $profileName; status = $(if ($run.Child) { $run.Child.status } else { 'not_completed' }); exit_code = $run.Code
                 message = $(if ($run.Child) { $run.Child.message } else { "no result: $($run.Text.Trim())" }); evidence_directory = $(if ($run.Child) { $run.Child.evidence_directory } else { $null }) }
+            # A stalled step needs its diagnosis first: the remaining scenarios would stall the same way.
+            if ($entry.status -eq 'stalled') {
+                $cases += $entry
+                if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
+                for ($rest = $index + 1; $rest -lt $scenarioFiles.Count; $rest++) {
+                    $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $profileName; status = 'not_run'; exit_code = 5
+                        message = "$caseName stalled; batch stopped"; evidence_directory = $null }
+                }
+                $setupStop = $true
+                break
+            }
             # A changed project or a missing Editor makes the remaining scenarios meaningless.
             if ($run.Code -eq 7 -or $run.Code -eq 4) { $cases += $entry; if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }; break }
             $needRestart = $false
@@ -623,6 +716,7 @@ if ($Network) {
         $deadline = (Get-Date).AddSeconds(240)
         $hostPlaying = $false; $clonePlaying = $false
         do {
+            Assert-RunBudget
             if (-not $hostPlaying) { $state = Get-PlayMode; $hostPlaying = [bool]($state -and $state.PlayMode -eq 'playing') }
             if (-not $cloneId) {
                 $clone = Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' } | Select-Object -First 1
@@ -656,7 +750,10 @@ if ($Network) {
         }
         $resultFiles = @{ host = (Join-Path $runDirectory 'host\scenario-result.json'); client = (Join-Path $runDirectory 'client\scenario-result.json') }
         $deadline = (Get-Date).AddSeconds($runBudgetSeconds)
-        while ((Get-Date) -lt $deadline -and -not ((Test-Path -LiteralPath $resultFiles.host) -and (Test-Path -LiteralPath $resultFiles.client))) { Start-Sleep -Seconds 2 }
+        while ((Get-Date) -lt $deadline -and -not ((Test-Path -LiteralPath $resultFiles.host) -and (Test-Path -LiteralPath $resultFiles.client))) { Assert-RunBudget; Start-Sleep -Seconds 2 }
+        if ((-not (Test-Path -LiteralPath $resultFiles.host) -or -not (Test-Path -LiteralPath $resultFiles.client)) -and (Get-Date) -ge $deadline) {
+            throw "STALLED: no scenario result from every role within $runBudgetSeconds s. $(Get-StallDiagnosis)"
+        }
         $problems = @()
         foreach ($role in @('host', 'client')) {
             $parsed = $null
@@ -740,6 +837,7 @@ try {
     [void](Wait-EditorReady)
     $deadline = (Get-Date).AddSeconds(60)
     do {
+        Assert-RunBudget
         $state = Get-PlayMode
         if ($state -and $state.PlayMode -eq 'playing') { break }
         Start-Sleep -Seconds 2
