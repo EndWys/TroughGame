@@ -126,7 +126,7 @@ subtasks:
   FEAT-006:
     base_commit: 0efbb94
     commit: 8c1c5fe
-    commit_step6: pending
+    commit_step6: c6fe28c
     architecture: {status: agent_passed, source: 'unity-planner'}
     implementation: {status: complete, source: 'шаг 6: отрисовка hurtbox/hitbox/HitCount и PlayMode CombatDamagePlayModeTests; сетевые сценарии N1–N5 пишет playtester на verification MS-02'}
     checks:
@@ -168,8 +168,32 @@ milestones:
     base_commit: 94ac4eeba14d538677b95071a17ec84b5714a955
   MS-02:
     subtasks: [FEAT-003, FEAT-004, FEAT-006]
-    review: {status: pending, round: 0}
-    verification: {status: pending}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-02-REV-001: {summary: 'IsDead => Health <= 0 считает неинициализированную сущность мёртвой', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-002: {summary: 'Despawn врага в FixedUpdateNetwork корня, а не в компоненте', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-003: {summary: 'Двойной обход целей в EnemyTargetingService и повторная валидация формы hurtbox на каждом тике', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-004: {summary: 'Нет EditMode-тестов CombatHealthComponent и реестра попаданий probe', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-101: {summary: 'Часть фактов реплицируется дважды (Dead, таймеры неуязвимости)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-102: {summary: 'Debug-отрисовка hitbox и HitCount на клиенте пуста (поля только Host)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 P0–P2, 2 P3'
+    verification:
+      status: agent_passed
+      profile: ideal
+      cases:
+        CASE-009: {owner: agent, expected: 'N1: клиент бьёт двух врагов, −10 HP за выполнение, без повтора, пиры совпадают', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/20261220-151926-1ae498; первый прогон agent_failed из-за ошибки сценария (читал probe Host): CASE-009/ideal/20261220-151411-3b8f44'}
+        CASE-010: {owner: agent, expected: 'N2: 5 ударов убивают врага, Dead и исчезновение на обоих пирах', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-010/ideal/20261220-151511-85eb29'}
+        CASE-011: {owner: agent, expected: 'N3: урон во время Dodge отклонён в Active, проходит в Preparation и Recovery', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-011/ideal/20261220-151635-e4f4cb'}
+        CASE-012: {owner: agent, expected: 'N4: смерть игрока клиента, ввод не действует, враги переключаются на Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-012/ideal/20261220-151655-a714d7'}
+        CASE-013: {owner: agent, expected: 'N5: нет friendly fire по игроку Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-013/ideal/20261220-151540-bfbf4f'}
+        CASE-014: {owner: agent, expected: 'FEAT-004: последовательность Dodge, Attack и фазы совпадают на Host и клиенте', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-014/ideal/20261220-151605-ea4347'}
+        CASE-015: {owner: developer, expected: 'FEAT-003: кадры пилота и NorthWest выглядят правильно', status: pending_developer}
+        CASE-016: {owner: developer, expected: 'Атака и Dodge: отзывчивость, вес, длительность фаз, цепочка (геймпад и клавиатура/мышь)', status: pending_developer}
+        CASE-017: {owner: developer, expected: 'Debug-каналы Combat/Hitbox и Combat/Hurtbox читаемы и совпадают с тем, что реально попадает', status: pending_developer}
+        CASE-018: {owner: developer, expected: 'Смерть врага (5 ударов) и despawn через 1 с с placeholder-анимацией; вид мёртвого игрока', status: pending_developer}
+      playmode: 'CombatDamagePlayModeTests 4/4, PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3 (playtester)'
     base_commit: 9c4d0eb
   MS-03:
     subtasks: [FEAT-008, FEAT-009, FEAT-011]
@@ -185,6 +209,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: agent
-  description: 'Review MS-02 (unity-code-reviewer, затем network-проход), затем verification MS-02 (unity-playtester).'
-  authorization: 'Ответ разработчика 16.12.2026: «Начинай сейчас»; mode automatic. Остановка: недельный лимит израсходован на 99 %.'
+  owner: developer
+  description: 'Checkpoint XL: developer playtest MS-02 (CASE-015..018, pending_developer). После ответа: FEAT-008 (первая архитектура MS-03 останавливается для принятия разработчиком).'
+  authorization: 'Чекпоинт из checkpoints: developer playtest после каждого milestone (правило координатора XL).'
