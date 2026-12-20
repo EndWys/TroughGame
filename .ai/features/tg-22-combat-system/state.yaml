@@ -17,8 +17,8 @@ rework:
 
 stage: implementation
 status: in_progress
-current_subtask: FEAT-006
-current_milestone: MS-02
+current_subtask: FEAT-008
+current_milestone: MS-03
 
 results:
   requirements:
@@ -139,8 +139,9 @@ subtasks:
       - {name: 'Validate-Architecture Strict после шага 6', status: passed, source: 'координатор: 0 errors, 0 warnings'}
       - {name: 'Host+Client N1-N5', status: not_run, source: 'сетевая проверка — на verification MS-02'}
   FEAT-008:
-    architecture: {status: pending}
-    implementation: {status: pending}
+    base_commit: abe673b
+    architecture: {status: agent_passed, source: 'unity-planner; первая архитектура XL в MS-03, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок); меняет baseline рывка: Preparation 0,25 с перед рывком'}
+    implementation: {status: in_progress}
   FEAT-009:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -199,6 +200,7 @@ milestones:
     subtasks: [FEAT-008, FEAT-009, FEAT-011]
     review: {status: pending, round: 0}
     verification: {status: pending}
+    base_commit: abe673b
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
     review: {status: pending, round: 0}
@@ -210,5 +212,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Разобрать ответ разработчика по MS-02: воспроизвести despawn врага (repro playtester), исправить, затем перейти к FEAT-008. Developer-кейсы копятся до manual_check.'
+  description: 'Реализация FEAT-008 (unity-implementer), затем архитектура и реализация FEAT-009 и FEAT-011, review и verification MS-03.'
   authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана.'
