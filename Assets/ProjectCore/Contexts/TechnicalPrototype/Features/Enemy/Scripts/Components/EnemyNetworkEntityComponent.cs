@@ -17,11 +17,14 @@ namespace ProjectCore.TechnicalPrototype
         IEnemyAttackStateMutator,
         IStateDataMutator<EnemyEntityState>,
         ICombatHealthMutator,
+        ICombatHitReactionMutator,
         ICombatActionMutator
     {
+        [SerializeField] private CombatHitReactionComponent _combatHitReactionComponent;
         [SerializeField] private CombatHealthComponent _combatHealthComponent;
         [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
         [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
+        [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyBehaviourStateMachine _behaviourStateMachine;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
@@ -40,6 +43,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] private EnemyDashStateModel DashStateValue { get; set; }
         [Networked] private EnemyAttackStateModel AttackStateValue { get; set; }
         [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
+        [Networked] public CombatHitReactionStateModel CombatHitReaction { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
 
         [Inject]
@@ -58,8 +62,10 @@ namespace ProjectCore.TechnicalPrototype
         {
             return new INetworkEntityComponent[]
             {
+                _combatHitReactionComponent,
                 _combatHealthComponent,
                 _combatHurtboxComponent,
+                _combatHitFeedbackComponent,
                 _inputSourceComponent,
                 _abilityCollectionComponent,
                 _behaviourStateMachine,
@@ -94,6 +100,18 @@ namespace ProjectCore.TechnicalPrototype
         public void SetCombatHealth(CombatHealthStateModel state)
         {
             CombatHealth = state;
+        }
+
+        public bool IsHitstunActive =>
+            CombatHitReaction.HitstunTimer.IsRunning && !CombatHitReaction.HitstunTimer.Expired(Runner);
+
+        public int HitstunRemainingTicks => CombatHitReaction.HitstunTimer.TargetTick.HasValue
+            ? Math.Max(0, CombatHitReaction.HitstunTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public void SetCombatHitReaction(CombatHitReactionStateModel state)
+        {
+            CombatHitReaction = state;
         }
 
         public EnemyBehaviourStateType CurrentState => CurrentBehaviourState;

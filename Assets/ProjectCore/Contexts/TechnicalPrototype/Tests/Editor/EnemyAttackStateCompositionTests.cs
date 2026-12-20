@@ -29,6 +29,8 @@ namespace ProjectCore.TechnicalPrototype
         private EnemyAttackState _attackState;
         private EnemyDashState _dashState;
         private EnemyDeadState _dead;
+        private EnemyHitstunState _hitstun;
+        private HitstunStateCompositionTests.FakeHitReaction _hitReaction;
         private EnemyShortAttackAbilityComponent _shortAbility;
         private EnemyDashAbilityComponent _dashAbility;
         private EnemyEntityStateMachine _machine;
@@ -58,6 +60,8 @@ namespace ProjectCore.TechnicalPrototype
             _attackState = _owner.AddComponent<EnemyAttackState>();
             _dashState = _owner.AddComponent<EnemyDashState>();
             _dead = _owner.AddComponent<EnemyDeadState>();
+            _hitstun = _owner.AddComponent<EnemyHitstunState>();
+            _hitReaction = new HitstunStateCompositionTests.FakeHitReaction();
             _shortAbility = _owner.AddComponent<EnemyShortAttackAbilityComponent>();
             _dashAbility = _owner.AddComponent<EnemyDashAbilityComponent>();
             _machine = _owner.AddComponent<EnemyEntityStateMachine>();
@@ -71,6 +75,7 @@ namespace ProjectCore.TechnicalPrototype
             Support.SetField(_machine, "_idleState", _idle);
             Support.SetField(_machine, "_locomotionState", _locomotion);
             Support.SetField(_machine, "_deadState", _dead);
+            Support.SetField(_machine, "_hitstunState", _hitstun);
 
             _attack = new FakeAttackState();
             _dash = new FakeDash();
@@ -190,6 +195,43 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void HitstunInterruptsAttackAndDashThroughTheirExit()
+        {
+            InitStates();
+            _hitReaction.IsHitstunActive = true;
+
+            _stateData.ChangeState(EnemyEntityState.Attack);
+            RunBeforeStateUpdate();
+
+            Assert.That(_stateData.CurrentState, Is.EqualTo(EnemyEntityState.Hitstun));
+            Assert.That(_attack.EndActionCount, Is.EqualTo(1));
+            Assert.That(_attack.EndTimelineCount, Is.EqualTo(1));
+            Assert.That(_machine.TryGetActiveAttack(out _), Is.False);
+
+            _stateData.ChangeState(EnemyEntityState.Dash);
+            RunBeforeStateUpdate();
+
+            Assert.That(_stateData.CurrentState, Is.EqualTo(EnemyEntityState.Hitstun));
+            Assert.That(_dash.StopDashCount, Is.EqualTo(1));
+            Assert.That(_attack.EndActionCount, Is.EqualTo(2));
+            Assert.That(_attack.EndTimelineCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void HitstunStateStandsStillWhileActiveThenReturnsToIdle()
+        {
+            InitStates();
+            _hitReaction.IsHitstunActive = true;
+            _body.Velocity = Vector2.one;
+
+            Assert.That(_hitstun.Tick(AttackPayload(Vector2.right)), Is.EqualTo(EnemyEntityState.Hitstun));
+            Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
+
+            _hitReaction.IsHitstunActive = false;
+            Assert.That(_hitstun.Tick(AttackPayload(Vector2.right)), Is.EqualTo(EnemyEntityState.Idle));
+        }
+
+        [Test]
         public void MachineExposesActiveAttackOnlyInActivePhaseOfActionStates()
         {
             InitStates();
@@ -228,7 +270,7 @@ namespace ProjectCore.TechnicalPrototype
                 Is.EquivalentTo(new[]
                 {
                     EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dead,
-                    EnemyEntityState.Attack, EnemyEntityState.Dash,
+                    EnemyEntityState.Attack, EnemyEntityState.Dash, EnemyEntityState.Hitstun,
                 }));
         }
 
@@ -340,6 +382,13 @@ namespace ProjectCore.TechnicalPrototype
             }
         }
 
+        private void RunBeforeStateUpdate()
+        {
+            typeof(EnemyEntityStateMachine)
+                .GetMethod("BeforeStateUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(_machine, new object[] { Payload(Vector2.zero) });
+        }
+
         private void InitStates()
         {
             Support.SetField(_machine, "_states", _machine.CreateStatesDictionary());
@@ -366,11 +415,13 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new FakeNetworkAccessor(null));
             container.Bind<IStateDataMutator<EnemyEntityState>>().FromInstance(_stateData);
             container.Bind<ICombatHealthAccessor>().FromInstance(new FakeHealth());
+            container.Bind<ICombatHitReactionAccessor>().FromInstance(_hitReaction);
             container.Inject(_idle);
             container.Inject(_locomotion);
             container.Inject(_attackState);
             container.Inject(_dashState);
             container.Inject(_dead);
+            container.Inject(_hitstun);
             container.Inject(_shortAbility);
             container.Inject(_dashAbility);
             container.Inject(_machine);

@@ -60,7 +60,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: 87fdcfbb30f1e1a4fb2d72aaf280cecf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -151,6 +151,8 @@ GameObject:
   - component: {fileID: 2581872621668351340}
   - component: {fileID: 5767597653245547937}
   - component: {fileID: 8645296773785727570}
+  - component: {fileID: 9008066882228293956}
+  - component: {fileID: 7773298785034018751}
   m_Layer: 0
   m_Name: Prefab_Player_NetworkEntity
   m_TagString: Untagged
@@ -249,6 +251,7 @@ MonoBehaviour:
   _inputSource: {fileID: 930001002}
   _movementBody: {fileID: 7885406040919925618}
   _combatHealth: {fileID: 2581872621668351340}
+  _combatHitReaction: {fileID: 9008066882228293956}
   _entityStateMachine: {fileID: 3893509649565096512}
 --- !u!114 &8489854188152957200
 MonoBehaviour:
@@ -262,9 +265,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a74efc7e6c3c354f8871339f9d10f9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerNetworkEntityComponent
+  _combatHitReactionComponent: {fileID: 9008066882228293956}
   _combatHealthComponent: {fileID: 2581872621668351340}
   _combatHurtboxComponent: {fileID: 5767597653245547937}
   _combatHitProbeComponent: {fileID: 8645296773785727570}
+  _combatHitFeedbackComponent: {fileID: 7773298785034018751}
   _inputSourceComponent: {fileID: 930001002}
   _playerMediatorComponent: {fileID: 930001003}
   _entityStateMachine: {fileID: 3893509649565096512}
@@ -400,6 +405,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8bb15df7c68af140b66025c8e0a0584, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitProbeComponent
+--- !u!114 &9008066882228293956
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3309667084643460771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f281b8323fdc7494e83e76d5c533b803, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitReactionComponent
+  _config: {fileID: 11400000, guid: 8bae94cd2e33dbc4abfbf82b3021cb97, type: 2}
+--- !u!114 &7773298785034018751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3309667084643460771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2beb8c10c69d9b4dbeda31eea3f380c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitFeedbackComponent
+  _flashRenderer: {fileID: 7152336791540273602}
+  _shakeTarget: {fileID: 6955146101849030678}
+  _animator: {fileID: 6297254506817544104}
+  _config: {fileID: 11400000, guid: 37c9234b091cf77408d7a7c795158378, type: 2}
 --- !u!1 &5577852976947837429
 GameObject:
   m_ObjectHideFlags: 0
@@ -415,6 +449,7 @@ GameObject:
   - component: {fileID: 964983221566649930}
   - component: {fileID: 8625441402762842792}
   - component: {fileID: 5584400328802496421}
+  - component: {fileID: 838791847037696828}
   m_Layer: 0
   m_Name: Movement
   m_TagString: Untagged
@@ -454,6 +489,7 @@ MonoBehaviour:
   _dodgeState: {fileID: 964983221566649930}
   _attackState: {fileID: 8625441402762842792}
   _deadState: {fileID: 5584400328802496421}
+  _hitstunState: {fileID: 838791847037696828}
 --- !u!114 &964983221566649931
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -517,3 +553,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8980249b2e9139c4ea077fc167aa634d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerDeadState
+--- !u!114 &838791847037696828
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5577852976947837429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 219a4757d85ac4e4d9e857c31d5c0f45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerHitstunState

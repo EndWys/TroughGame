@@ -20,13 +20,16 @@ namespace ProjectCore.TechnicalPrototype
         ICombatActionMutator,
         IPlayerFacingDirectionMutator,
         IPlayerAttackSelectionMutator,
-        ICombatHealthMutator
+        ICombatHealthMutator,
+        ICombatHitReactionMutator
     {
         #region Components
 
+        [SerializeField] private CombatHitReactionComponent _combatHitReactionComponent;
         [SerializeField] private CombatHealthComponent _combatHealthComponent;
         [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
         [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
+        [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
         [FormerlySerializedAs("_movementStateMachine")]
@@ -63,6 +66,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
         [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
+        [Networked] public CombatHitReactionStateModel CombatHitReaction { get; private set; }
         // Default 0 is the first slot of the attack set, so no spawn-time initialization is needed.
         [Networked] private byte SelectedAttackSlotValue { get; set; }
 
@@ -187,6 +191,22 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
+        #region Combat Hit Reaction
+
+        public bool IsHitstunActive =>
+            CombatHitReaction.HitstunTimer.IsRunning && !CombatHitReaction.HitstunTimer.Expired(Runner);
+
+        public int HitstunRemainingTicks => CombatHitReaction.HitstunTimer.TargetTick.HasValue
+            ? Math.Max(0, CombatHitReaction.HitstunTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public void SetCombatHitReaction(CombatHitReactionStateModel state)
+        {
+            CombatHitReaction = state;
+        }
+
+        #endregion
+
         #region Combat Action
 
         public void BeginCombatAction(ushort actionId, Vector2 direction)
@@ -275,8 +295,10 @@ namespace ProjectCore.TechnicalPrototype
         {
             return new INetworkEntityComponent[]
             {
+                _combatHitReactionComponent,
                 _combatHealthComponent,
                 _combatHurtboxComponent,
+                _combatHitFeedbackComponent,
                 _inputSourceComponent,
                 _playerMediatorComponent,
                 _entityStateMachine,

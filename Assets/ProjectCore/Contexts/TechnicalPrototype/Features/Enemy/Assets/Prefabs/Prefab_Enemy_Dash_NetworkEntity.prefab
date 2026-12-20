@@ -54,6 +54,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 650441647328835963, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+      propertyPath: _config
+      value: 
+      objectReference: {fileID: 11400000, guid: cb071920e37b4fa4497232b01c612604, type: 2}
     - target: {fileID: 688964566515074181, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -130,6 +134,10 @@ PrefabInstance:
       propertyPath: m_Color.r
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 8938727243586349380, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+      propertyPath: _config
+      value: 
+      objectReference: {fileID: 11400000, guid: b2fd27df34487dc4cb4ddb637c0e8769, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:

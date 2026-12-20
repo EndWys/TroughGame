@@ -11,12 +11,15 @@ namespace ProjectCore.GameCore
 
         private ICombatHealthMutator _health;
         private ICombatInvulnerabilityAccessor _invulnerability;
+        private ICombatHitReaction _hitReaction;
 
         [Inject]
         private void Construct(
             ICombatHealthMutator health,
+            ICombatHitReaction hitReaction,
             [InjectOptional] ICombatInvulnerabilityAccessor invulnerability)
         {
+            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _invulnerability = invulnerability;
         }
@@ -50,6 +53,7 @@ namespace ProjectCore.GameCore
                     ? TickTimer.CreateFromSeconds(ParentNetworkBehaviour.Runner, _config.DeathSeconds)
                     : TickTimer.None,
             });
+            _hitReaction.RegisterReceivedHit(health == 0);
             return true;
         }
 

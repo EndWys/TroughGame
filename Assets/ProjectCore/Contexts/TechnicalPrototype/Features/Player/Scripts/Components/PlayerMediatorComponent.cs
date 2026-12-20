@@ -57,8 +57,9 @@ namespace ProjectCore.TechnicalPrototype
                 case PlayerEntityState.Idle:
                 // No attack presentation yet; the idle clip stands in for it.
                 case PlayerEntityState.Attack:
-                // No death presentation yet either.
+                // No death or hit reaction presentation yet either.
                 case PlayerEntityState.Dead:
+                case PlayerEntityState.Hitstun:
                     _playerAnimatorComponent.PlayIdle();
                     break;
 

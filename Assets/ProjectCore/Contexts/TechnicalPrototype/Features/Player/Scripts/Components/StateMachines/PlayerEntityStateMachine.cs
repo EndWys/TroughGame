@@ -25,9 +25,11 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private PlayerAttackState _attackState;
 
         [SerializeField] private PlayerDeadState _deadState;
+        [SerializeField] private PlayerHitstunState _hitstunState;
 
         private IPlayerInputAccessor _input;
         private ICombatHealthAccessor _health;
+        private ICombatHitReactionAccessor _hitReaction;
         private IStateDataMutator<PlayerEntityState> _stateData;
         private IPlayerAttackSelectionMutator _selection;
 
@@ -51,8 +53,10 @@ namespace ProjectCore.TechnicalPrototype
             IPlayerInputAccessor input,
             IStateDataMutator<PlayerEntityState> stateData,
             ICombatHealthAccessor health,
+            ICombatHitReactionAccessor hitReaction,
             IPlayerAttackSelectionMutator selection)
         {
+            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
             _selection = selection ?? throw new ArgumentNullException(nameof(selection));
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
@@ -77,6 +81,7 @@ namespace ProjectCore.TechnicalPrototype
                 { PlayerEntityState.Dodge, _dodgeState },
                 { PlayerEntityState.Attack, _attackState },
                 { PlayerEntityState.Dead, _deadState },
+                { PlayerEntityState.Hitstun, _hitstunState },
             };
         }
 
@@ -85,6 +90,13 @@ namespace ProjectCore.TechnicalPrototype
             if (_health.IsDead && _stateData.CurrentState != PlayerEntityState.Dead)
             {
                 ChangeState(PlayerEntityState.Dead);
+            }
+            else if (_hitReaction.IsHitstunActive &&
+                _stateData.CurrentState != PlayerEntityState.Hitstun &&
+                _stateData.CurrentState != PlayerEntityState.Dead)
+            {
+                // Exit of the interrupted state clears its action, as on death.
+                ChangeState(PlayerEntityState.Hitstun);
             }
 
             // Rejected presses leave no trace: the edge is derived anew every tick and is never stored.

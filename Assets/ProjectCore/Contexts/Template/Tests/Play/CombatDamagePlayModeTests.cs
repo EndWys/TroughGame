@@ -226,8 +226,13 @@ namespace ProjectCore.Template
                     dodged = true;
                     input.Dodge = false;
                     ActionPhase phase = machine.CurrentActionPhase;
-                    Dictionary<ActionPhase, int> bucket = hurtbox.TryApplyDamage(1) ? accepted : rejected;
-                    bucket[phase] = bucket.TryGetValue(phase, out int count) ? count + 1 : 1;
+
+                    // Accepted damage interrupts the dodge with hitstun, so hit it only once, in Recovery.
+                    if (phase == ActionPhase.Active || (phase == ActionPhase.Recovery && accepted.Count == 0))
+                    {
+                        Dictionary<ActionPhase, int> bucket = hurtbox.TryApplyDamage(1) ? accepted : rejected;
+                        bucket[phase] = bucket.TryGetValue(phase, out int count) ? count + 1 : 1;
+                    }
                 }
                 else if (dodged)
                 {
@@ -237,9 +242,7 @@ namespace ProjectCore.Template
 
             Assert.That(rejected.ContainsKey(ActionPhase.Active), Is.True);
             Assert.That(accepted.ContainsKey(ActionPhase.Active), Is.False);
-            Assert.That(accepted.ContainsKey(ActionPhase.Preparation), Is.True);
             Assert.That(accepted.ContainsKey(ActionPhase.Recovery), Is.True);
-            Assert.That(rejected.ContainsKey(ActionPhase.Preparation), Is.False);
             Assert.That(rejected.ContainsKey(ActionPhase.Recovery), Is.False);
             Assert.That(player.Health, Is.EqualTo(health - accepted.Values.Sum()));
             Assert.That(hurtbox.TryApplyDamage(1), Is.True);

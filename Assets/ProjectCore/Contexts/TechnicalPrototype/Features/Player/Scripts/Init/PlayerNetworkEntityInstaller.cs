@@ -11,6 +11,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private PlayerInputSourceComponent _inputSource;
         [SerializeField] private TransformMovementBodyComponent _movementBody;
         [SerializeField] private CombatHealthComponent _combatHealth;
+        [SerializeField] private CombatHitReactionComponent _combatHitReaction;
         [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
 
         protected override void BindAdditionalComponents()
@@ -18,6 +19,9 @@ namespace ProjectCore.TechnicalPrototype
             Container.BindInterfacesAndSelfTo<ClassFactory>().AsSingle();
 
             BindComponentFromInstance(_combatHealth);
+            Container.Bind<ICombatHitReaction>()
+                .FromInstance(_combatHitReaction)
+                .AsSingle();
             Container.Bind<ICombatActiveAttackAccessor>()
                 .FromInstance(_entityStateMachine)
                 .AsSingle();

@@ -21,6 +21,9 @@ namespace ProjectCore.TechnicalPrototype
         private TestBuffer _buffer;
         private TestTimer _timer;
         private PlayerAttackState _attack;
+        private PlayerHitstunState _hitstun;
+        private PlayerDeadState _dead;
+        private HitstunStateCompositionTests.FakeHitReaction _hitReaction;
         private CombatActionProfileConfig[] _profiles;
         private PlayerAttackSetConfig _attackSet;
         private PlayerEntityStateMachine _machine;
@@ -60,6 +63,14 @@ namespace ProjectCore.TechnicalPrototype
             });
             SetField(_attack, "_attackSet", _attackSet);
             _machine = _owner.AddComponent<PlayerEntityStateMachine>();
+            _hitstun = _owner.AddComponent<PlayerHitstunState>();
+            _hitReaction = new HitstunStateCompositionTests.FakeHitReaction();
+            SetField(_machine, "_hitstunState", _hitstun);
+            SetField(_machine, "_idleState", _idle);
+            SetField(_machine, "_locomotionState", _locomotion);
+            SetField(_machine, "_dodgeState", _dodge);
+            _dead = _owner.AddComponent<PlayerDeadState>();
+            SetField(_machine, "_deadState", _dead);
             SetField(_machine, "_attackState", _attack);
             _selection = new TestSelection();
             _stateData = new TestStateData();
@@ -88,12 +99,15 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IStateDataMutator<PlayerEntityState>>().FromInstance(_stateData);
             container.Bind<IPlayerInputAccessor>().FromInstance(_inputAccessor);
             container.Bind<ICombatHealthAccessor>().FromInstance(_health);
+            container.Bind<ICombatHitReactionAccessor>().FromInstance(_hitReaction);
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
             container.Inject(_machine);
             container.Inject(_attack);
             container.Inject(_idle);
             container.Inject(_locomotion);
             container.Inject(_dodge);
+            container.Inject(_hitstun);
+            container.Inject(_dead);
         }
 
         [TearDown]
@@ -218,7 +232,7 @@ namespace ProjectCore.TechnicalPrototype
         public void SelectionChangesInAnyStateExceptAttackAndDeadAndWrapsAround()
         {
             foreach (PlayerEntityState state in new[]
-                     { PlayerEntityState.Idle, PlayerEntityState.Locomotion, PlayerEntityState.Dodge })
+                     { PlayerEntityState.Idle, PlayerEntityState.Locomotion, PlayerEntityState.Dodge, PlayerEntityState.Hitstun })
             {
                 _stateData.CurrentState = state;
                 _selection.SelectedAttackIndex = 0;
@@ -245,6 +259,59 @@ namespace ProjectCore.TechnicalPrototype
                 Assert.That(_selection.SelectedAttackIndex, Is.EqualTo(1), state.ToString());
                 Assert.That(_selection.WriteCount, Is.Zero, state.ToString());
             }
+        }
+
+        [Test]
+        [TestCase(PlayerEntityState.Idle)]
+        [TestCase(PlayerEntityState.Locomotion)]
+        [TestCase(PlayerEntityState.Dodge)]
+        [TestCase(PlayerEntityState.Attack)]
+        public void HitstunInterruptsEveryActionAndItsExitClearsTheAction(PlayerEntityState from)
+        {
+            InitForTransitions();
+            _stateData.CurrentState = from;
+            _attack.Enter();
+            _invulnerability.StartInvulnerability(0, 10);
+            _hitReaction.IsHitstunActive = true;
+
+            PressNothing();
+
+            Assert.That(_stateData.CurrentState, Is.EqualTo(PlayerEntityState.Hitstun));
+            if (from == PlayerEntityState.Attack)
+            {
+                Assert.That(_combatAction.CombatAction.ActionId, Is.Zero);
+                Assert.That(_machine.TryGetActiveAttack(out _), Is.False);
+            }
+
+            if (from == PlayerEntityState.Dodge) Assert.That(_invulnerability.IsInvulnerable, Is.False);
+        }
+
+        [Test]
+        public void DeathTakesPriorityOverHitstun()
+        {
+            InitForTransitions();
+            _stateData.CurrentState = PlayerEntityState.Idle;
+            _hitReaction.IsHitstunActive = true;
+            _health.Dead = true;
+
+            PressNothing();
+
+            Assert.That(_stateData.CurrentState, Is.EqualTo(PlayerEntityState.Dead));
+        }
+
+        [Test]
+        public void HitstunStateStandsStillWhileActiveThenReturnsToIdleWithoutTouchingTheBuffer()
+        {
+            _body.Velocity = Vector2.one;
+            _hitReaction.IsHitstunActive = true;
+            _buffer.AttackBuffered = true;
+
+            Assert.That(_hitstun.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Hitstun));
+            Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
+
+            _hitReaction.IsHitstunActive = false;
+            Assert.That(_hitstun.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Idle));
+            Assert.That(_buffer.AttackBuffered, Is.True);
         }
 
         [Test]
@@ -308,6 +375,34 @@ namespace ProjectCore.TechnicalPrototype
 
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(_dodge.Init);
             Assert.That(error.Message, Does.Contain("TestDodge"));
+        }
+
+        private void InitForTransitions()
+        {
+            _attack.Init();
+            _dodge.Init();
+            _idle.Init();
+            _locomotion.Init();
+            SetField(
+                typeof(BaseNetworkEntityStateMachine<
+                    PlayerEntityState,
+                    BaseEntityState<PlayerEntityState, PlayerEntityPayload>,
+                    PlayerEntityPayload>),
+                _machine,
+                "_states",
+                _machine.CreateStatesDictionary());
+        }
+
+        private static void SetField(Type type, object target, string field, object value)
+        {
+            type.GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+        }
+
+        private void PressNothing()
+        {
+            typeof(PlayerEntityStateMachine)
+                .GetMethod("BeforeStateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_machine, new object[] { Payload(Vector2.zero) });
         }
 
         private static PlayerEntityPayload Payload(Vector2 direction) =>
@@ -379,8 +474,9 @@ namespace ProjectCore.TechnicalPrototype
 
         private sealed class TestHealth : ICombatHealthAccessor
         {
+            public bool Dead;
             public int Health => 1;
-            public bool IsDead => false;
+            public bool IsDead => Dead;
             public Fusion.TickTimer DeathTimer => Fusion.TickTimer.None;
         }
 

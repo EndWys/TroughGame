@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: implementation
+stage: review
 status: in_progress
 current_subtask: FEAT-011
 current_milestone: MS-03
@@ -165,7 +165,15 @@ subtasks:
   FEAT-011:
     base_commit: 62628f5
     architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
-    implementation: {status: in_progress}
+    implementation: {status: complete, source: 'визуальный эффект flash/shake/hitstop и шейдер на экране не просматривались; hitstop виден только после FEAT-013 (у врагов нет Animator)'}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 731/731'}
+      - {name: 'PlayMode CombatHitReactionPlayModeTests, PlayerAttackSelectionPlayModeTests, PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 5/5, 4/4, 5/5, 9/9, 3/3, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client N1-N5 (hitstun, защитный интервал, счётчики событий, поздний вход без повтора)', status: not_run, source: 'на verification MS-03'}
   FEAT-013:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -230,5 +238,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Реализация FEAT-008 (unity-implementer), затем архитектура и реализация FEAT-009 и FEAT-011, review и verification MS-03.'
-  authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана.'
+  description: 'Review MS-03 (unity-code-reviewer и network-проход), затем verification MS-03 (unity-playtester: сетевые CASE по FEAT-008, FEAT-009, FEAT-011 и PlayMode-тесты). Затем MS-04 (FEAT-013, FEAT-015).'
+  authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана; остановка по просьбе разработчика (отключили свет) после FEAT-011.'

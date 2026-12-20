@@ -7,5 +7,6 @@ namespace ProjectCore.TechnicalPrototype
         Dash = 2,
         Dead = 3,
         Attack = 4,
+        Hitstun = 5,
     }
 }

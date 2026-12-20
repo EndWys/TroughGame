@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 584413201904313257}
   - component: {fileID: 2642395670431192166}
   - component: {fileID: 2061069901694544690}
+  - component: {fileID: 8203981114646280749}
   m_Layer: 0
   m_Name: Movement
   m_TagString: Untagged
@@ -51,6 +52,7 @@ MonoBehaviour:
   _locomotionState: {fileID: 2642395670431192166}
   _inputSource: {fileID: 1231098527604241315}
   _deadState: {fileID: 2061069901694544690}
+  _hitstunState: {fileID: 8203981114646280749}
 --- !u!114 &584413201904313257
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -89,6 +91,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d7729ccdbf8ddcd47b2757653f9e9ca2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyDeadState
+--- !u!114 &8203981114646280749
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192747594508930323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca694b4958fff744ea253ca3b7aa363b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyHitstunState
 --- !u!1 &2524859144858559395
 GameObject:
   m_ObjectHideFlags: 0
@@ -110,6 +124,8 @@ GameObject:
   - component: {fileID: 2267537632820912589}
   - component: {fileID: 4968074811970434508}
   - component: {fileID: 1163828152966052695}
+  - component: {fileID: 8938727243586349380}
+  - component: {fileID: 650441647328835963}
   m_Layer: 0
   m_Name: Prefab_Enemy_NetworkEntity
   m_TagString: Untagged
@@ -186,9 +202,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0fc2d716ccdd5644829a4c300bc3152, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyNetworkEntityComponent
+  _combatHitReactionComponent: {fileID: 8938727243586349380}
   _combatHealthComponent: {fileID: 2267537632820912589}
   _combatHurtboxComponent: {fileID: 4968074811970434508}
   _combatHitProbeComponent: {fileID: 1163828152966052695}
+  _combatHitFeedbackComponent: {fileID: 650441647328835963}
   _inputSourceComponent: {fileID: 1231098527604241315}
   _behaviourStateMachine: {fileID: 4125976174204342296}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
@@ -240,6 +258,7 @@ MonoBehaviour:
   _abilityCollectionComponent: {fileID: 2947910090444434332}
   _movementBody: {fileID: 8911535481648758648}
   _combatHealth: {fileID: 2267537632820912589}
+  _combatHitReaction: {fileID: 8938727243586349380}
   _entityStateMachine: {fileID: 1916683656827304820}
 --- !u!114 &4465512277710050909
 MonoBehaviour:
@@ -333,6 +352,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8bb15df7c68af140b66025c8e0a0584, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitProbeComponent
+--- !u!114 &8938727243586349380
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2524859144858559395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f281b8323fdc7494e83e76d5c533b803, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitReactionComponent
+  _config: {fileID: 11400000, guid: 54ba15916f22e6e4aba19e101844fe7d, type: 2}
+--- !u!114 &650441647328835963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2524859144858559395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2beb8c10c69d9b4dbeda31eea3f380c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitFeedbackComponent
+  _flashRenderer: {fileID: 6646267629646700233}
+  _shakeTarget: {fileID: 955698843771476762}
+  _animator: {fileID: 0}
+  _config: {fileID: 11400000, guid: cfe4835cde2db51478154d43808ba0fb, type: 2}
 --- !u!1 &3359975923103764214
 GameObject:
   m_ObjectHideFlags: 0
@@ -492,7 +540,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: 87fdcfbb30f1e1a4fb2d72aaf280cecf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

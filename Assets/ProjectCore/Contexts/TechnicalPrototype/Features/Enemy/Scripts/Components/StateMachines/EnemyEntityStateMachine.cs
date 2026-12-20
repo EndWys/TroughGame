@@ -23,17 +23,21 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private EnemyInputSourceComponent _inputSource;
 
         [SerializeField] private EnemyDeadState _deadState;
+        [SerializeField] private EnemyHitstunState _hitstunState;
 
         private IEnemyAbilityCollection _abilityCollection;
         private IStateDataMutator<EnemyEntityState> _stateData;
         private ICombatHealthAccessor _health;
+        private ICombatHitReactionAccessor _hitReaction;
 
         [Inject]
         private void Construct(
             IEnemyAbilityCollection abilityCollection,
             IStateDataMutator<EnemyEntityState> stateData,
-            ICombatHealthAccessor health)
+            ICombatHealthAccessor health,
+            ICombatHitReactionAccessor hitReaction)
         {
+            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
             _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _abilityCollection = abilityCollection ??
@@ -69,6 +73,7 @@ namespace ProjectCore.TechnicalPrototype
                 { EnemyEntityState.Idle, _idleState },
                 { EnemyEntityState.Locomotion, _locomotionState },
                 { EnemyEntityState.Dead, _deadState },
+                { EnemyEntityState.Hitstun, _hitstunState },
             };
 
             foreach (IEnemyEntityStateContributor ability in
@@ -85,6 +90,12 @@ namespace ProjectCore.TechnicalPrototype
             if (_health.IsDead && _stateData.CurrentState != EnemyEntityState.Dead)
             {
                 ChangeState(EnemyEntityState.Dead);
+            }
+            else if (_hitReaction.IsHitstunActive &&
+                _stateData.CurrentState != EnemyEntityState.Hitstun &&
+                _stateData.CurrentState != EnemyEntityState.Dead)
+            {
+                ChangeState(EnemyEntityState.Hitstun);
             }
         }
 

@@ -145,6 +145,7 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Attack), Is.True);
             Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Dash), Is.True);
             Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Dead), Is.True);
+            Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Hitstun), Is.True);
             Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Idle), Is.False);
             Assert.That(EnemyEntityStateUtility.IsActionInProgress(EnemyEntityState.Locomotion), Is.False);
         }

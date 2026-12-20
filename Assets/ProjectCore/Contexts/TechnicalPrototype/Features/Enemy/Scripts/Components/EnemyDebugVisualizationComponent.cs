@@ -12,6 +12,7 @@ namespace ProjectCore.TechnicalPrototype
         private const string TargetChannel = "Enemy/Target";
         private const string SteeringChannel = "Enemy/Steering";
         private const string AttackChannel = "Enemy/Attack";
+        private const string ReactionChannel = "Enemy/Reaction";
 
         [SerializeField] private EnemyNetworkEntityComponent _enemyNetworkEntity;
 
@@ -19,6 +20,7 @@ namespace ProjectCore.TechnicalPrototype
         private CombatHitProbeComponent _hitProbe;
         private EnemyEntityStateMachine _entityStateMachine;
         private CombatHitFlashDebugData _hitFlash;
+        private CombatHitFeedbackComponent _feedback;
         private NetworkEntityRegistry _networkEntityRegistry;
         private IEnemySteeringService _enemySteeringService;
 
@@ -47,7 +49,7 @@ namespace ProjectCore.TechnicalPrototype
             if (_hurtbox == null) _hurtbox = _enemyNetworkEntity.GetComponentInChildren<CombatHurtboxComponent>(true);
             if (_hurtbox != null && _hurtbox.IsComponentAvailable)
             {
-                _hitFlash.Update(_enemyNetworkEntity.Health);
+                _hitFlash.Update(_enemyNetworkEntity.CombatHitReaction.ReceivedHitId);
                 CombatShapeDebugUtility.Draw(
                     context,
                     _hurtbox.WorldShape,
@@ -56,6 +58,7 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             DrawAttack(context);
+            DrawReaction(context);
 
             EnemySteeringData steering = _enemySteeringService.LastCalculation;
             context.Value(SteeringChannel, "Approach position", steering.ApproachPosition);
@@ -68,6 +71,30 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             context.Line(transform.position, target.transform.position, TargetChannel);
+        }
+
+        private void DrawReaction(DebugVisualizationContextAdapter context)
+        {
+            CombatHitReactionStateModel reaction = _enemyNetworkEntity.CombatHitReaction;
+            if (_enemyNetworkEntity.Runner != null)
+            {
+                context.Value(ReactionChannel, "Hitstun Active", _enemyNetworkEntity.IsHitstunActive);
+                context.Value(ReactionChannel, "Hitstun Ticks Left", _enemyNetworkEntity.HitstunRemainingTicks);
+                context.Value(
+                    ReactionChannel,
+                    "Protection Active",
+                    reaction.ProtectionTimer.IsRunning && !reaction.ProtectionTimer.Expired(_enemyNetworkEntity.Runner));
+            }
+
+            context.Value(ReactionChannel, "Received Hit Id", reaction.ReceivedHitId);
+            context.Value(ReactionChannel, "Confirmed Hit Id", reaction.ConfirmedHitId);
+
+            if (_feedback == null) _feedback = _enemyNetworkEntity.GetComponentInChildren<CombatHitFeedbackComponent>(true);
+            if (_feedback != null && _feedback.IsComponentAvailable)
+            {
+                context.Value(ReactionChannel, "Flash", _feedback.FlashAmount);
+                context.Value(ReactionChannel, "Hitstop", _feedback.IsHitstopActive);
+            }
         }
 
         private void DrawAttack(DebugVisualizationContextAdapter context)

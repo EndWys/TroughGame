@@ -14,6 +14,7 @@ namespace ProjectCore.GameCore
         private ICombatActiveAttackAccessor _attack;
         private ICombatActionAccessor _action;
         private CombatHealthComponent _health;
+        private ICombatHitReaction _hitReaction;
         private CombatHurtboxRegistry _registry;
         private uint _ledgerExecutionId;
 
@@ -22,8 +23,10 @@ namespace ProjectCore.GameCore
             ICombatActiveAttackAccessor attack,
             ICombatActionAccessor action,
             CombatHealthComponent health,
+            ICombatHitReaction hitReaction,
             CombatHurtboxRegistry registry)
         {
+            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
             _attack = attack ?? throw new ArgumentNullException(nameof(attack));
             _action = action ?? throw new ArgumentNullException(nameof(action));
             _health = health != null ? health : throw new ArgumentNullException(nameof(health));
@@ -40,7 +43,7 @@ namespace ProjectCore.GameCore
 
         protected override void OnInitialize()
         {
-            if (_attack == null || _action == null || _health == null || _registry == null)
+            if (_attack == null || _action == null || _health == null || _hitReaction == null || _registry == null)
                 throw new InvalidOperationException("Hit probe requires attack, action, health and registry dependencies.");
         }
 
@@ -69,12 +72,19 @@ namespace ProjectCore.GameCore
             _registry.FillOverlapping(_health.Team, shape, _candidates);
 
             byte damage = (byte)profile.Damage;
+            bool confirmed = false;
             for (int i = 0; i < _candidates.Count; i++)
             {
                 ICombatHurtbox target = _candidates[i];
                 if (!_hitTargets.Contains(target.TargetId) && target.TryApplyDamage(damage))
+                {
                     _hitTargets.Add(target.TargetId);
+                    confirmed = true;
+                }
             }
+
+            // One hitstop event per attacker tick, however many targets accepted the damage.
+            if (confirmed) _hitReaction.RegisterConfirmedHit();
         }
 
         protected override void OnResetLocalRuntime()

@@ -7,5 +7,6 @@ namespace ProjectCore.TechnicalPrototype
         Dodge = 2,
         Attack = 3,
         Dead = 4,
+        Hitstun = 5,
     }
 }

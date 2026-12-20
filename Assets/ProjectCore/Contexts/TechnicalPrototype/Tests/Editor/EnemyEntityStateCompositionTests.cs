@@ -167,7 +167,7 @@ namespace ProjectCore.TechnicalPrototype
                 _machine.CreateStatesDictionary().Keys,
                 Is.EquivalentTo(new[]
                 {
-                    EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dash,
+                    EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dash, EnemyEntityState.Hitstun,
                     EnemyEntityState.Dead,
                 }));
         }
@@ -179,7 +179,7 @@ namespace ProjectCore.TechnicalPrototype
 
             Assert.That(
                 _machine.CreateStatesDictionary().Keys,
-                Is.EquivalentTo(new[] { EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dead }));
+                Is.EquivalentTo(new[] { EnemyEntityState.Idle, EnemyEntityState.Locomotion, EnemyEntityState.Dead, EnemyEntityState.Hitstun }));
         }
 
         [Test]
@@ -221,6 +221,7 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
             container.Bind<IStateDataMutator<EnemyEntityState>>().FromInstance(new TestStateData());
             container.Bind<ICombatHealthAccessor>().FromInstance(new TestHealth());
+            container.Bind<ICombatHitReactionAccessor>().FromInstance(new HitstunStateCompositionTests.FakeHitReaction());
             container.Inject(_idle);
             container.Inject(_locomotion);
             container.Inject(_dash);
