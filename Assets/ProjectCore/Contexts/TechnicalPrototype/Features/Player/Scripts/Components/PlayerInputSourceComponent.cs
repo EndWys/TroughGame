@@ -73,7 +73,7 @@ namespace ProjectCore.TechnicalPrototype
                 Buffer(InputCommandConstants.DodgeCommandId);
             }
 
-            _currentInput = new(direction);
+            _currentInput = new(direction, pressed.IsSet(PlayerButton.CycleAttack));
             _hasInput = true;
         }
 

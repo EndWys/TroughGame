@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23ff9bdbea070f142872d6046a38c04c, type: 3}
+  m_Name: Config_TechnicalPrototype_Player_AttackSet
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerAttackSetConfig
+  _slots:
+  - _label: Sword
+    _profile: {fileID: 11400000, guid: 26371f31fef6ae441ba7da39d945fa6b, type: 2}
+  - _label: Spin
+    _profile: {fileID: 11400000, guid: 473ef6c7af0533941b091fecfc2b632d, type: 2}
+  - _label: Thrust
+    _profile: {fileID: 11400000, guid: b6c63841781d90149a94fae048a1892b, type: 2}

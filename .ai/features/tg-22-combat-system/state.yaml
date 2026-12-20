@@ -17,7 +17,7 @@ rework:
 
 stage: implementation
 status: in_progress
-current_subtask: FEAT-009
+current_subtask: FEAT-011
 current_milestone: MS-03
 
 results:
@@ -151,8 +151,17 @@ subtasks:
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
       - {name: 'Host+Client сценарии FEAT-008 (удар по клиенту, Dodge, рывок по двум игрокам, смерть врага в Preparation)', status: not_run, source: 'на verification MS-03'}
   FEAT-009:
+    base_commit: 3849fb3
     architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
-    implementation: {status: pending}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 693/693'}
+      - {name: 'PlayMode PlayerAttackSelectionPlayModeTests, PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 4/4, 5/5, 9/9, 3/3, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client N1-N5 (выбор атаки у каждого игрока, разные атаки на пирах, нажатие во время атаки, выбор и Attack в одном кадре, поздний вход)', status: not_run, source: 'на verification MS-03'}
   FEAT-011:
     architecture: {status: pending}
     implementation: {status: pending}

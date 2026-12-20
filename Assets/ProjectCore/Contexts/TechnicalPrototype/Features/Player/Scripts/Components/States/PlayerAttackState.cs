@@ -11,7 +11,7 @@ namespace ProjectCore.TechnicalPrototype
     {
         private const float FacingAxisThreshold = 0.01f;
 
-        [SerializeField] private CombatActionProfileConfig _actionProfile;
+        [SerializeField] private PlayerAttackSetConfig _attackSet;
 
         private IInputBufferController _inputBufferController;
         private IEntityStateTimerMutator _entityStateTimerMutator;
@@ -19,13 +19,24 @@ namespace ProjectCore.TechnicalPrototype
         private IPlayerInputStateAccessor _inputState;
         private IPlayerFacingDirectionMutator _facing;
         private IMovementBodyVelocityMutator _body;
-        private ActionTimingData _timing;
+        private IPlayerAttackSelectionAccessor _selection;
+        private ActionTimingData[] _timings;
 
-        public CombatActionProfileConfig ActionProfile => _actionProfile;
+        public int SlotCount => _attackSet.Slots.Count;
 
-        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+        /// <summary>Profile of the running execution, resolved by the networked action id; null outside one.</summary>
+        public CombatActionProfileConfig RunningProfile =>
+            TryGetRunning(out int slot) ? _attackSet.Slots[slot].Profile : null;
 
-        private int ElapsedTicks => _timing.TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;
+        public ActionPhase Phase =>
+            TryGetRunning(out int slot) ? Evaluate(slot).Phase : ActionPhase.None;
+
+        public string GetLabel(int index)
+        {
+            return index >= 0 && index < _attackSet.Slots.Count
+                ? PlayerAttackSetValidation.GetLabel(_attackSet.Slots[index])
+                : "?";
+        }
 
         [Inject]
         private void Construct(
@@ -34,7 +45,8 @@ namespace ProjectCore.TechnicalPrototype
             ICombatActionMutator combatAction,
             IPlayerInputStateAccessor inputState,
             IPlayerFacingDirectionMutator facing,
-            IMovementBodyVelocityMutator body)
+            IMovementBodyVelocityMutator body,
+            IPlayerAttackSelectionAccessor selection)
         {
             _inputBufferController = inputBufferController;
             _entityStateTimerMutator = entityStateTimerMutator;
@@ -42,6 +54,7 @@ namespace ProjectCore.TechnicalPrototype
             _inputState = inputState;
             _facing = facing;
             _body = body;
+            _selection = selection;
         }
 
         public override void Enter()
@@ -52,7 +65,13 @@ namespace ProjectCore.TechnicalPrototype
         public override PlayerEntityState Tick(PlayerEntityPayload payload)
         {
             _body.Velocity = Vector2.zero;
-            ActionPhaseSnapshotData snapshot = _timing.Evaluate(ElapsedTicks);
+
+            if (!TryGetRunning(out int slot))
+            {
+                return PlayerEntityState.Idle;
+            }
+
+            ActionPhaseSnapshotData snapshot = Evaluate(slot);
 
             if (snapshot.IsComplete)
             {
@@ -90,18 +109,13 @@ namespace ProjectCore.TechnicalPrototype
                 _combatAction == null ||
                 _inputState == null ||
                 _facing == null ||
-                _body == null)
+                _body == null ||
+                _selection == null)
             {
                 throw new InvalidOperationException("Attack state dependencies are not configured.");
             }
 
-            if (_actionProfile == null)
-            {
-                throw new InvalidOperationException("Attack state requires an action profile reference.");
-            }
-
-            _timing = CombatActionProfileValidation.CompileTiming(
-                _actionProfile, _entityStateTimerMutator.TickDeltaSeconds);
+            _timings = PlayerAttackSetValidation.Compile(_attackSet, _entityStateTimerMutator.TickDeltaSeconds);
 
             return new IStateProcessor<PlayerEntityState, PlayerEntityPayload>[]
             {
@@ -133,8 +147,36 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             _body.Velocity = Vector2.zero;
-            _combatAction.BeginCombatAction(_actionProfile.ActionId, direction.normalized);
-            _entityStateTimerMutator.StartStateTimerTicks(_timing.TotalTicks);
+
+            // The selection of this tick is already applied: the state machine writes it before the states update.
+            int slot = Mathf.Clamp(_selection.SelectedAttackIndex, 0, _timings.Length - 1);
+            _combatAction.BeginCombatAction(_attackSet.Slots[slot].Profile.ActionId, direction.normalized);
+            _entityStateTimerMutator.StartStateTimerTicks(_timings[slot].TotalTicks);
+        }
+
+        private ActionPhaseSnapshotData Evaluate(int slot)
+        {
+            int elapsed = _timings[slot].TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;
+            return _timings[slot].Evaluate(elapsed);
+        }
+
+        // The running attack is found by the networked action id, not by the current selection.
+        private bool TryGetRunning(out int slot)
+        {
+            ushort actionId = _combatAction.CombatAction.ActionId;
+            IReadOnlyList<PlayerAttackSlotData> slots = _attackSet.Slots;
+
+            for (int index = 0; actionId != 0 && index < slots.Count; index++)
+            {
+                if (slots[index].Profile.ActionId == actionId)
+                {
+                    slot = index;
+                    return true;
+                }
+            }
+
+            slot = -1;
+            return false;
         }
     }
 }

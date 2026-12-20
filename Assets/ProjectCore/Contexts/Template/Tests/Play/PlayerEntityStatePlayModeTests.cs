@@ -290,6 +290,7 @@ namespace ProjectCore.Template
             public Vector2 Move;
             public bool Attack;
             public bool Dodge;
+            public bool CycleAttack;
 
             public void Capture() { }
 
@@ -298,7 +299,8 @@ namespace ProjectCore.Template
 
             public LocalButtonStateData ReadButton(string actionPath)
             {
-                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack : Dodge;
+                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
+                    actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
                 return new LocalButtonStateData(isHeld, false, false, false);
             }
         }

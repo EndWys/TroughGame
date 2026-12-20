@@ -86,6 +86,10 @@ namespace ProjectCore.TechnicalPrototype
                 return;
             }
 
+            context.Value(
+                StateChannel,
+                "Selected Attack",
+                $"{_playerNetworkEntity.SelectedAttackIndex} {_entityStateMachine.SelectedAttackLabel}");
             context.Value(StateChannel, "Phase", _entityStateMachine.CurrentActionPhase);
             context.Value(StateChannel, "Action Id", _playerNetworkEntity.CombatAction.ActionId);
             context.Value(StateChannel, "Execution Id", _playerNetworkEntity.CombatAction.ExecutionId);
@@ -179,6 +183,14 @@ namespace ProjectCore.TechnicalPrototype
                 labelsBasePosition - Vector3.up * WorldLabelSpacing * 3f,
                 GetInputBufferWorldLabel(),
                 InputChannel);
+
+            if (_entityStateMachine != null)
+            {
+                context.Label(
+                    labelsBasePosition - Vector3.up * WorldLabelSpacing * 4f,
+                    $"Attack: {_entityStateMachine.SelectedAttackLabel}",
+                    StateChannel);
+            }
         }
 
         private string GetInputBufferWorldLabel()

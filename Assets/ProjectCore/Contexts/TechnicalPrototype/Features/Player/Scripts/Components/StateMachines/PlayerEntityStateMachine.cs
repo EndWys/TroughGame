@@ -29,6 +29,7 @@ namespace ProjectCore.TechnicalPrototype
         private IPlayerInputAccessor _input;
         private ICombatHealthAccessor _health;
         private IStateDataMutator<PlayerEntityState> _stateData;
+        private IPlayerAttackSelectionMutator _selection;
 
         public ActionPhase CurrentActionPhase => _stateData.CurrentState switch
         {
@@ -41,7 +42,7 @@ namespace ProjectCore.TechnicalPrototype
         {
             bool isActive = _stateData.CurrentState == PlayerEntityState.Attack &&
                 _attackState.Phase == ActionPhase.Active;
-            profile = isActive ? _attackState.ActionProfile : null;
+            profile = isActive ? _attackState.RunningProfile : null;
             return isActive;
         }
 
@@ -49,12 +50,16 @@ namespace ProjectCore.TechnicalPrototype
         private void Construct(
             IPlayerInputAccessor input,
             IStateDataMutator<PlayerEntityState> stateData,
-            ICombatHealthAccessor health)
+            ICombatHealthAccessor health,
+            IPlayerAttackSelectionMutator selection)
         {
+            _selection = selection ?? throw new ArgumentNullException(nameof(selection));
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
             _input = input ?? throw new ArgumentNullException(nameof(input));
         }
+
+        public string SelectedAttackLabel => _attackState.GetLabel(_selection.SelectedAttackIndex);
 
         protected override PlayerEntityState InitialState => PlayerEntityState.Idle;
 
@@ -80,6 +85,13 @@ namespace ProjectCore.TechnicalPrototype
             if (_health.IsDead && _stateData.CurrentState != PlayerEntityState.Dead)
             {
                 ChangeState(PlayerEntityState.Dead);
+            }
+
+            // Rejected presses leave no trace: the edge is derived anew every tick and is never stored.
+            if (payload.Input.CycleAttackPressed && PlayerAttackSelectionUtility.CanChange(_stateData.CurrentState))
+            {
+                _selection.SetSelectedAttackIndex(
+                    PlayerAttackSelectionUtility.Next(_selection.SelectedAttackIndex, _attackState.SlotCount));
             }
         }
 

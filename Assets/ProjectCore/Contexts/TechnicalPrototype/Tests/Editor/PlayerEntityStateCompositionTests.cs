@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using ProjectCore.GameCore;
 using ProjectCore.Template;
+using Shared;
 using UnityEngine;
 using Zenject;
 using Object = UnityEngine.Object;
@@ -20,7 +21,13 @@ namespace ProjectCore.TechnicalPrototype
         private TestBuffer _buffer;
         private TestTimer _timer;
         private PlayerAttackState _attack;
-        private CombatActionProfileConfig _attackProfile;
+        private CombatActionProfileConfig[] _profiles;
+        private PlayerAttackSetConfig _attackSet;
+        private PlayerEntityStateMachine _machine;
+        private TestSelection _selection;
+        private TestStateData _stateData;
+        private TestInputAccessor _inputAccessor;
+        private TestHealth _health;
         private TestCombatAction _combatAction;
         private TestInvulnerability _invulnerability;
         private TestFacing _facing;
@@ -38,9 +45,26 @@ namespace ProjectCore.TechnicalPrototype
             _dodge = _owner.AddComponent<PlayerDodgeState>();
             SetField(_locomotion, "_locomotionMovementConfig", _locomotionConfig);
             _attack = _owner.AddComponent<PlayerAttackState>();
-            _attackProfile = ScriptableObject.CreateInstance<CombatActionProfileConfig>();
-            SetField(_attackProfile, "_actionId", (ushort)1);
-            SetField(_attack, "_actionProfile", _attackProfile);
+            _profiles = new[]
+            {
+                CreateProfile(1, 0.2f, 0.1f, 0.3f, 0.15f, 0.25f, 10),
+                CreateProfile(2, 0.25f, 0.15f, 0.35f, 0.2f, 0.3f, 8),
+                CreateProfile(3, 0.15f, 0.1f, 0.4f, 0.25f, 0.35f, 15),
+            };
+            _attackSet = ScriptableObject.CreateInstance<PlayerAttackSetConfig>();
+            SetField(_attackSet, "_slots", new[]
+            {
+                CreateSlot("Sword", _profiles[0]),
+                CreateSlot("Spin", _profiles[1]),
+                CreateSlot("Thrust", _profiles[2]),
+            });
+            SetField(_attack, "_attackSet", _attackSet);
+            _machine = _owner.AddComponent<PlayerEntityStateMachine>();
+            SetField(_machine, "_attackState", _attack);
+            _selection = new TestSelection();
+            _stateData = new TestStateData();
+            _inputAccessor = new TestInputAccessor();
+            _health = new TestHealth();
             _combatAction = new TestCombatAction();
             SetField(_dodge, "_dodgeMovementConfig", _dodgeConfig);
 
@@ -59,6 +83,13 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IMovementBodyVelocityMutator>().FromInstance(_body);
             container.Bind<ICombatActionMutator>().FromInstance(_combatAction);
             container.Bind<IPlayerInputStateAccessor>().FromInstance(new TestInputState());
+            container.Bind<IPlayerAttackSelectionAccessor>().FromInstance(_selection);
+            container.Bind<IPlayerAttackSelectionMutator>().FromInstance(_selection);
+            container.Bind<IStateDataMutator<PlayerEntityState>>().FromInstance(_stateData);
+            container.Bind<IPlayerInputAccessor>().FromInstance(_inputAccessor);
+            container.Bind<ICombatHealthAccessor>().FromInstance(_health);
+            container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
+            container.Inject(_machine);
             container.Inject(_attack);
             container.Inject(_idle);
             container.Inject(_locomotion);
@@ -71,7 +102,12 @@ namespace ProjectCore.TechnicalPrototype
             Object.DestroyImmediate(_owner);
             Object.DestroyImmediate(_dodgeConfig);
             Object.DestroyImmediate(_locomotionConfig);
-            Object.DestroyImmediate(_attackProfile);
+            Object.DestroyImmediate(_attackSet);
+
+            foreach (CombatActionProfileConfig profile in _profiles)
+            {
+                Object.DestroyImmediate(profile);
+            }
         }
 
         [Test]
@@ -120,6 +156,95 @@ namespace ProjectCore.TechnicalPrototype
 
             _attack.Exit();
             Assert.That(_combatAction.CombatAction.ActionId, Is.Zero);
+        }
+
+        [Test]
+        public void AttackStartsWithTheSelectedSlot()
+        {
+            _attack.Init();
+            int[] totals = { 36, 45, 39 };
+
+            for (int slot = 0; slot < 3; slot++)
+            {
+                _selection.SelectedAttackIndex = slot;
+                _buffer.AttackBuffered = true;
+                _attack.Enter();
+
+                Assert.That(_combatAction.CombatAction.ActionId, Is.EqualTo((ushort)(slot + 1)));
+                Assert.That(_timer.StateTimerRemainingTicks, Is.EqualTo(totals[slot]));
+                Assert.That(_attack.RunningProfile, Is.SameAs(_profiles[slot]));
+                Assert.That(_attack.Phase, Is.EqualTo(ActionPhase.Preparation));
+                _attack.Exit();
+                Assert.That(_attack.RunningProfile, Is.Null);
+                Assert.That(_attack.Phase, Is.EqualTo(ActionPhase.None));
+            }
+        }
+
+        [Test]
+        public void RunningProfileFollowsTheNetworkedActionIdAndNotTheSelection()
+        {
+            _attack.Init();
+            _selection.SelectedAttackIndex = 1;
+            _attack.Enter();
+
+            // Spin: Preparation 0..14, Active 15..23 at 60 Hz.
+            _timer.StateTimerRemainingTicks = 45 - 15;
+            _selection.SelectedAttackIndex = 2;
+
+            Assert.That(_attack.RunningProfile, Is.SameAs(_profiles[1]));
+            Assert.That(_attack.Phase, Is.EqualTo(ActionPhase.Active));
+            Assert.That(_attack.Tick(Payload(Vector2.zero)), Is.EqualTo(PlayerEntityState.Attack));
+            Assert.That(_combatAction.CombatAction.ActionId, Is.EqualTo((ushort)2));
+        }
+
+        [Test]
+        public void ChainInsideRecoveryKeepsTheSelectedAttackType()
+        {
+            _attack.Init();
+            _selection.SelectedAttackIndex = 2;
+            _buffer.AttackBuffered = true;
+            _attack.Enter();
+
+            // Thrust: 39 ticks in total, Recovery starts at 15, the window covers ticks 30..35.
+            _timer.StateTimerRemainingTicks = 39 - 30;
+            _buffer.AttackBuffered = true;
+            Assert.That(_attack.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Attack));
+            Assert.That(_combatAction.CombatAction.ExecutionId, Is.EqualTo(2u));
+            Assert.That(_combatAction.CombatAction.ActionId, Is.EqualTo((ushort)3));
+            Assert.That(_timer.StateTimerRemainingTicks, Is.EqualTo(39));
+        }
+
+        [Test]
+        public void SelectionChangesInAnyStateExceptAttackAndDeadAndWrapsAround()
+        {
+            foreach (PlayerEntityState state in new[]
+                     { PlayerEntityState.Idle, PlayerEntityState.Locomotion, PlayerEntityState.Dodge })
+            {
+                _stateData.CurrentState = state;
+                _selection.SelectedAttackIndex = 0;
+
+                for (int expected = 1; expected <= 3; expected++)
+                {
+                    PressCycle();
+                    Assert.That(_selection.SelectedAttackIndex, Is.EqualTo(expected % 3), state.ToString());
+                }
+            }
+        }
+
+        [Test]
+        public void SelectionIsRejectedSilentlyInAttackAndDead()
+        {
+            foreach (PlayerEntityState state in new[] { PlayerEntityState.Attack, PlayerEntityState.Dead })
+            {
+                _stateData.CurrentState = state;
+                _selection.SelectedAttackIndex = 1;
+                _selection.WriteCount = 0;
+
+                PressCycle();
+
+                Assert.That(_selection.SelectedAttackIndex, Is.EqualTo(1), state.ToString());
+                Assert.That(_selection.WriteCount, Is.Zero, state.ToString());
+            }
         }
 
         [Test]
@@ -188,10 +313,80 @@ namespace ProjectCore.TechnicalPrototype
         private static PlayerEntityPayload Payload(Vector2 direction) =>
             new(new PlayerInputFrameData(direction));
 
+        private void PressCycle()
+        {
+            typeof(PlayerEntityStateMachine)
+                .GetMethod("BeforeStateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_machine, new object[] { new PlayerEntityPayload(new PlayerInputFrameData(Vector2.zero, true)) });
+        }
+
+        private static CombatActionProfileConfig CreateProfile(
+            ushort id, float preparation, float active, float recovery, float windowStart, float windowEnd, int damage)
+        {
+            var profile = ScriptableObject.CreateInstance<CombatActionProfileConfig>();
+            SetField(profile, "_actionId", id);
+            SetField(profile, "_preparationSeconds", preparation);
+            SetField(profile, "_activeSeconds", active);
+            SetField(profile, "_recoverySeconds", recovery);
+            SetField(profile, "_comboWindowStartSeconds", windowStart);
+            SetField(profile, "_comboWindowEndSeconds", windowEnd);
+            SetField(profile, "_damage", damage);
+            return profile;
+        }
+
+        private static PlayerAttackSlotData CreateSlot(string label, CombatActionProfileConfig profile)
+        {
+            var slot = new PlayerAttackSlotData();
+            SetField(slot, "_label", label);
+            SetField(slot, "_profile", profile);
+            return slot;
+        }
+
         private static void SetField<TTarget, TValue>(TTarget target, string field, TValue value)
         {
             typeof(TTarget).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(target, value);
+        }
+
+        private sealed class TestSelection : IPlayerAttackSelectionMutator
+        {
+            public int WriteCount;
+            public int SelectedAttackIndex { get; set; }
+
+            public void SetSelectedAttackIndex(int index)
+            {
+                SelectedAttackIndex = index;
+                WriteCount++;
+            }
+        }
+
+        private sealed class TestStateData : IStateDataMutator<PlayerEntityState>
+        {
+            public PlayerEntityState CurrentState { get; set; }
+            public PlayerEntityState PreviousState { get; private set; }
+
+            public void ChangeState(PlayerEntityState newState)
+            {
+                PreviousState = CurrentState;
+                CurrentState = newState;
+            }
+        }
+
+        private sealed class TestInputAccessor : IPlayerInputAccessor
+        {
+            public PlayerInputFrameData Input => default;
+        }
+
+        private sealed class TestHealth : ICombatHealthAccessor
+        {
+            public int Health => 1;
+            public bool IsDead => false;
+            public Fusion.TickTimer DeathTimer => Fusion.TickTimer.None;
+        }
+
+        private sealed class TestNetworkAccessor : INetworkBehaviourAccessor
+        {
+            public Fusion.NetworkBehaviour ParentNetworkBehaviour => null;
         }
 
         private sealed class TestBuffer : IInputBufferController

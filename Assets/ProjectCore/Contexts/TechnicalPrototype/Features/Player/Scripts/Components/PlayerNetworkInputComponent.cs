@@ -24,6 +24,7 @@ namespace ProjectCore.TechnicalPrototype
             NetworkButtons buttons = default;
             SetButton(ref buttons, PlayerButton.Dodge, PlayerInputActionConstants.Dodge);
             SetButton(ref buttons, PlayerButton.Attack, PlayerInputActionConstants.Attack);
+            SetButton(ref buttons, PlayerButton.CycleAttack, PlayerInputActionConstants.CycleAttack);
 
             input.Set(new PlayerInputData
             {

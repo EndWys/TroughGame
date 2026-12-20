@@ -19,6 +19,7 @@ namespace ProjectCore.TechnicalPrototype
         ICombatInvulnerabilityMutator,
         ICombatActionMutator,
         IPlayerFacingDirectionMutator,
+        IPlayerAttackSelectionMutator,
         ICombatHealthMutator
     {
         #region Components
@@ -62,6 +63,8 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
         [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
+        // Default 0 is the first slot of the attack set, so no spawn-time initialization is needed.
+        [Networked] private byte SelectedAttackSlotValue { get; set; }
 
         #endregion
 
@@ -129,6 +132,22 @@ namespace ProjectCore.TechnicalPrototype
         public void SetLatestInputDirection(Vector2 direction)
         {
             LatestInputDirection = direction;
+        }
+
+        #endregion
+
+        #region Attack Selection
+
+        public int SelectedAttackIndex => SelectedAttackSlotValue;
+
+        public void SetSelectedAttackIndex(int index)
+        {
+            if (index < 0 || index > byte.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            SelectedAttackSlotValue = (byte)index;
         }
 
         #endregion

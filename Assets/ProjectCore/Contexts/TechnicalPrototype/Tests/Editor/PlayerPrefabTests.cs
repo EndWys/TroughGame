@@ -109,8 +109,16 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(attackState, Is.Not.Null);
             Assert.That(entityStateMachine.FindProperty("_attackState").objectReferenceValue,
                 Is.SameAs(attackState));
-            Assert.That(new SerializedObject(attackState).FindProperty("_actionProfile").objectReferenceValue,
-                Is.Not.Null);
+            SerializedObject serializedAttackState = new(attackState);
+            Assert.That(serializedAttackState.FindProperty("_actionProfile"), Is.Null);
+            var attackSet = serializedAttackState.FindProperty("_attackSet").objectReferenceValue
+                as PlayerAttackSetConfig;
+            Assert.That(attackSet, Is.Not.Null);
+            Assert.That(attackSet.Slots.Count, Is.EqualTo(3));
+            Assert.That(attackSet.Slots.Select(slot => (int)slot.Profile.ActionId), Is.EqualTo(new[] { 1, 2, 3 }));
+            Assert.That(
+                attackSet.Slots.Select(slot => PlayerAttackSetValidation.GetLabel(slot)),
+                Is.EqualTo(new[] { "Sword", "Spin", "Thrust" }));
             Assert.That(serializedPlayerDebugVisualization.FindProperty("_entityStateMachine").objectReferenceValue,
                 Is.SameAs(movement.GetComponent<PlayerEntityStateMachine>()));
 

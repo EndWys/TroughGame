@@ -4,5 +4,6 @@ namespace ProjectCore.TechnicalPrototype
     {
         Dodge = 0,
         Attack = 1,
+        CycleAttack = 2,
     }
 }

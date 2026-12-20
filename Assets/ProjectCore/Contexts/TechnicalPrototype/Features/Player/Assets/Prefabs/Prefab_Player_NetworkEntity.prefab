@@ -504,7 +504,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 69ea52913b6d379408593153fae21fb4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.PlayerAttackState
-  _actionProfile: {fileID: 11400000, guid: 26371f31fef6ae441ba7da39d945fa6b, type: 2}
+  _attackSet: {fileID: 11400000, guid: 159a583639dd2a34fa9e3309b1352863, type: 2}
 --- !u!114 &5584400328802496421
 MonoBehaviour:
   m_ObjectHideFlags: 0
