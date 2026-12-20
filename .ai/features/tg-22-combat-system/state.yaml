@@ -143,7 +143,7 @@ subtasks:
     architecture: {status: agent_passed, source: 'unity-planner; первая архитектура XL в MS-03, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок); меняет baseline рывка: Preparation 0,25 с перед рывком'}
     implementation: {status: in_progress}
   FEAT-009:
-    architecture: {status: pending}
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
     implementation: {status: pending}
   FEAT-011:
     architecture: {status: pending}
