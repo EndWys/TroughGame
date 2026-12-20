@@ -129,6 +129,10 @@ public static class PlaytestScenario
     {
         if (!await Normalize(pt)) return;
         pt.Signal("norm");
+        // Counting starts before the enemies exist: a chasing enemy may reach the client before the placement below.
+        uint ev0 = ClientP.CombatHitReaction.ReceivedHitId;
+        var series = new List<int> { ClientP.Health };
+        void Rec() { if (ClientP.Health != series[series.Count - 1]) series.Add(ClientP.Health); }
         var list = new List<EnemyNetworkEntityComponent>();
         for (int i = 0; i < 4; i++) { var x = await Spawn(pt, false); if (x == null) return; list.Add(x); }
         string cid = ClientP.EntityId.ToString(), hid = HostP.EntityId.ToString();
@@ -140,9 +144,6 @@ public static class PlaytestScenario
         Vector3 c = ClientP.transform.position;
         Vector3[] spots = { c + away * 0.5f, c + side * 0.5f, c - side * 0.5f, c + away * 0.5f + side * 0.15f };
         for (int i = 0; i < 4; i++) Place(list[i].transform, spots[i]);
-        uint ev0 = ClientP.CombatHitReaction.ReceivedHitId;
-        var series = new List<int> { ClientP.Health };
-        void Rec() { if (ClientP.Health != series[series.Count - 1]) series.Add(ClientP.Health); }
         bool dead = await pt.Until(() => ClientP.IsDead, 90f, Rec);
         await pt.Seconds(0.3f, _ => Rec());
         pt.Check("host.client_player_dead", dead && ClientP.Health == 0, $"hp={ClientP.Health}");
