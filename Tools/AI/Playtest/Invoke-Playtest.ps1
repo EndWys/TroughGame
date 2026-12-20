@@ -100,7 +100,9 @@ $markerPath = Join-Path $outputRoot '.active-run.json'
 function Set-ActiveMarker {
     param([string]$Mode)
     $owner = if ($OwnerPid -gt 0) { $OwnerPid } else { $PID }
-    $marker = [ordered]@{ owner_pid = $owner; mode = $Mode; label = $Label; started_at = (Get-Date).ToUniversalTime().ToString('o') }
+    $ownerProcess = Get-Process -Id $owner -ErrorAction SilentlyContinue
+    $ownerStart = if ($ownerProcess) { $ownerProcess.StartTime.ToUniversalTime().ToString('o') } else { $null }
+    $marker = [ordered]@{ owner_pid = $owner; owner_started = $ownerStart; mode = $Mode; label = $Label; started_at = (Get-Date).ToUniversalTime().ToString('o') }
     Set-Content -LiteralPath $markerPath -Value ($marker | ConvertTo-Json) -Encoding utf8
 }
 
@@ -112,8 +114,15 @@ function Clear-ActiveMarker {
 function Get-ActiveMarker {
     if (-not (Test-Path -LiteralPath $markerPath)) { return $null }
     try { $m = (Get-Content -LiteralPath $markerPath -Raw) | ConvertFrom-Json } catch { return $null }
-    $alive = [bool](Get-Process -Id ([int]$m.owner_pid) -ErrorAction SilentlyContinue)
-    return [pscustomobject]@{ Mode = [string]$m.mode; Label = [string]$m.label; Alive = $alive }
+    # A reused pid is another process: the owner is alive only when its start time is the recorded one.
+    $process = Get-Process -Id ([int]$m.owner_pid) -ErrorAction SilentlyContinue
+    $alive = [bool]$process
+    if ($process -and $m.owner_started) {
+        $recorded = [datetime]::Parse([string]$m.owner_started).ToUniversalTime()
+        $alive = [math]::Abs(($process.StartTime.ToUniversalTime() - $recorded).TotalSeconds) -lt 2
+    }
+    $started = [datetime]::Parse([string]$m.started_at).ToUniversalTime()
+    return [pscustomobject]@{ Mode = [string]$m.mode; Label = [string]$m.label; Alive = $alive; AgeHours = ((Get-Date).ToUniversalTime() - $started).TotalHours }
 }
 
 function Write-PlaytestResult {
@@ -308,9 +317,15 @@ function Invoke-ScenarioCompile {
     param([string]$File, [string]$CombinedPath)
     $harness = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PlaytestHarness.cs') -Raw
     $scenarioText = Get-Content -LiteralPath $File -Raw
+    # The feature's optional baseline (class PlaytestBaseline) sits next to its scenarios and joins every compilation.
+    $baselineFile = Join-Path (Split-Path -Parent $File) '_baseline.cs'
+    $baselineText = ''
+    if ((Test-Path -LiteralPath $baselineFile -PathType Leaf) -and ([System.IO.Path]::GetFileName($File) -ne '_baseline.cs')) {
+        $baselineText = Get-Content -LiteralPath $baselineFile -Raw
+    }
     $usingPattern = '(?m)^\s*using\s+[A-Za-z0-9_.=\s]+;\s*$'
-    $usings = @([regex]::Matches($harness + "`n" + $scenarioText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
-    $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, ''))
+    $usings = @([regex]::Matches($harness + "`n" + $scenarioText + "`n" + $baselineText, $usingPattern) | ForEach-Object { $_.Value.Trim() }) | Sort-Object -Unique
+    $body = ([regex]::Replace($harness, $usingPattern, '')) + "`n" + ([regex]::Replace($scenarioText, $usingPattern, '')) + "`n" + ([regex]::Replace($baselineText, $usingPattern, ''))
     Set-Content -LiteralPath $CombinedPath -Value (($usings -join "`n") + "`n" + $body) -Encoding utf8
 
     # 'script run' --timeout (seconds) bounds the whole command, default 60. The first in-memory compile
@@ -367,10 +382,10 @@ if ($isBatch) {
     }
     # Session steps exit before their own comparison, so the batch compares the project around all of them.
     $batchBefore = Get-ProjectSnapshot
-    $batchStarted = Get-Date
     $budgetStop = $false
     $setupStop = $false
     foreach ($profileName in $profileList) {
+        $batchStarted = Get-Date
         $open = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
         if ($open.Code -ne 0) {
             $cases += [pscustomobject][ordered]@{ scenario = '(session)'; profile = $profileName; status = $(if ($open.Child) { $open.Child.status } else { 'not_completed' }); exit_code = $open.Code
@@ -381,7 +396,6 @@ if ($isBatch) {
         }
         $sessionOpen = $true
         $fresh = $true
-        $retried = @{}
         $budgetEnds = $batchStarted.AddMinutes($MaxBatchMinutes)
         for ($index = 0; $index -lt $scenarioFiles.Count; $index++) {
             $file = $scenarioFiles[$index]
@@ -418,14 +432,12 @@ if ($isBatch) {
                     $setupStop = $true
                     break
                 }
-                if (-not $retried.ContainsKey($caseName)) {
-                    # Probably state left by the previous scenario: this attempt is not a verdict. Fresh session, same case once.
-                    $retried[$caseName] = $true
-                    $entry.status = 'setup_retry'
-                    $cases += $entry
-                    $needRestart = $true
-                    $index--
-                }
+                # Probably state left by the previous scenario: this attempt is not a verdict. Fresh session, same case once;
+                # a second setup_failed then takes the fresh-session branch above, so the retry cannot repeat.
+                $entry.status = 'setup_retry'
+                $cases += $entry
+                $needRestart = $true
+                $index--
             }
             if (-not $needRestart) {
                 $cases += $entry
@@ -503,11 +515,14 @@ if ($Network -and $NetworkProfile -eq 'standard') {
 $state = Get-PlayMode
 if ($null -eq $state) { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'No connected Unity Editor for this project (Pipeline unreachable). Do not start a fallback Editor.' }
 if ($state.Status -eq 'blocked_by_dialog') { Write-PlaytestResult -Status 'editor_unavailable' -ExitCode 4 -Message 'The Editor is blocked by a modal dialog; ask the developer to close it.' }
+# The Editor is in Edit mode: a marker still on disk belongs to a run that already ended.
+if ($Session -in @('Own', 'Open') -and $state.PlayMode -eq 'stopped') { Clear-ActiveMarker }
 # Play Mode left by a run of ours whose owner process is gone (an aborted playtester): stop it here instead of asking
 # the developer. A live owner or a Play Mode with no marker (the developer's own) is never touched.
 if ($Session -in @('Own', 'Open') -and $state.PlayMode -ne 'stopped') {
     $stale = Get-ActiveMarker
-    if ($stale -and -not $stale.Alive) {
+    # Only a recent marker counts: a Play Mode that began long after an interrupted run belongs to the developer.
+    if ($stale -and -not $stale.Alive -and $stale.AgeHours -lt 3) {
         if ($stale.Mode -eq 'network') { [void](Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()) }
         else { [void](Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @()) }
         [void](Wait-EditorReady)

@@ -111,9 +111,9 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   for a re-run of the failed cases.
 - **Baseline.** A feature that can leave the shared state dirty (a dead player, damaged health, leftover enemies)
   adds `.ai/features/<feature>/playtest/_baseline.cs`: `public static class PlaytestBaseline { public static string
-  Problem(Playtest pt) }` returns `null` when the state is the starting one, else a short reason. The playtester
-  passes it with every scenario of that feature; `Invoke-Playtest.ps1` compiles it into the run. No baseline file means
-  only the session itself is checked. The harness runs the check at the end of `pt.StartNetwork()`.
+  Problem(Playtest pt) }` returns `null` when the state is the starting one, else a short reason. The driver
+  compiles the `_baseline.cs` that sits next to a scenario into every run of that scenario (also `-CompileOnly`);
+  the playtester passes nothing. No baseline file means only the session itself is checked. The harness runs the check at the end of `pt.StartNetwork()`.
 - **`setup_failed`.** When the baseline is dirty at the start of a case, the harness ends that case as
   `inconclusive` with `setup_failed`; it is not a product verdict. In a reused session the driver restarts the
   session and runs that case once more (recorded as `setup_retry`). In a session that was just opened it stops the
@@ -121,7 +121,7 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   baseline text; it never counts as `agent_failed` and is never re-run to diagnose it.
 - **Run budget.** Per milestone and profile: at most `2 x <number of agent cases>` calls of `Invoke-Playtest.ps1`
   (compile-only checks and the batch's own child steps are not counted) and `-MaxBatchMinutes` (45 by default)
-  for one batch. The playtester counts its calls and returns the count. When a limit is reached it stops and
+  for one batch of one network profile (the timer restarts for each profile of `standard`). The playtester counts its calls and returns the count. When a limit is reached it stops and
   reports the cases not run, whatever the reason; the coordinator or the developer decides the next step. A batch that
   hits the time limit ends `inconclusive` with the unstarted cases `not_run`.
 - **Network profiles.** `ideal` (no simulation) by default. `standard` (`ideal` and `poor`:
@@ -139,8 +139,9 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   opens the scene if it has no unsaved changes.
 - **Leftover Play Mode.** The driver records its Play Mode owner in `.ai/evidence/playtest/.active-run.json`. When
   a start finds the Editor in Play Mode and the recorded owner process is gone (an interrupted run), the driver
-  stops that Play Mode itself and goes on. Play Mode with a live owner or with no record is the developer's: exit 6
-  as before. An interrupted playtester is not asked about again; the next run recovers.
+  stops that Play Mode itself and goes on. The owner counts as gone when its process ended or was replaced by an
+  unrelated one (start time differs); a record older than 3 hours is ignored, and a record found while the Editor is in
+  Edit mode is deleted. Play Mode with a live owner or with no record is the developer's: exit 6 as before. An interrupted playtester is not asked about again; the next run recovers.
 - **Scenarios.** One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs`
   (bugfix: `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`)
   defining `PlaytestScenario.Run(Playtest pt)` (see `Tools/AI/Playtest/PlaytestHarness.cs`

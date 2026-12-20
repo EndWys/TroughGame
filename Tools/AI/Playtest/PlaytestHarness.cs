@@ -51,7 +51,7 @@ public sealed class Playtest
     private VirtualPad _pad;
     private string _setupProblem;
     private readonly List<MonoBehaviour> _hiddenOverlays = new List<MonoBehaviour>();
-    private readonly List<string> _disabledTools = new List<string>();
+    private readonly Dictionary<string, bool> _toolOriginal = new Dictionary<string, bool>();
 
     public Playtest(string evidenceDirectory, string expectedScene, float timeoutSeconds)
         : this(evidenceDirectory, expectedScene, timeoutSeconds, "solo", "none", null, null) { }
@@ -396,7 +396,16 @@ public sealed class Playtest
         string path = Path.Combine(EvidenceDirectory, name + ".png");
         if (File.Exists(path)) File.Delete(path);
         ScreenCapture.CaptureScreenshot(path);
-        bool saved = await Until(() => File.Exists(path) && new FileInfo(path).Length > 0, Math.Min(TimeoutSeconds, 10f));
+        // The Game view writes the file asynchronously: done when its size is above 0 and has not changed for 0.3 s.
+        long lastLength = -1;
+        float changedAt = Time.realtimeSinceStartup;
+        bool saved = await Until(() =>
+        {
+            if (!File.Exists(path)) return false;
+            long length = new FileInfo(path).Length;
+            if (length != lastLength) { lastLength = length; changedAt = Time.realtimeSinceStartup; return false; }
+            return length > 0 && Time.realtimeSinceStartup - changedAt > 0.3f;
+        }, Math.Min(TimeoutSeconds, 10f));
         if (!saved) { Note($"capture {name}: the Game view did not render a frame"); return null; }
         _frames.Add(Json(Path.GetFileName(path)));
         InputLevelNoteScreen();
@@ -441,11 +450,10 @@ public sealed class Playtest
         object value = Enum.Parse(kindsType, kind);
         if (!(bool)toolsType.GetMethod("IsAllowed").Invoke(tools, new[] { value })) return false;
         bool current = (bool)toolsType.GetMethod("IsEnabled").Invoke(tools, new[] { value });
+        // The state before the first change is what Finish() restores, however often the scenario toggles the tool.
+        if (!_toolOriginal.ContainsKey(kind)) _toolOriginal[kind] = current;
         if (current == enabled) return true;
         toolsType.GetMethod(enabled ? "Enable" : "Disable").Invoke(tools, new[] { value });
-        // Remember what to restore: the tool was in the opposite state before this call.
-        string mark = (enabled ? "off:" : "on:") + kind;
-        if (!_disabledTools.Contains(mark)) _disabledTools.Add(mark);
         return true;
     }
 
@@ -453,7 +461,7 @@ public sealed class Playtest
     {
         foreach (var gui in _hiddenOverlays) if (gui != null) gui.enabled = true;
         _hiddenOverlays.Clear();
-        if (_disabledTools.Count == 0) return;
+        if (_toolOriginal.Count == 0) return;
         try
         {
             var toolsType = AppDomain.CurrentDomain.GetAssemblies()
@@ -461,15 +469,15 @@ public sealed class Playtest
             var kindsType = toolsType?.Assembly.GetType("ProjectCore.Template.DebugToolTypes");
             object tools = toolsType == null ? null : ProjectContext.Instance.Container.TryResolve(toolsType);
             if (tools == null || kindsType == null) return;
-            foreach (string mark in _disabledTools)
+            foreach (var original in _toolOriginal)
             {
-                bool wasOn = mark.StartsWith("on:", StringComparison.Ordinal);
-                object value = Enum.Parse(kindsType, mark.Substring(mark.IndexOf(':') + 1));
-                toolsType.GetMethod(wasOn ? "Enable" : "Disable").Invoke(tools, new[] { value });
+                object value = Enum.Parse(kindsType, original.Key);
+                bool current = (bool)toolsType.GetMethod("IsEnabled").Invoke(tools, new[] { value });
+                if (current != original.Value) toolsType.GetMethod(original.Value ? "Enable" : "Disable").Invoke(tools, new[] { value });
             }
         }
         catch { }
-        _disabledTools.Clear();
+        _toolOriginal.Clear();
     }
 
     // ---------- console ----------
