@@ -172,9 +172,12 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Notion finalization | `notion-finalizer` | notion_finalization |
 | Pull request review | `unity-pr-reviewer` | after the PR is created by git-flow publish |
 
-Subagent model and effort are set in their frontmatter. When the developer asks for
-Opus in this feature (CLAUDE.md), apply it as the per-invocation model of
-`unity-planner` or by the developer switching the session model.
+Subagent model and effort are set in their frontmatter. `unity-planner` runs on Opus by
+standing developer authorization (CLAUDE.md); any other role on Opus needs the developer's
+request, applied as the per-invocation model or by switching the session model. Model
+experiment: `unity-playtester` runs on Haiku; at each milestone's verification and review the
+coordinator records the models and efforts actually used in `state.yaml` (`models`), with the
+playtest call count and the number of cases that needed a re-run, so roles can be compared.
 
 A subagent starts with an empty context: pass the absolute path of the stage
 `SKILL.md`, feature and subtask or milestone IDs, mode, class and the artifact paths it needs; reviewer

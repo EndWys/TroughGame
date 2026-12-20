@@ -49,6 +49,9 @@ public sealed class Playtest
     private int _expectedPlayers;
     private NetworkRunner _startRunner;
     private VirtualPad _pad;
+    private string _setupProblem;
+    private readonly List<MonoBehaviour> _hiddenOverlays = new List<MonoBehaviour>();
+    private readonly Dictionary<string, bool> _toolOriginal = new Dictionary<string, bool>();
 
     public Playtest(string evidenceDirectory, string expectedScene, float timeoutSeconds)
         : this(evidenceDirectory, expectedScene, timeoutSeconds, "solo", "none", null, null) { }
@@ -145,8 +148,7 @@ public sealed class Playtest
             Check("start.network", running == 1, $"role={Role} path={StartPath} runners={running} players={Runner.ActivePlayers.Count()} expected={expectedPlayers} profile={NetworkProfile}");
             if (running != 1) return false;
             _startRunner = Runner;
-            Signal("net.ready." + Role);
-            return await WaitSignal("net.ready." + (IsHost ? "client" : "host"));
+            return await SyncAndRequireBaseline();
         }
         bootstrap.DefaultRoomName = _room;
         if (IsHost)
@@ -181,8 +183,47 @@ public sealed class Playtest
         Check("start.network", ok && runners == 1, $"role={Role} path={StartPath} runners={runners} stage={bootstrap.CurrentStage} players={(Runner != null && Runner.IsRunning ? Runner.ActivePlayers.Count() : 0)} expected={expectedPlayers} profile={NetworkProfile}");
         ok = ok && runners == 1;
         if (ok) _startRunner = Runner;
-        if (ok) { Signal("net.ready." + Role); ok = await WaitSignal("net.ready." + (IsHost ? "client" : "host")); }
-        return ok;
+        return ok && await SyncAndRequireBaseline();
+    }
+
+    // ---------- baseline (state a case may rely on) ----------
+
+    /// Optional feature hook: a class `PlaytestBaseline` with `public static string Problem(Playtest pt)` in the
+    /// feature's `_baseline.cs` (compiled with every scenario). It returns null when the shared game state is the
+    /// one a fresh session starts with (players alive, full health, no leftover enemies), else a short reason.
+    /// Without the class only the session itself is checked.
+    public string BaselineProblem()
+    {
+        var type = typeof(Playtest).Assembly.GetType("PlaytestBaseline");
+        var method = type?.GetMethod("Problem", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Playtest) }, null);
+        if (method == null) return null;
+        try { return (string)method.Invoke(null, new object[] { this }); }
+        catch (Exception e) { return "baseline hook threw " + (e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message; }
+    }
+
+    /// Last step of StartNetwork. Each role checks the baseline in its own view BEFORE the ready handshake, so no
+    /// scenario action (a kill, a hit) can reach the peer while it is still checking, and publishes the result; after the
+    /// handshake both roles read each other's result. A dirty baseline on either side is a setup problem, not a verdict
+    /// about the case: both roles end inconclusive with setup_failed, and the batch driver restarts the session and
+    /// retries the case once.
+    private async Task<bool> SyncAndRequireBaseline()
+    {
+        string peerRole = IsHost ? "client" : "host";
+        string problem = null;
+        bool clean = await Until(() => (problem = BaselineProblem()) == null, Math.Min(TimeoutSeconds, 10f));
+        string own = clean ? "ok" : (problem ?? "baseline not reached");
+        Publish("baseline." + Role, own);
+        Signal("net.ready." + Role);
+        if (!await WaitSignal("net.ready." + peerRole))
+        {
+            // Without a failing check a scenario that returns here would end 'passed' on its earlier start.network check.
+            Check("start.ready", false, $"the {peerRole} did not signal net.ready");
+            return false;
+        }
+        string peer = Read("baseline." + peerRole);
+        if (!clean) { _setupProblem = $"{Role}: {own}"; Check("setup.baseline", false, _setupProblem); return false; }
+        if (peer != null && peer != "ok") { _setupProblem = $"{peerRole}: {peer}"; Check("setup.baseline", false, _setupProblem); return false; }
+        return true;
     }
 
     private bool SceneManagerBusy() => Runner?.SceneManager is NetworkSceneManagerDefault manager && manager.IsBusy;
@@ -357,6 +398,100 @@ public sealed class Playtest
         }
     }
 
+    /// Game view capture to PNG (UI included, so HUD and health bars are visible). Debug overlays are hidden for the
+    /// frame unless hideOverlays is false. Level V evidence: the agent reads the PNG next to the checks that decided
+    /// the same fact. Returns null when the Game view did not render within the timeout.
+    public async Task<string> CaptureScreen(string name, bool hideOverlays = true)
+    {
+        if (hideOverlays) HideDebugOverlays();
+        await NextFrame();
+        string path = Path.Combine(EvidenceDirectory, name + ".png");
+        if (File.Exists(path)) File.Delete(path);
+        ScreenCapture.CaptureScreenshot(path);
+        // The Game view writes the file asynchronously: done when its size is above 0 and has not changed for 0.3 s.
+        long lastLength = -1;
+        float changedAt = Time.realtimeSinceStartup;
+        bool saved = await Until(() =>
+        {
+            if (!File.Exists(path)) return false;
+            long length = new FileInfo(path).Length;
+            if (length != lastLength) { lastLength = length; changedAt = Time.realtimeSinceStartup; return false; }
+            return length > 0 && Time.realtimeSinceStartup - changedAt > 0.3f;
+        }, Math.Min(TimeoutSeconds, 10f));
+        if (!saved) { Note($"capture {name}: the Game view did not render a frame"); return null; }
+        _frames.Add(Json(Path.GetFileName(path)));
+        InputLevelNoteScreen();
+        return path;
+    }
+
+    private bool _screenNoted;
+    private void InputLevelNoteScreen() { if (_screenNoted) return; _screenNoted = true; Note("evidence level V: Game view screenshot"); }
+
+    /// Hides the runtime debug tools (Debug Console, cheats, visualization) and the Fusion start GUI so they do not
+    /// cover the frame. Everything hidden is restored in Finish().
+    public void HideDebugOverlays()
+    {
+        try
+        {
+            var toolsType = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a => a.GetType("ProjectCore.Template.IDebugToolsService", false)).FirstOrDefault(t => t != null);
+            var kindsType = toolsType?.Assembly.GetType("ProjectCore.Template.DebugToolTypes");
+            object tools = toolsType == null ? null : ProjectContext.Instance.Container.TryResolve(toolsType);
+            if (tools != null && kindsType != null)
+                foreach (string kind in new[] { "Console", "Cheats", "Visualization" })
+                    SetDebugTool(tools, toolsType, kindsType, kind, false);
+        }
+        catch (Exception e) { Note("hide debug tools failed: " + e.GetType().Name); }
+        foreach (var gui in Object.FindObjectsByType<FusionBootstrapDebugGUI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            if (gui.enabled) { gui.enabled = false; _hiddenOverlays.Add(gui); }
+    }
+
+    /// Enables or disables one runtime debug tool by name ("Console", "Cheats", "Visualization").
+    public bool SetDebugTool(string kind, bool enabled)
+    {
+        var toolsType = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetType("ProjectCore.Template.IDebugToolsService", false)).FirstOrDefault(t => t != null);
+        var kindsType = toolsType?.Assembly.GetType("ProjectCore.Template.DebugToolTypes");
+        object tools = toolsType == null ? null : ProjectContext.Instance.Container.TryResolve(toolsType);
+        if (tools == null || kindsType == null) { Note($"debug tool {kind}: service not available"); return false; }
+        return SetDebugTool(tools, toolsType, kindsType, kind, enabled);
+    }
+
+    private bool SetDebugTool(object tools, Type toolsType, Type kindsType, string kind, bool enabled)
+    {
+        object value = Enum.Parse(kindsType, kind);
+        if (!(bool)toolsType.GetMethod("IsAllowed").Invoke(tools, new[] { value })) return false;
+        bool current = (bool)toolsType.GetMethod("IsEnabled").Invoke(tools, new[] { value });
+        // The state before the first change is what Finish() restores, however often the scenario toggles the tool.
+        if (!_toolOriginal.ContainsKey(kind)) _toolOriginal[kind] = current;
+        if (current == enabled) return true;
+        toolsType.GetMethod(enabled ? "Enable" : "Disable").Invoke(tools, new[] { value });
+        return true;
+    }
+
+    private void RestoreDebugOverlays()
+    {
+        foreach (var gui in _hiddenOverlays) if (gui != null) gui.enabled = true;
+        _hiddenOverlays.Clear();
+        if (_toolOriginal.Count == 0) return;
+        try
+        {
+            var toolsType = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a => a.GetType("ProjectCore.Template.IDebugToolsService", false)).FirstOrDefault(t => t != null);
+            var kindsType = toolsType?.Assembly.GetType("ProjectCore.Template.DebugToolTypes");
+            object tools = toolsType == null ? null : ProjectContext.Instance.Container.TryResolve(toolsType);
+            if (tools == null || kindsType == null) return;
+            foreach (var original in _toolOriginal)
+            {
+                object value = Enum.Parse(kindsType, original.Key);
+                bool current = (bool)toolsType.GetMethod("IsEnabled").Invoke(tools, new[] { value });
+                if (current != original.Value) toolsType.GetMethod(original.Value ? "Enable" : "Disable").Invoke(tools, new[] { value });
+            }
+        }
+        catch { }
+        _toolOriginal.Clear();
+    }
+
     // ---------- console ----------
 
     /// Error, exception and assert entries of the Editor console, without the Pipeline's own messages.
@@ -395,12 +530,15 @@ public sealed class Playtest
     {
         _pad?.Dispose();
         RestoreNetworkConditions();
+        RestoreDebugOverlays();
         var console = ConsoleErrors();
         // Unity's read-only virtual player logs this from its own asset refresh when it starts; clearing its Library
         // cache does not stop it. Ignored in the client only, and recorded in the notes.
         const string CloneAssetNoise = "Asset Database is set to Read Only, but it has found out-of-date assets.";
         int ignored = IsClient ? console.RemoveAll(m => m.StartsWith(CloneAssetNoise, StringComparison.Ordinal)) : 0;
         if (ignored > 0) Note($"ignored {ignored} console message(s) of the virtual player: {CloneAssetNoise}");
+        if (_setupProblem != null && error == null) error = "setup_failed: " + _setupProblem;
+        string baselineProblem = _startRunner != null ? BaselineProblem() : null;
         string status = error != null ? "inconclusive"
             : _failed > 0 || console.Count > 0 ? "failed"
             : _checks.Count == 0 ? "inconclusive" : "passed";
@@ -409,6 +547,8 @@ public sealed class Playtest
         sb.Append($"\"status\":{Json(status)},\"role\":{Json(Role)},\"network_profile\":{Json(NetworkProfile)},");
         sb.Append($"\"error\":{(error == null ? "null" : Json(error))},");
         sb.Append($"\"session_intact\":{(SessionIntact() ? "true" : "false")},");
+        sb.Append($"\"state_clean\":{(baselineProblem == null ? "true" : "false")},\"baseline_problem\":{Json(baselineProblem)},");
+        sb.Append($"\"setup_failed\":{(_setupProblem != null ? "true" : "false")},");
         sb.Append($"\"input_level\":{Json(InputLevel)},\"start_path\":{Json(StartPath)},");
         sb.Append($"\"checks\":[{string.Join(",", _checks)}],");
         sb.Append($"\"console_errors\":[{string.Join(",", console.Select(Json))}],");
