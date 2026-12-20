@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: review
+stage: verification
 status: in_progress
 current_subtask: FEAT-011
 current_milestone: MS-03
@@ -224,7 +224,19 @@ milestones:
     base_commit: 9c4d0eb
   MS-03:
     subtasks: [FEAT-008, FEAT-009, FEAT-011]
-    review: {status: pending, round: 0}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-03-REV-001: {summary: 'Сетевые сценарии hitstun/выбора атаки/атак врагов не покрыты автотестами (только Solo PlayMode)', severity: P2, decision: close_by_verification, status: open, source: unity-code-reviewer}
+        MS-03-REV-002: {summary: 'EnemyAttackValidation собирает тексты ошибок inline, без *Errors-класса', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-003: {summary: 'CombatHitFeedbackComponent каждый кадр пишет Animator.speed и localPosition даже без эффекта; перекроет клипы FEAT-013', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer; исправить в FEAT-013 при подключении клипов'}
+        MS-03-REV-004: {summary: 'EnemyAttackValidation.CountTicks без защиты от NaN/Infinity', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-005: {summary: 'Debug-отрисовка аллоцирует строки каждый кадр', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-101: {summary: 'ProtectionTimer и таймеры атаки врага реплицируются без клиентского читателя', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-102: {summary: 'Исход одновременных ударов и Dodge в один тик зависит от порядка тиков сущностей (до 1 тика)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-103: {summary: 'SetSelectedAttackIndex проверяет 0..255, не размер набора атак', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 P0–P2, 3 P3'
     verification: {status: pending}
     base_commit: abe673b
   MS-04:
@@ -238,5 +250,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Review MS-03 (unity-code-reviewer и network-проход), затем verification MS-03 (unity-playtester: сетевые CASE по FEAT-008, FEAT-009, FEAT-011 и PlayMode-тесты). Затем MS-04 (FEAT-013, FEAT-015).'
-  authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана; остановка по просьбе разработчика (отключили свет) после FEAT-011.'
+  description: 'Verification MS-03 (unity-playtester): сетевые CASE по FEAT-008, FEAT-009, FEAT-011 (закрывают MS-03-REV-001) и PlayMode-тесты. Затем MS-04 (FEAT-013, FEAT-015).'
+  authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана.'
