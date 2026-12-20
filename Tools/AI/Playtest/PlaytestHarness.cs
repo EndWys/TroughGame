@@ -214,7 +214,12 @@ public sealed class Playtest
         string own = clean ? "ok" : (problem ?? "baseline not reached");
         Publish("baseline." + Role, own);
         Signal("net.ready." + Role);
-        if (!await WaitSignal("net.ready." + peerRole)) return false;
+        if (!await WaitSignal("net.ready." + peerRole))
+        {
+            // Without a failing check a scenario that returns here would end 'passed' on its earlier start.network check.
+            Check("start.ready", false, $"the {peerRole} did not signal net.ready");
+            return false;
+        }
         string peer = Read("baseline." + peerRole);
         if (!clean) { _setupProblem = $"{Role}: {own}"; Check("setup.baseline", false, _setupProblem); return false; }
         if (peer != null && peer != "ok") { _setupProblem = $"{peerRole}: {peer}"; Check("setup.baseline", false, _setupProblem); return false; }

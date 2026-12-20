@@ -140,7 +140,10 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Stalls.** The driver bounds itself: every Unity CLI call is killed after its own `--timeout` plus 120 s (600 s
   without one), and one invocation stops after `-MaxRunMinutes` (15 by default; each batch step is one invocation).
   A stall writes `diagnosis.txt` (Editor status, clone state, signals, last commands, suggested action), stops Play
-  Mode through the normal cleanup and returns status `stalled` (exit 6) with the diagnosis in `message`. The
+  Mode through the normal cleanup (also after a stalled `-Session Attached` step) and returns status `stalled` (exit 6)
+  with the diagnosis in `message`; a killed CLI call writes its diagnosis at once, and once one call was killed the
+  cleanup and diagnosis calls are limited to 45 s each. A stall inside a batch or a `standard` run is `stalled` at the
+  top level too, with the stalled case's message; the cases it kept from starting are listed as `not_run`. The
   playtester does not wait on a quiet run: it starts every command that can take more than 8 minutes (a network
   batch, `-NetworkProfile standard`) with `run_in_background` and takes the result from the completion notice, with no
   polling and no second run meanwhile; a single case runs in the foreground. On `stalled` it does at most one recovery,

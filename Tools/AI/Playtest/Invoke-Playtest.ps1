@@ -105,6 +105,7 @@ $script:cli = $null
 $script:enteredPlayMode = $false
 $script:runStarted = Get-Date
 $script:diagnosing = $false
+$script:hung = $false   # set after the first killed CLI call: cleanup and diagnosis then use short timeouts
 $markerPath = Join-Path $outputRoot '.active-run.json'
 
 function Set-ActiveMarker {
@@ -120,18 +121,29 @@ function Clear-ActiveMarker {
     if (Test-Path -LiteralPath $markerPath) { Remove-Item -LiteralPath $markerPath -Force -ErrorAction SilentlyContinue }
 }
 
+# A JSON date as UTC: Windows PowerShell 5.1 returns the ISO string, PowerShell 7 already a DateTime (parse invariantly).
+function ConvertTo-UtcDate {
+    param([object]$Value)
+    if ($Value -is [datetime]) { return $Value.ToUniversalTime() }
+    return [datetime]::Parse([string]$Value, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
+}
+
 # $null when no run of ours is recorded; otherwise the marker, with Alive telling whether its owner still runs.
 function Get-ActiveMarker {
     if (-not (Test-Path -LiteralPath $markerPath)) { return $null }
     try { $m = (Get-Content -LiteralPath $markerPath -Raw) | ConvertFrom-Json } catch { return $null }
     # A reused pid is another process: the owner is alive only when its start time is the recorded one.
-    $process = Get-Process -Id ([int]$m.owner_pid) -ErrorAction SilentlyContinue
-    $alive = [bool]$process
-    if ($process -and $m.owner_started) {
-        $recorded = [datetime]::Parse([string]$m.owner_started).ToUniversalTime()
-        $alive = [math]::Abs(($process.StartTime.ToUniversalTime() - $recorded).TotalSeconds) -lt 2
+    # A marker that cannot be read counts as no marker.
+    try {
+        $process = Get-Process -Id ([int]$m.owner_pid) -ErrorAction SilentlyContinue
+        $alive = [bool]$process
+        if ($process -and $m.owner_started) {
+            $recorded = ConvertTo-UtcDate $m.owner_started
+            $alive = [math]::Abs(($process.StartTime.ToUniversalTime() - $recorded).TotalSeconds) -lt 2
+        }
+        $started = ConvertTo-UtcDate $m.started_at
     }
-    $started = [datetime]::Parse([string]$m.started_at).ToUniversalTime()
+    catch { return $null }
     return [pscustomobject]@{ Mode = [string]$m.mode; Label = [string]$m.label; Alive = $alive; AgeHours = ((Get-Date).ToUniversalTime() - $started).TotalHours }
 }
 
@@ -226,10 +238,19 @@ function Invoke-Pipeline {
         $declared = 0
         if ([int]::TryParse([string]$all[$timeoutAt + 1], [ref]$declared)) { $cliSeconds = $declared + 120 }
     }
+    # After a CLI call was killed the Editor is probably hung: later calls (diagnosis, cleanup) must not wait for long.
+    if ($script:hung -and $cliSeconds -gt 45) { $cliSeconds = 45 }
     $proc = Invoke-CliProcess -Arguments $all -OutPath $out -ErrPath $err -TimeoutSeconds $cliSeconds
     $code = $proc.ExitCode
     $stdout = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out -Encoding UTF8) } else { @() }
-    if ($proc.TimedOut) { Add-Content -LiteralPath $err -Value "STALLED: CLI command '$Name' exceeded $cliSeconds s (timed out) and was killed." }
+    if ($proc.TimedOut) {
+        $script:hung = $true
+        Add-Content -LiteralPath $err -Value "STALLED: CLI command '$Name' exceeded $cliSeconds s (timed out) and was killed."
+        # The first killed call gets its diagnosis at once (its own calls are bounded by the hung flag).
+        if (-not $script:diagnosing -and -not (Test-Path -LiteralPath (Join-Path $runDirectory 'diagnosis.txt'))) {
+            Add-Content -LiteralPath $err -Value "Diagnosis: $(Get-StallDiagnosis)"
+        }
+    }
     $payload = $null
     try { $payload = ($stdout | Out-String) | ConvertFrom-Json } catch { }
     $stderrText = ''
@@ -250,7 +271,7 @@ function Invoke-Pipeline {
 
 # Instances from 'editor.playmode list_instances' (one JSON object per line or an array).
 function Get-Instances {
-    $list = Invoke-Pipeline -Name 'editor.playmode list_instances' -Arguments @()
+    $list = Invoke-Pipeline -Name 'editor.playmode list_instances' -Arguments @() -CliTimeout 60
     if ($list.ExitCode -ne 0) { return @() }
     try { return @($list.Raw | ConvertFrom-Json) } catch { }
     return @($list.Raw -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } })
@@ -258,7 +279,7 @@ function Get-Instances {
 
 function Get-ClonePlayMode {
     param([string]$Instance)
-    $s = Invoke-Pipeline -Name 'editor status' -Arguments @() -Instance $Instance
+    $s = Invoke-Pipeline -Name 'editor status' -Arguments @() -Instance $Instance -CliTimeout 60
     if ($s.ExitCode -ne 0) { return $null }
     return [string](Get-Prop $s.Payload 'playMode')
 }
@@ -267,6 +288,7 @@ function Get-ClonePlayMode {
 # reloading (the playtest records each poll; `unity status --until-ready` leaves no evidence).
 function Wait-EditorReady {
     param([int]$Seconds = 180)
+    if ($script:hung -and $Seconds -gt 30) { $Seconds = 30 }
     $seq = '{0:D2}' -f ($script:commandRecords.Count + 1)
     $out = Join-Path $logDirectory "$seq-wait-ready.txt"
     $log = New-Object System.Collections.Generic.List[string]
@@ -293,7 +315,7 @@ function Wait-EditorReady {
 }
 
 function Get-PlayMode {
-    $s = Invoke-Pipeline -Name 'editor status' -Arguments @()
+    $s = Invoke-Pipeline -Name 'editor status' -Arguments @() -CliTimeout 60
     if ($s.ExitCode -ne 0) { return $null }
     return [pscustomobject]@{ Status = [string](Get-Prop $s.Payload 'status'); PlayMode = [string](Get-Prop $s.Payload 'playMode') }
 }
@@ -325,7 +347,7 @@ function Get-ProjectSnapshot {
 # $script:playModeStopped stays $false when the stop is not confirmed.
 function Stop-PlayModeSafely {
     if (-not $script:enteredPlayMode) { return }
-    $stop = Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @()
+    $stop = Invoke-Pipeline -Name 'editor.playmode stop' -Arguments @() -CliTimeout 180
     $ready = Wait-EditorReady
     $deadline = (Get-Date).AddSeconds(30)
     $state = $null
@@ -362,10 +384,13 @@ function Get-StallDiagnosis {
             elseif ((Get-Prop $status.Payload 'compiling') -eq $true -or (Get-Prop $status.Payload 'domainReloadInProgress') -eq $true) { $action = 'The Editor is compiling or reloading. Wait until it is ready, then run once more.' }
             else { $action = 'The Editor answers and is idle. The scenario or the session did not progress: read the signals below; run the case once more in a fresh session, and report it if it stalls again.' }
         }
-        foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
-            $mode = Get-ClonePlayMode ([string](Get-Prop $instance 'projectPath'))
-            $lines += "clone: playMode=$mode"
-            if (-not $mode) { $action = 'The virtual player does not answer: run -Session Close, then run the case once more; report it if it stalls again.' }
+        # The clone is addressed through the main Editor's instance list: with an unreachable Editor there is nothing to ask.
+        if ($status.ExitCode -eq 0 -and $null -ne $status.Payload) {
+            foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
+                $mode = Get-ClonePlayMode ([string](Get-Prop $instance 'projectPath'))
+                $lines += "clone: playMode=$mode"
+                if (-not $mode) { $action = 'The virtual player does not answer: run -Session Close, then run the case once more; report it if it stalls again.' }
+            }
         }
         $sync = Join-Path $runDirectory 'sync'
         if (Test-Path -LiteralPath $sync) { $lines += "signals: $((Get-ChildItem -LiteralPath $sync -File | ForEach-Object { $_.Name }) -join ', ')" }
@@ -447,9 +472,17 @@ if ($isBatch) {
     $exe = (Get-Process -Id $PID).Path
     $severity = @{ 7 = 6; 4 = 5; 6 = 4; 1 = 3; 5 = 2; 0 = 1 }
     $worst = 0
-    $profileList = if ($NetworkProfile -eq 'standard') { @('ideal', 'poor') } else { @($NetworkProfile) }
+    $profileList = @(if ($NetworkProfile -eq 'standard') { 'ideal'; 'poor' } else { $NetworkProfile })
     $cases = @()
     $restarts = 0
+    # Scenarios of a profile that a stop left unstarted are listed, never silently dropped.
+    function Add-NotRunCases {
+        param([int]$FromIndex, [string]$ProfileName, [string]$Reason)
+        for ($rest = $FromIndex; $rest -lt $scenarioFiles.Count; $rest++) {
+            $script:cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $ProfileName; status = 'not_run'; exit_code = 5
+                message = $Reason; evidence_directory = $null }
+        }
+    }
     function Invoke-Child {
         param([string]$File, [string]$ChildLabel, [string]$Profile, [string]$SessionMode)
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $Profile,
@@ -464,9 +497,10 @@ if ($isBatch) {
     }
     # Session steps exit before their own comparison, so the batch compares the project around all of them.
     $batchBefore = Get-ProjectSnapshot
-    $budgetStop = $false
     $setupStop = $false
+    $lastProfileIndex = -1
     foreach ($profileName in $profileList) {
+        $lastProfileIndex++
         $batchStarted = Get-Date
         $open = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
         if ($open.Code -ne 0) {
@@ -483,12 +517,9 @@ if ($isBatch) {
             $file = $scenarioFiles[$index]
             $caseName = [System.IO.Path]::GetFileNameWithoutExtension($file)
             if ((Get-Date) -gt $budgetEnds) {
-                for ($rest = $index; $rest -lt $scenarioFiles.Count; $rest++) {
-                    $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $profileName; status = 'not_run'; exit_code = 5
-                        message = "batch budget of $MaxBatchMinutes min exhausted"; evidence_directory = $null }
-                }
+                # The time budget is per profile: the next profile starts with a fresh timer.
+                Add-NotRunCases -FromIndex $index -ProfileName $profileName -Reason "batch budget of $MaxBatchMinutes min exhausted for this profile"
                 if ($severity[5] -gt $severity[$worst]) { $worst = 5 }
-                $budgetStop = $true
                 break
             }
             $run = Invoke-Child -File $file -ChildLabel "$Label/$caseName/$profileName" -Profile $profileName -SessionMode 'Attached'
@@ -502,15 +533,17 @@ if ($isBatch) {
             if ($entry.status -eq 'stalled') {
                 $cases += $entry
                 if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
-                for ($rest = $index + 1; $rest -lt $scenarioFiles.Count; $rest++) {
-                    $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $profileName; status = 'not_run'; exit_code = 5
-                        message = "$caseName stalled; batch stopped"; evidence_directory = $null }
-                }
+                Add-NotRunCases -FromIndex ($index + 1) -ProfileName $profileName -Reason "$caseName stalled; batch stopped"
                 $setupStop = $true
                 break
             }
             # A changed project or a missing Editor makes the remaining scenarios meaningless.
-            if ($run.Code -eq 7 -or $run.Code -eq 4) { $cases += $entry; if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }; break }
+            if ($run.Code -eq 7 -or $run.Code -eq 4) {
+                $cases += $entry
+                if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
+                Add-NotRunCases -FromIndex ($index + 1) -ProfileName $profileName -Reason "$caseName ended with exit code $($run.Code); batch stopped"
+                break
+            }
             $needRestart = $false
             if ($setupFailed) {
                 if ($fresh) {
@@ -518,10 +551,7 @@ if ($isBatch) {
                     $entry.status = 'setup_failed'
                     $cases += $entry
                     if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
-                    for ($rest = $index + 1; $rest -lt $scenarioFiles.Count; $rest++) {
-                        $cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $profileName; status = 'not_run'; exit_code = 5
-                            message = "setup_failed in a fresh session ($caseName); batch stopped"; evidence_directory = $null }
-                    }
+                    Add-NotRunCases -FromIndex ($index + 1) -ProfileName $profileName -Reason "setup_failed in a fresh session ($caseName); batch stopped"
                     $setupStop = $true
                     break
                 }
@@ -565,7 +595,13 @@ if ($isBatch) {
             if ($severity[$close.Code] -gt $severity[$worst]) { $worst = $close.Code }
             break
         }
-        if ($worst -eq 7 -or $worst -eq 4 -or $budgetStop -or $setupStop) { break }
+        if ($worst -eq 7 -or $worst -eq 4 -or $setupStop) { break }
+    }
+    # Profiles a stop kept from starting (standard = ideal, then poor) are listed as not_run.
+    for ($skipped = $lastProfileIndex + 1; $skipped -lt $profileList.Count; $skipped++) {
+        $cases += [pscustomobject][ordered]@{ scenario = '(all)'; profile = $profileList[$skipped]; status = 'not_run'; exit_code = 5
+            message = "profile not started: the batch stopped in $($profileList[$lastProfileIndex])"; evidence_directory = $null }
+        if ($severity[5] -gt $severity[$worst]) { $worst = 5 }
     }
     $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
     $summary = ($cases | ForEach-Object { "$($_.scenario)@$($_.profile)=$($_.status)" }) -join ', '
@@ -573,7 +609,11 @@ if ($isBatch) {
     $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
     $projectCheck = [ordered]@{ unchanged = ($batchBefore -eq $batchAfter -and -not $strayAssets); before = $batchBefore; after = $batchAfter; stray_assets_ai = $strayAssets }
     if (-not $projectCheck.unchanged) { $worst = 7 }
-    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary.$(if (-not $projectCheck.unchanged) { ' Assets/, ProjectSettings/ or Packages/ changed during the batch; review before continuing.' })" -Scenario ([pscustomobject]@{ cases = $cases }) -Project $projectCheck
+    # A stall inside the batch is reported as stalled at the top level, with that case's diagnosis in the message.
+    $stalledCase = @($cases | Where-Object { $_.status -eq 'stalled' }) | Select-Object -First 1
+    $batchStatus = if ($stalledCase -and $worst -eq 6) { 'stalled' } else { $names[$worst] }
+    $stalledText = if ($stalledCase) { " Stalled: $($stalledCase.scenario)@$($stalledCase.profile): $($stalledCase.message)" } else { '' }
+    Write-PlaytestResult -Status $batchStatus -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary.$stalledText$(if (-not $projectCheck.unchanged) { ' Assets/, ProjectSettings/ or Packages/ changed during the batch; review before continuing.' })" -Scenario ([pscustomobject]@{ cases = $cases }) -Project $projectCheck
 }
 
 # -NetworkProfile standard: one child run per standard profile (each its own MPPM start), one combined verdict.
@@ -585,7 +625,7 @@ if ($Network -and $NetworkProfile -eq 'standard') {
     foreach ($profileName in @('ideal', 'poor')) {
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Network', '-NetworkProfile', $profileName,
             '-Scenario', $scenarioPath, '-Scene', $Scene, '-Label', "$Label/$profileName", '-OutputDirectory', $outputRoot,
-            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot)
+            '-TimeoutSeconds', [string]$TimeoutSeconds, '-MppmScenario', $MppmScenario, '-ProjectRoot', $projectRoot, '-MaxRunMinutes', [string]$MaxRunMinutes)
         if ($UnityCliPath) { $childArgs += @('-UnityCliPath', $UnityCliPath) }
         $text = & $exe @childArgs | Out-String
         $code = $LASTEXITCODE
@@ -602,7 +642,10 @@ if ($Network -and $NetworkProfile -eq 'standard') {
     }
     $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
     $summary = ($profiles | ForEach-Object { "$($_.profile)=$($_.status)" }) -join ', '
-    Write-PlaytestResult -Status $names[$worst] -ExitCode $worst -Message "Standard network profiles: $summary." -Scenario ([pscustomobject]@{ profiles = $profiles })
+    $stalledProfile = @($profiles | Where-Object { $_.status -eq 'stalled' }) | Select-Object -First 1
+    $resultStatus = if ($stalledProfile -and $worst -eq 6) { 'stalled' } else { $names[$worst] }
+    $stalledText = if ($stalledProfile) { " Stalled in $($stalledProfile.profile): $($stalledProfile.message)" } else { '' }
+    Write-PlaytestResult -Status $resultStatus -ExitCode $worst -Message "Standard network profiles: $summary.$stalledText" -Scenario ([pscustomobject]@{ profiles = $profiles })
 }
 
 $state = Get-PlayMode
@@ -660,7 +703,7 @@ if ($Network) {
     if ($clonePlayers.Count -lt 1) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario $MppmScenario declares no virtual player (clone)." }
 
     if ($Session -eq 'Close') {
-        $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()
+        $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @() -CliTimeout 180
         $ready = Wait-EditorReady
         $deadline = (Get-Date).AddSeconds(60)
         do {
@@ -770,8 +813,10 @@ if ($Network) {
         # Stop the whole MPPM scenario and confirm both Editors are back in Edit mode (an Open or Attached session
         # stays up for the next scenario of the batch, except when this step failed before the session was usable).
         if ($keepSession -and $message -and -not $sessionOpened -and $Session -eq 'Open') { $script:enteredPlayMode = $true }
+        # A stalled Attached step stops the session too (its batch continues only through a fresh Open).
+        if ($Session -eq 'Attached' -and $message -match 'STALLED:') { $script:enteredPlayMode = $true }
         if ($script:enteredPlayMode) {
-            $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @()
+            $stop = Invoke-Pipeline -Name 'editor.playmode stop_scenario' -Arguments @() -CliTimeout 180
             $ready = Wait-EditorReady
             $deadline = (Get-Date).AddSeconds(60)
             do {
@@ -824,8 +869,13 @@ if ($Network) {
 }
 
 [void](Invoke-Pipeline -Name 'console clear' -Arguments @())
-$play = Invoke-Pipeline -Name 'editor.playmode start' -Arguments @()
-if ($play.ExitCode -ne 0) { Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message 'The Editor did not enter play mode.' }
+$play = Invoke-Pipeline -Name 'editor.playmode start' -Arguments @() -CliTimeout 300
+if ($play.ExitCode -ne 0) {
+    # A failed or killed start may still have entered Play Mode: stop it before reporting.
+    $script:enteredPlayMode = $true
+    Stop-PlayModeSafely
+    Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message ("The Editor did not enter play mode: $($play.Error)").Trim()
+}
 $script:enteredPlayMode = $true
 Set-ActiveMarker -Mode 'single'
 $script:playModeStopped = $false
