@@ -22,6 +22,9 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private TransformMovementBodyComponent _movementBody;
         [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
 
+        private CombatHurtboxComponent _hurtbox;
+        private CombatHitProbeComponent _hitProbe;
+
         public void DrawDebug(DebugVisualizationContextAdapter context)
         {
             if (_playerNetworkEntity == null || _inputSource == null || _movementBody == null)
@@ -34,7 +37,34 @@ namespace ProjectCore.TechnicalPrototype
             DrawMovement(context, bodyPosition);
             DrawInput(context, bodyPosition);
             DrawNetwork(context);
+            DrawCombatShapes(context);
             DrawWorldLabels(context, bodyPosition);
+        }
+
+        private void DrawCombatShapes(DebugVisualizationContextAdapter context)
+        {
+            if (_hurtbox == null) _hurtbox = GetComponentInParent<CombatHurtboxComponent>();
+            if (_hitProbe == null) _hitProbe = GetComponentInParent<CombatHitProbeComponent>();
+            if (_hurtbox == null || !_hurtbox.IsComponentAvailable)
+            {
+                return;
+            }
+
+            float z = transform.position.z;
+            CombatShapeDebugUtility.Draw(
+                context, _hurtbox.WorldShape, z, CombatShapeDebugUtility.HurtboxChannel);
+
+            if (_hitProbe == null)
+            {
+                return;
+            }
+
+            context.Value(CombatShapeDebugUtility.HitboxChannel, "Hit Count", _hitProbe.HitCount);
+            if (_hitProbe.HasHitbox)
+            {
+                CombatShapeDebugUtility.Draw(
+                    context, _hitProbe.LastHitbox, z, CombatShapeDebugUtility.HitboxChannel);
+            }
         }
 
         private void DrawState(DebugVisualizationContextAdapter context, Vector3 bodyPosition)

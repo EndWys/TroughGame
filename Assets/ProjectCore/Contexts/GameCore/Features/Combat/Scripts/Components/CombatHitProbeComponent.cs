@@ -33,6 +33,11 @@ namespace ProjectCore.GameCore
         /// <summary>Number of targets damaged by the latest execution (Host only).</summary>
         public int HitCount => _hitTargets.Count;
 
+        /// <summary>Hitbox of the latest Active tick (Host only, for debug drawing).</summary>
+        public bool HasHitbox { get; private set; }
+
+        public CombatShapeData LastHitbox { get; private set; }
+
         protected override void OnInitialize()
         {
             if (_attack == null || _action == null || _health == null || _registry == null)
@@ -44,7 +49,11 @@ namespace ProjectCore.GameCore
             NetworkBehaviour parent = ParentNetworkBehaviour;
             // The ledger is plain Host state: only the State Authority uses it and it never resimulates.
             if (!parent.Runner.IsServer || !parent.HasStateAuthority || !parent.Runner.IsForward) return;
-            if (_health.IsDead || !_attack.TryGetActiveAttack(out CombatActionProfileConfig profile)) return;
+            if (_health.IsDead || !_attack.TryGetActiveAttack(out CombatActionProfileConfig profile))
+            {
+                HasHitbox = false;
+                return;
+            }
 
             CombatActionStateModel action = _action.CombatAction;
             if (action.ExecutionId != _ledgerExecutionId)
@@ -55,6 +64,8 @@ namespace ProjectCore.GameCore
 
             CombatShapeData shape = CombatGeometryUtility.CreateWorldShape(
                 profile.Hitbox, parent.transform.position, action.Direction);
+            LastHitbox = shape;
+            HasHitbox = true;
             _registry.FillOverlapping(_health.Team, shape, _candidates);
 
             byte damage = (byte)profile.Damage;
@@ -71,6 +82,7 @@ namespace ProjectCore.GameCore
             _candidates.Clear();
             _hitTargets.Clear();
             _ledgerExecutionId = 0;
+            HasHitbox = false;
         }
     }
 }

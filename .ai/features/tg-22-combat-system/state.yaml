@@ -125,13 +125,19 @@ subtasks:
       - {name: 'Host+Client N1-N3', status: not_run, source: 'сетевая проверка — на verification MS-02; сценарии ещё не написаны'}
   FEAT-006:
     base_commit: 0efbb94
+    commit: 8c1c5fe
+    commit_step6: pending
     architecture: {status: agent_passed, source: 'unity-planner'}
-    implementation: {status: in_progress, source: 'код шагов 1–5 закоммичен; шаг 6 не закончен'}
+    implementation: {status: complete, source: 'шаг 6: отрисовка hurtbox/hitbox/HitCount и PlayMode CombatDamagePlayModeTests; сетевые сценарии N1–N5 пишет playtester на verification MS-02'}
     checks:
       - {name: 'validate-unity Compile и EditMode', status: passed, source: 'отчёт implementer: 636/636'}
       - {name: 'PlayMode (существующие тесты)', status: passed, source: 'координатор: 277/278; единственный провал — сторонний Zenject.Tests.TestSceneContextEvents.TestScene'}
       - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors'}
-      - {name: 'PlayMode на урон и смерть; EditMode на однократный урон, отклонённый урон, выбор цели и состав prefab; отрисовка hitbox/hurtbox', status: not_run, source: 'ещё не написаны'}
+      - {name: 'validate-unity EditMode', status: passed, source: 'координатор: 636/636 после шага 6'}
+      - {name: 'PlayMode CombatDamagePlayModeTests (AC-004, AC-005, AC-006, AC-012)', status: passed, source: 'координатор: 4/4'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'Validate-Architecture Strict после шага 6', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'Host+Client N1-N5', status: not_run, source: 'сетевая проверка — на verification MS-02'}
   FEAT-008:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -180,5 +186,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Дописать шаг 6 FEAT-006 (тесты из checks, отрисовка hitbox/hurtbox/HitCount, сценарии N1–N5), затем review и verification MS-02.'
+  description: 'Review MS-02 (unity-code-reviewer, затем network-проход), затем verification MS-02 (unity-playtester).'
   authorization: 'Ответ разработчика 16.12.2026: «Начинай сейчас»; mode automatic. Остановка: недельный лимит израсходован на 99 %.'
