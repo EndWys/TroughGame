@@ -163,8 +163,9 @@ subtasks:
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
       - {name: 'Host+Client N1-N5 (выбор атаки у каждого игрока, разные атаки на пирах, нажатие во время атаки, выбор и Attack в одном кадре, поздний вход)', status: not_run, source: 'на verification MS-03'}
   FEAT-011:
-    architecture: {status: pending}
-    implementation: {status: pending}
+    base_commit: 62628f5
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
+    implementation: {status: in_progress}
   FEAT-013:
     architecture: {status: pending}
     implementation: {status: pending}
