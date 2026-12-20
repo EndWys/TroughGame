@@ -148,9 +148,7 @@ public sealed class Playtest
             Check("start.network", running == 1, $"role={Role} path={StartPath} runners={running} players={Runner.ActivePlayers.Count()} expected={expectedPlayers} profile={NetworkProfile}");
             if (running != 1) return false;
             _startRunner = Runner;
-            Signal("net.ready." + Role);
-            if (!await WaitSignal("net.ready." + (IsHost ? "client" : "host"))) return false;
-            return await RequireBaseline();
+            return await SyncAndRequireBaseline();
         }
         bootstrap.DefaultRoomName = _room;
         if (IsHost)
@@ -185,8 +183,7 @@ public sealed class Playtest
         Check("start.network", ok && runners == 1, $"role={Role} path={StartPath} runners={runners} stage={bootstrap.CurrentStage} players={(Runner != null && Runner.IsRunning ? Runner.ActivePlayers.Count() : 0)} expected={expectedPlayers} profile={NetworkProfile}");
         ok = ok && runners == 1;
         if (ok) _startRunner = Runner;
-        if (ok) { Signal("net.ready." + Role); ok = await WaitSignal("net.ready." + (IsHost ? "client" : "host")); }
-        return ok && await RequireBaseline();
+        return ok && await SyncAndRequireBaseline();
     }
 
     // ---------- baseline (state a case may rely on) ----------
@@ -204,14 +201,24 @@ public sealed class Playtest
         catch (Exception e) { return "baseline hook threw " + (e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message; }
     }
 
-    /// Runs at the end of StartNetwork. A dirty baseline here is a setup problem, not a verdict about the case:
-    /// the result becomes inconclusive with setup_failed, and the batch driver restarts the session and retries once.
-    private async Task<bool> RequireBaseline()
+    /// Last step of StartNetwork. Each role checks the baseline in its own view BEFORE the ready handshake, so no
+    /// scenario action (a kill, a hit) can reach the peer while it is still checking, and publishes the result; after the
+    /// handshake both roles read each other's result. A dirty baseline on either side is a setup problem, not a verdict
+    /// about the case: both roles end inconclusive with setup_failed, and the batch driver restarts the session and
+    /// retries the case once.
+    private async Task<bool> SyncAndRequireBaseline()
     {
+        string peerRole = IsHost ? "client" : "host";
         string problem = null;
         bool clean = await Until(() => (problem = BaselineProblem()) == null, Math.Min(TimeoutSeconds, 10f));
-        if (!clean) { _setupProblem = problem; Check("setup.baseline", false, problem ?? "baseline not reached"); }
-        return clean;
+        string own = clean ? "ok" : (problem ?? "baseline not reached");
+        Publish("baseline." + Role, own);
+        Signal("net.ready." + Role);
+        if (!await WaitSignal("net.ready." + peerRole)) return false;
+        string peer = Read("baseline." + peerRole);
+        if (!clean) { _setupProblem = $"{Role}: {own}"; Check("setup.baseline", false, _setupProblem); return false; }
+        if (peer != null && peer != "ok") { _setupProblem = $"{peerRole}: {peer}"; Check("setup.baseline", false, _setupProblem); return false; }
+        return true;
     }
 
     private bool SceneManagerBusy() => Runner?.SceneManager is NetworkSceneManagerDefault manager && manager.IsBusy;
