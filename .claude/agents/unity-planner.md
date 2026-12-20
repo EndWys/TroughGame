@@ -1,7 +1,7 @@
 ---
 name: unity-planner
 description: Planning and architecture worker for TroughGame features of class L/XL. Use at the planning stage and at each subtask's architecture stage of unity-feature-development-v2 when the coordinator delegates them; writes only feature-plan.md or the subtask's architecture.md.
-model: sonnet
+model: opus
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools: Agent, NotebookEdit

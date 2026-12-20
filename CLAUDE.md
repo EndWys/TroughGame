@@ -35,3 +35,4 @@ do not duplicate rules from `AGENTS.md`, skills or `docs/` here.
   `.ai/features/<feature>/state.yaml` (or `.ai/bugs/<bug>/`) and the `SKILL.md` of the
   current stage before continuing.
 - Use Opus-class models and high reasoning effort only when the developer asks for them.
+  Standing authorization: `unity-planner` runs on Opus (planning and architecture documents only).

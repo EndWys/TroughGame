@@ -1,5 +1,27 @@
 # Workflow Version History
 
+## Playtest Reliability: State-Based Restart, Run Budget, Screenshots — 2026-12-21
+
+- A network batch no longer reuses one session blindly. After each scenario the driver reads `session_intact`
+  and `state_clean` (the feature's optional `_baseline.cs`, class `PlaytestBaseline`) and gives the next scenario a
+  fresh MPPM session when either is false. No case needs a "destructive" label.
+- `setup_failed`: a dirty baseline at the start of a case is not a verdict. In a reused session the case runs once
+  more in a fresh one (`setup_retry`); in a fresh session the batch stops and the rest are `not_run`.
+- Run budget: `-MaxBatchMinutes` (default 45) per batch and at most 2 playtest calls per agent case per
+  milestone and profile; at a limit the playtester stops and reports.
+- Stalls: every Unity CLI call is a child process killed after its timeout; `-MaxRunMinutes` (15) caps one
+  invocation; a stall writes `diagnosis.txt`, stops Play Mode and ends as `stalled` with a suggested action. The
+  playtester runs long commands in the background and does one recovery from the diagnosis, then reports.
+- Leftover Play Mode of an interrupted run is stopped by the next driver start (owner marker
+  `.ai/evidence/playtest/.active-run.json`); the developer is no longer asked.
+- Harness: `pt.CaptureScreen` (Game view with UI), `pt.HideDebugOverlays`, `pt.SetDebugTool`; evidence level V lets
+  the agent close plain visible-fact cases from a screenshot plus the state check. The developer keeps feel,
+  whether a visual looks right, audio and balance.
+- Models: `unity-planner` on Opus (standing authorization); experiment: `unity-playtester` on Haiku; models
+  and playtest call counts are recorded per milestone in `state.yaml` (`models`).
+- Reason: in combat MS-03 one shared session ran 16 network cases after a case that killed the client player;
+  every later case failed in its own setup, and the loop ran about 1.5 hours.
+
 ## Cheaper Implementer, No Repeated Checks — 2026-12-16
 
 - `unity-implementer` gets only `Read, Grep, Glob, Bash, Write, Edit`.
