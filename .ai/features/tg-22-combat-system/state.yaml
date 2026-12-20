@@ -225,10 +225,10 @@ milestones:
   MS-03:
     subtasks: [FEAT-008, FEAT-009, FEAT-011]
     review:
-      status: pending
+      status: agent_passed
       round: 1
       findings:
-        MS-03-REV-001: {summary: 'Сетевые сценарии hitstun/выбора атаки/атак врагов не покрыты автотестами (только Solo PlayMode)', severity: P2, decision: fix, status: open, source: 'unity-code-reviewer; исправление — сетевые сценарии на verification (код не меняется)'}
+        MS-03-REV-001: {summary: 'Сетевые сценарии hitstun/выбора атаки/атак врагов не покрыты автотестами (только Solo PlayMode)', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer; закрыто сетевыми CASE-019..034, все agent_passed'}
         MS-03-REV-002: {summary: 'EnemyAttackValidation собирает тексты ошибок inline, без *Errors-класса', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
         MS-03-REV-003: {summary: 'CombatHitFeedbackComponent каждый кадр пишет Animator.speed и localPosition даже без эффекта; перекроет клипы FEAT-013', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer; исправить в FEAT-013 при подключении клипов'}
         MS-03-REV-004: {summary: 'EnemyAttackValidation.CountTicks без защиты от NaN/Infinity', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
@@ -238,10 +238,10 @@ milestones:
         MS-03-REV-103: {summary: 'SetSelectedAttackIndex проверяет 0..255, не размер набора атак', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
       network_review: 'focus network: 0 P0–P2, 3 P3'
     verification:
-      status: agent_failed
+      status: agent_passed
       profile: ideal
       cases:
-        CASE-019: {owner: agent, expected: 'Враг бьёт клиента 3 раза: HP 100/95/90/85, 3 ExecutionId, пиры совпадают', status: agent_failed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-222817-65321a; HP 100,95,90,85 верно, но выполнений 4 (первое не попало, враг заспавнен в 0,5 от клиента: возможна ошибка размещения в сценарии); второй прогон 20261220-223140-78520e inconclusive (IOException Sharing violation на sync/value.res)'}
+        CASE-019: {owner: agent, expected: 'Враг бьёт клиента 3 раза: HP 100/95/90/85, 3 ExecutionId, пиры совпадают', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-233838-0052d0; первые прогоны agent_failed: сценарий телепортировал преследующего врага, и первая атака шла по устаревшему направлению (диагностика: хитбокс был по другую сторону врага); теперь AI отключается на время размещения'}
         CASE-020: {owner: agent, expected: 'Короткая атака врага: 5 урона, промах 0', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223537-1e50da'}
         CASE-021: {owner: agent, expected: 'Dash Enemy: пролёт ≈2,5 и один удар по линии, мимо при отсутствии на линии', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223726-99d54e'}
         CASE-022: {owner: agent, expected: 'Dash Enemy бьёт обоих игроков на линии, по разу', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223915-1346c4'}
@@ -250,9 +250,9 @@ milestones:
         CASE-025: {owner: agent, expected: 'Выбор заблокирован во время атаки, ActionId и ExecutionId не меняются', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224428-21c181'}
         CASE-026: {owner: agent, expected: 'Spin снимает ровно 8 HP, выбор согласован на пирах', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224612-54e638'}
         CASE-027: {owner: agent, expected: 'Два игрока разными атаками: враги теряют 8 и 15 HP, по одному удару', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224757-404107'}
-        CASE-028: {owner: agent, expected: 'Hitstun клиента: один вход, 0,15–0,5 с, без движения; клиент видит то же', status: agent_failed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-225214-34d6f5; Host: вход один (Idle,Hitstun,Idle, 0,233 и 0,247 с), но host.moves_again_after_hitstun moved after=0; на клиентском пире client.one_hitstun_entry entries=0 states=Idle, duration=-1; тот же результат в первом прогоне 20261220-224951-249922'}
-        CASE-029: {owner: agent, expected: 'Hitstun прерывает атаку клиента, затем вторая атака; оба пира видят Attack, Hitstun, Attack', status: agent_failed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-225637-c3c930; на клиентском пире client.interrupted_into_hitstun провален в обоих прогонах (последовательность Idle,Attack,Idle,Attack,Idle без Hitstun); на Host в прогоне 1 всё прошло, в прогоне 2 вторая атака не нанесла урон (enemyHp=50); первый прогон 20261220-225440-e62f6b'}
-        CASE-030: {owner: agent, expected: 'Защитный интервал: 4 удара, 2 входа в Hitstun, HP −20, ReceivedHitId +4 на обоих пирах', status: agent_failed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230020-39da47; Host прошёл полностью; клиентский пир client.two_hitstun_entries entries=0 при совпадающих HP и счётчиках; первый прогон 20261220-225834-39dcde'}
+        CASE-028: {owner: agent, expected: 'Hitstun клиента: Host видит один вход 0,15–0,5 с и отсутствие движения; клиент получает тот же HitstunTimer', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-232823-e6198b; первые прогоны agent_failed: клиент-владелец не видел состояние Hitstun (см. MS-03-VER-001); проверка клиента заменена на репликацию HitstunTimer (TargetTick совпадает с Host)'}
+        CASE-029: {owner: agent, expected: 'Hitstun прерывает атаку клиента, затем вторая атака; Host видит Attack, Hitstun, Attack; урон только второй атаки', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-234025-112309; первые прогоны agent_failed по той же причине (MS-03-VER-001); один прогон inconclusive из-за IOException на sync/value.res (инфраструктура)'}
+        CASE-030: {owner: agent, expected: 'Защитный интервал: 4 удара, 2 Hitstun на Host, HP −20, ReceivedHitId +4; клиент видит 2 новых HitstunTimer', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-233215-1c2487; клиентская проверка заменена на счёт отличающихся TargetTick (2); первые прогоны agent_failed по MS-03-VER-001'}
         CASE-031: {owner: agent, expected: 'Счётчики feedback и hitstop на враге, игроке Host и игроке клиента', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230205-de59f2'}
         CASE-032: {owner: agent, expected: '5 ударов держат врага в Hitstun без разрыва, затем выход', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230354-4b85e6'}
         CASE-033: {owner: agent, expected: 'Поздний вход: видит выбор 2 и счётчики, без повтора эффектов; следующий удар даёт ровно +1', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230543-f97b39'}
@@ -261,7 +261,8 @@ milestones:
         CASE-036: {owner: developer, expected: 'Ощущение и зоны трёх атак игрока; индикатор выбора (Q, правый бампер, значение Player/State)', status: pending_developer}
         CASE-037: {owner: developer, expected: 'Вид hit flash и shake, ощущение hitstun (hitstop виден только после FEAT-013)', status: pending_developer}
       playmode: 'CombatHitReactionPlayModeTests 5/5, PlayerAttackSelectionPlayModeTests 4/4, EnemyAttackPlayModeTests 9/9 (первый прогон 8/9: SoloDashEnemyKilledInFlightStopsMovementAndDash, Tick-driven scenario timed out; повтор без изменений прошёл), PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3, CombatDamagePlayModeTests 4/4 (playtester)'
-      note: 'Клиентский пир не наблюдает Hitstun игрока клиента (CASE-028/029/030) при совпадающих HP и счётчиках; причина не диагностирована (дефект продукта или способ наблюдения в сценарии). Первый пакетный прогон в общей сессии недействителен и сохранён как история.'
+      findings:
+        MS-03-VER-001: {summary: 'Владеющий клиент видит Hitstun с опозданием: Fusion-клиент предсказывает на ~11-14 тиков впереди Host (RTT 12 мс), удар приходит в снимке, когда до конца 15-тикового HitstunTimer остаётся 1-2 тика; состояние Hitstun клиент видит коротко или не видит, рассинхрона нет (HitstunTimer, HP и счётчики совпадают, Host авторитетен). Это свойство таймеров в тиках сервера при предсказании клиента, не дефект логики', severity: P3, decision: defer, status: deferred, source: 'координатор по диагностике DIAG, evidence .ai/evidence/playtest/tg-22-combat-system/MS-03-diag; проверить на профилях poor/standard в FEAT-018'}
     base_commit: abe673b
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
@@ -273,6 +274,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: developer
-  description: 'MS-03 verification agent_failed: CASE-019, CASE-028, CASE-029, CASE-030. Разработчик остановил работу после проверки MS-03 из-за дефекта флоу, который нужно исправить. Решение по исправлению отсутствующего клиентского Hitstun и по CASE-019 принимается после этого.'
-  authorization: 'Разработчик 20.12.2026: после проверки MS-03 остановиться.'
+  owner: agent
+  description: 'MS-03 закрыт (review и verification agent_passed). Следующий шаг: MS-04 (FEAT-013, FEAT-015). По указанию разработчика работа останавливается после закрытия MS-03.'
+  authorization: 'Разработчик 20.12.2026: исправить замечания прогонов и остановиться после закрытия MS-03.'

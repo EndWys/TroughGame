@@ -134,12 +134,17 @@ public static class PlaytestScenario
         pt.Signal("norm");
         var e = await Spawn(pt, false);
         if (e == null) return;
+        // Teleporting a chasing enemy next to the target makes its first attack use the pre-teleport move direction (a scenario artifact, not game play):
+        // keep the AI disabled while placing, then let it select the target from the settled position.
+        e.ChangeState(EnemyBehaviourStateType.Disabled);
         string cid = ClientP.EntityId.ToString();
         pt.Publish("enemy", e.EntityId.ToString());
         if (!await pt.WaitSignal("watching")) { pt.Check("host.client_watching", false); return; }
         Vector3 away = ClientP.transform.position - HostP.transform.position;
         away = away.sqrMagnitude < 0.01f ? Vector3.right : away.normalized;
         Place(e.transform, ClientP.transform.position + away * 0.5f);
+        await pt.Seconds(0.3f);
+        e.ChangeState(EnemyBehaviourStateType.TargetSelection);
         pt.Check("host.targets_client", await pt.Until(() => e.TargetEntityId.ToString() == cid, 8f), $"target={e.TargetEntityId} client={cid}");
         var probe = e.GetComponentInChildren<CombatHitProbeComponent>();
         var series = new List<int> { ClientP.Health };

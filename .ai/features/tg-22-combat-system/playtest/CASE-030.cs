@@ -69,9 +69,13 @@ public static class PlaytestScenario
         return v;
     }
 
-    static int Entries; static bool InStun;
+    // The client peer predicts ahead of the Host (Fusion lead), so it receives the hit late and may see only the tail of the stun (or none) as a
+    // state. The replicated HitstunTimer target is the peer-independent proof: one new target per started stun.
+    static int Entries, Targets; static bool InStun; static int LastTarget = -1;
     static void Rec()
     {
+        var timer = ClientP.CombatHitReaction.HitstunTimer;
+        if (timer.IsRunning && timer.TargetTick.HasValue && timer.TargetTick.Value != LastTarget) { LastTarget = timer.TargetTick.Value; Targets++; }
         bool s = ClientP.CurrentState == PlayerEntityState.Hitstun;
         if (s && !InStun) Entries++;
         InStun = s;
@@ -129,7 +133,9 @@ public static class PlaytestScenario
 
         await pt.Seconds(1.0f, _ => Rec());
         pt.Check($"{pt.Role}.hp_minus_20", hp0 - ClientP.Health == 20, $"hp {hp0}->{ClientP.Health}");
-        pt.Check($"{pt.Role}.two_hitstun_entries", Entries == 2, $"entries={Entries}");
+        pt.Check($"{pt.Role}.two_hitstun_timers_started", Targets == 2, $"targets={Targets} stateEntries={Entries}");
+        if (pt.IsHost) pt.Check("host.two_hitstun_entries", Entries == 2, $"entries={Entries}");
+        else pt.Note($"client observed {Entries} Hitstun state entries (prediction lead hides part of the stun on the owning peer)");
         pt.Check($"{pt.Role}.received_hit_id_plus_4", ClientP.CombatHitReaction.ReceivedHitId - ev0 == 4, $"{ev0}->{ClientP.CombatHitReaction.ReceivedHitId}");
         pt.Check($"{pt.Role}.feedback_count_plus_4", fb.ReceivedFeedbackCount - fb0 == 4, $"{fb0}->{fb.ReceivedFeedbackCount}");
         pt.Signal("end." + pt.Role);

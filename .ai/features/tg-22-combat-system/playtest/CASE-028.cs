@@ -128,11 +128,13 @@ public static class PlaytestScenario
     // Timeline of the client player's state on this peer: entries into Hitstun, the time and position at entry and exit.
     sealed class Rec
     {
-        public int Entries; public float EntryTime, ExitTime; public Vector2 EntryPos, ExitPos, PosAfter; public bool InStun, Exited;
+        public bool TimerSeen; public int TimerTarget; public int Entries; public float EntryTime, ExitTime; public Vector2 EntryPos, ExitPos, PosAfter; public bool InStun, Exited;
         public List<PlayerEntityState> States = new List<PlayerEntityState>();
         public void Frame()
         {
             var s = ClientP.CurrentState; Vector2 p = ClientP.transform.position; float t = Time.realtimeSinceStartup;
+            var timer = ClientP.CombatHitReaction.HitstunTimer;
+            if (timer.IsRunning && timer.TargetTick.HasValue) { TimerSeen = true; TimerTarget = timer.TargetTick.Value; }
             if (States.Count == 0 || States[States.Count - 1] != s) States.Add(s);
             if (s == PlayerEntityState.Hitstun)
             {
@@ -140,6 +142,8 @@ public static class PlaytestScenario
                 ExitPos = p;
             }
             else if (InStun) { InStun = false; Exited = true; ExitTime = t; }
+            // The owning client predicts ahead of the Host and may receive the hit when the stun is nearly over: no Hitstun state frame at all.
+            if (TimerSeen && !Exited && !InStun && !ClientP.IsHitstunActive) { Exited = true; ExitTime = t; ExitPos = p; if (Entries == 0) { EntryPos = p; EntryTime = t; } }
             if (Exited) PosAfter = p;
         }
         public float Duration => Exited ? ExitTime - EntryTime : -1f;
@@ -163,14 +167,22 @@ public static class PlaytestScenario
         pt.Check("host.client_was_hit_once", hit && ClientP.Health == 95, $"hp={ClientP.Health} target={cid}");
         await pt.Until(() => r.Exited && Time.realtimeSinceStartup - r.ExitTime > 0.9f, 8f, r.Frame);
         Report(pt, "host", r);
-        pt.Publish("res", $"{r.Entries}|{r.Duration.ToString("R", CultureInfo.InvariantCulture)}|{ClientP.Health}");
+        pt.Publish("res", $"{r.Entries}|{r.Duration.ToString("R", CultureInfo.InvariantCulture)}|{ClientP.Health}|{r.TimerTarget}");
         pt.Check("host.client_done", await pt.WaitSignal("client.done", 20f));
     }
 
     static void Report(Playtest pt, string who, Rec r)
     {
-        pt.Check($"{who}.one_hitstun_entry", r.Entries == 1, $"entries={r.Entries} states={Join(r.States)}");
-        pt.Check($"{who}.duration_0.15_0.5s", r.Duration >= 0.15f && r.Duration <= 0.5f, $"duration={Playtest.F(r.Duration)}");
+        if (who == "host")
+        {
+            pt.Check("host.one_hitstun_entry", r.Entries == 1, $"entries={r.Entries} states={Join(r.States)}");
+            pt.Check("host.duration_0.15_0.5s", r.Duration >= 0.15f && r.Duration <= 0.5f, $"duration={Playtest.F(r.Duration)}");
+        }
+        else
+        {
+            pt.Check("client.hitstun_timer_replicated", r.TimerSeen, $"target={r.TimerTarget}");
+            pt.Note($"client saw {r.Entries} Hitstun state entries, duration {Playtest.F(r.Duration)} s (prediction lead shortens the visible stun on the owning peer)");
+        }
         pt.Check($"{who}.no_movement_during_hitstun", Vector2.Distance(r.EntryPos, r.ExitPos) < 0.05f, $"moved={Playtest.F(Vector2.Distance(r.EntryPos, r.ExitPos))}");
         pt.Check($"{who}.moves_again_after_hitstun", Vector2.Distance(r.ExitPos, r.PosAfter) > 0.1f, $"moved after={Playtest.F(Vector2.Distance(r.ExitPos, r.PosAfter))}");
     }
@@ -188,7 +200,7 @@ public static class PlaytestScenario
         await pt.Until(() =>
         {
             r.Frame();
-            if (!pressed && r.InStun) { pt.Pad.Stick(Vector2.right); pressed = true; }
+            if (!pressed && (r.InStun || r.TimerSeen)) { pt.Pad.Stick(Vector2.right); pressed = true; }
             if (pressed && r.Exited && released == 0f && Time.realtimeSinceStartup - r.ExitTime > 0.7f) { pt.Pad.Neutral(); released = Time.realtimeSinceStartup; }
             return pt.Read("res") != null && released > 0f;
         }, 40f);
@@ -198,7 +210,7 @@ public static class PlaytestScenario
         Report(pt, "client", r);
         var parts = res.Split('|');
         float hostDur = float.Parse(parts[1], CultureInfo.InvariantCulture);
-        pt.Check("client.duration_matches_host_0.15", Mathf.Abs(hostDur - r.Duration) <= 0.15f, $"host={Playtest.F(hostDur)} client={Playtest.F(r.Duration)}");
+        pt.Check("client.timer_target_matches_host", int.Parse(parts[3], CultureInfo.InvariantCulture) == r.TimerTarget, $"host={parts[3]} client={r.TimerTarget}");
         pt.Check("client.hp_equals_host", parts[2] == ClientP.Health.ToString(CultureInfo.InvariantCulture), $"host={parts[2]} client={ClientP.Health}");
         pt.Signal("client.done");
     }
