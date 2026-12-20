@@ -263,6 +263,7 @@ milestones:
       playmode: 'CombatHitReactionPlayModeTests 5/5, PlayerAttackSelectionPlayModeTests 4/4, EnemyAttackPlayModeTests 9/9 (первый прогон 8/9: SoloDashEnemyKilledInFlightStopsMovementAndDash, Tick-driven scenario timed out; повтор без изменений прошёл), PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3, CombatDamagePlayModeTests 4/4 (playtester)'
       findings:
         MS-03-VER-001: {summary: 'Владеющий клиент видит Hitstun с опозданием: Fusion-клиент предсказывает на ~11-14 тиков впереди Host (RTT 12 мс), удар приходит в снимке, когда до конца 15-тикового HitstunTimer остаётся 1-2 тика; состояние Hitstun клиент видит коротко или не видит, рассинхрона нет (HitstunTimer, HP и счётчики совпадают, Host авторитетен). Это свойство таймеров в тиках сервера при предсказании клиента, не дефект логики', severity: P3, decision: defer, status: deferred, source: 'координатор по диагностике DIAG, evidence .ai/evidence/playtest/tg-22-combat-system/MS-03-diag; проверить на профилях poor/standard в FEAT-018'}
+    models: {planner: opus, reviewer: sonnet/high, playtester: haiku/medium, playtest_calls: unknown, playtest_reruns: unknown} # число вызовов в MS-03 не фиксировалось
     base_commit: abe673b
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
@@ -275,5 +276,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'MS-03 закрыт (review и verification agent_passed). Следующий шаг: MS-04 (FEAT-013, FEAT-015). По указанию разработчика работа останавливается после закрытия MS-03.'
-  authorization: 'Разработчик 20.12.2026: исправить замечания прогонов и остановиться после закрытия MS-03.'
+  description: 'MS-03 закрыт. Ветка обновлена слиянием origin/main (tg-28, 981957e); добавлен playtest/_baseline.cs, видимые факты из CASE-017/018/037 (hurtbox краснеет, враг исчезает, hit flash и shake) агент проверяет скриншотами на verification MS-04 отдельными кейсами, разработчику остаётся ощущение и читаемость. Следующий шаг: MS-04 (FEAT-013, FEAT-015) только по команде разработчика.'
+  authorization: 'Разработчик 20.12.2026: остановиться после закрытия MS-03; 21.12.2026: «Внести правки» в записи фичи после слияния main.'
