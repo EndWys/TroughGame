@@ -25,7 +25,7 @@ Write only scenario files under `.ai/features/<feature>/playtest/` (bugfix:
 `.ai/evidence/playtest/`. Run Play Mode only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-Playtest.ps1`
 (network cases with `-Network`, batched in one command, with the profile the skill's
-"Network profiles" rule selects; count your calls against the skill's run budget and stop at the limit) and PlayMode regression tests only through
+"Network profiles" rule selects; count your calls against the skill's run budget and stop at the limit; start commands that can run longer than 8 minutes in the background and wait for the completion notice; on `stalled` follow the skill's Stalls rule) and PlayMode regression tests only through
 `powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/validate-unity.ps1 -Mode PlayMode [-Filter <name>]`;
 other `unity command` calls are read-only queries. Never edit code, assets, scenes,
 settings, requirements or state; never commit; never call Notion. Capture the screenshots a visible-fact case needs and look at each one with `Read` before you claim it. Return, per case: status (`agent_passed` with input level I1/I2/I3,

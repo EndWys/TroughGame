@@ -9,6 +9,9 @@
   more in a fresh one (`setup_retry`); in a fresh session the batch stops and the rest are `not_run`.
 - Run budget: `-MaxBatchMinutes` (default 45) per batch and at most 2 playtest calls per agent case per
   milestone and profile; at a limit the playtester stops and reports.
+- Stalls: every Unity CLI call is a child process killed after its timeout; `-MaxRunMinutes` (15) caps one
+  invocation; a stall writes `diagnosis.txt`, stops Play Mode and ends as `stalled` with a suggested action. The
+  playtester runs long commands in the background and does one recovery from the diagnosis, then reports.
 - Leftover Play Mode of an interrupted run is stopped by the next driver start (owner marker
   `.ai/evidence/playtest/.active-run.json`); the developer is no longer asked.
 - Harness: `pt.CaptureScreen` (Game view with UI), `pt.HideDebugOverlays`, `pt.SetDebugTool`; evidence level V lets

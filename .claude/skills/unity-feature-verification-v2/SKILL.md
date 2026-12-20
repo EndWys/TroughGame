@@ -137,6 +137,17 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Start scene.** The Editor must have the first build scene (`Scene_Preloader`) open;
   otherwise the driver exits 6 before playing. The playtester reports it; the coordinator
   opens the scene if it has no unsaved changes.
+- **Stalls.** The driver bounds itself: every Unity CLI call is killed after its own `--timeout` plus 120 s (600 s
+  without one), and one invocation stops after `-MaxRunMinutes` (15 by default; each batch step is one invocation).
+  A stall writes `diagnosis.txt` (Editor status, clone state, signals, last commands, suggested action), stops Play
+  Mode through the normal cleanup and returns status `stalled` (exit 6) with the diagnosis in `message`. The
+  playtester does not wait on a quiet run: it starts every command that can take more than 8 minutes (a network
+  batch, `-NetworkProfile standard`) with `run_in_background` and takes the result from the completion notice, with no
+  polling and no second run meanwhile; a single case runs in the foreground. On `stalled` it does at most one recovery,
+  chosen from the diagnosis: Editor compiling or reloading -> run the case once more when it is ready; virtual player
+  not answering -> `-Session Close`, then the case once more; Editor idle but no progress -> the case once more in a
+  fresh session. A second stall, an unreachable Editor or a modal dialog is reported with `diagnosis.txt` and the
+  evidence path; the playtester starts no Editor and does not repeat the run to diagnose it.
 - **Leftover Play Mode.** The driver records its Play Mode owner in `.ai/evidence/playtest/.active-run.json`. When
   a start finds the Editor in Play Mode and the recorded owner process is gone (an interrupted run), the driver
   stops that Play Mode itself and goes on. The owner counts as gone when its process ended or was replaced by an
@@ -183,7 +194,7 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   case again to diagnose it.
 
 Case statuses recorded by the coordinator: `agent_passed` (with input level and
-evidence), `agent_failed`, `inconclusive` (including `setup_failed` and `not_run`, with the reason),
+evidence), `agent_failed`, `inconclusive` (including `setup_failed`, `stalled` and `not_run`, with the reason),
 `pending_developer`, and `passed`/`failed` only from the developer's result.
 
 ## Automatic Mode
