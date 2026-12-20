@@ -11,6 +11,9 @@ using UnityEngine;
 using Zenject;
 using Object = UnityEngine.Object;
 
+using Support = ProjectCore.TechnicalPrototype.EnemyAttackValidationTests.Support;
+using FakeAttackState = ProjectCore.TechnicalPrototype.EnemyAttackValidationTests.FakeAttackState;
+
 namespace ProjectCore.TechnicalPrototype
 {
     public sealed class EnemyEntityStateCompositionTests
@@ -29,6 +32,8 @@ namespace ProjectCore.TechnicalPrototype
         private TestProbe _probe;
         private TestDashState _dashState;
         private TestAbilityCollection _abilities;
+        private CombatActionProfileConfig _dashProfile;
+        private FakeAttackState _attack;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +45,8 @@ namespace ProjectCore.TechnicalPrototype
             _dashConfig.name = "TestDash";
             _dashAbilityConfig = ScriptableObject.CreateInstance<EnemyDashAbilityConfig>();
             SetField(_dashAbilityConfig, "_dashMovementConfig", _dashConfig);
+            _dashProfile = Support.CreateDashProfile();
+            SetField(_dashAbilityConfig, "_attackProfile", _dashProfile);
 
             _idle = _owner.AddComponent<EnemyIdleState>();
             _locomotion = _owner.AddComponent<EnemyLocomotionState>();
@@ -49,6 +56,7 @@ namespace ProjectCore.TechnicalPrototype
             SetField(_locomotion, "_locomotionMovementConfig", _locomotionConfig);
             SetField(_locomotion, "_chaseConfig", _chaseConfig);
             SetField(_dash, "_dashMovementConfig", _dashConfig);
+            _dash.ApplyAttackProfile(_dashProfile);
             SetField(_dashAbility, "_dashState", _dash);
             SetField(_dashAbility, "_dashAbilityConfig", _dashAbilityConfig);
             SetField(_machine, "_idleState", _idle);
@@ -58,6 +66,7 @@ namespace ProjectCore.TechnicalPrototype
             _probe = new TestProbe();
             _dashState = new TestDashState();
             _abilities = new TestAbilityCollection(_dashAbility);
+            _attack = new FakeAttackState();
         }
 
         [TearDown]
@@ -68,6 +77,7 @@ namespace ProjectCore.TechnicalPrototype
             Object.DestroyImmediate(_chaseConfig);
             Object.DestroyImmediate(_dashConfig);
             Object.DestroyImmediate(_dashAbilityConfig);
+            Object.DestroyImmediate(_dashProfile);
         }
 
         [Test]
@@ -107,7 +117,10 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(_dashState.StartDashCount, Is.EqualTo(1));
             Assert.That(_dashState.LastTarget, Is.EqualTo(target));
             Assert.That(_dashState.LastDirection, Is.EqualTo(Vector2.right));
-            Assert.That(_dashState.LastDuration, Is.EqualTo(_dashConfig.DurationSeconds));
+            // The flight timer covers Preparation plus Active: 15 + 30 ticks.
+            Assert.That(_dashState.LastDuration, Is.EqualTo(45 * Support.TickDelta).Within(1e-5f));
+            Assert.That(_attack.LastTimelineTicks, Is.EqualTo(75));
+            Assert.That(_attack.LastActionId, Is.EqualTo(101));
             Assert.That(_dashState.LastCooldown, Is.EqualTo(_dashConfig.CooldownSeconds));
 
             Assert.That(_locomotion.Tick(Payload(Vector2.up, true, target)), Is.EqualTo(EnemyEntityState.Dash));
@@ -132,6 +145,8 @@ namespace ProjectCore.TechnicalPrototype
         {
             Inject(withDashAbility: true);
             _dash.Init();
+            _attack.BeginAttackTimeline(75);
+            _attack.Tick = 20;
 
             _dashState.IsStateTimerFinished = true;
             Assert.That(_dash.Tick(Payload(Vector2.zero)), Is.EqualTo(EnemyEntityState.Locomotion));
@@ -139,6 +154,8 @@ namespace ProjectCore.TechnicalPrototype
 
             _dash.Exit();
             Assert.That(_dashState.StopDashCount, Is.EqualTo(1));
+            Assert.That(_attack.EndActionCount, Is.EqualTo(1));
+            Assert.That(_attack.EndTimelineCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -198,6 +215,8 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IEntityStateTimerAccessor>().FromInstance(_dashState);
             container.Bind<IEnemyDashStateAccessor>().FromInstance(_dashState);
             container.Bind<IEnemyDashStateMutator>().FromInstance(_dashState);
+            container.Bind<IEnemyAttackStateMutator>().FromInstance(_attack);
+            container.Bind<ICombatActionMutator>().FromInstance(_attack);
             container.Bind<IEnemyAbilityCollection>().FromInstance(_abilities);
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
             container.Bind<IStateDataMutator<EnemyEntityState>>().FromInstance(new TestStateData());

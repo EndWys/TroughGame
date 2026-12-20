@@ -123,7 +123,8 @@ namespace ProjectCore.Template
                 Vector3.Distance(dashStart, dashEnd),
                 Is.EqualTo(2.44f).Within(0.35f),
                 $"Dash displacement from {dashStart} to {dashEnd}.");
-            Assert.That(dashTicks * runner.DeltaTime, Is.EqualTo(0.5f).Within(runner.DeltaTime * 3f));
+            // Dash is an attack: 0.25 s Preparation + 0.5 s flight + 0.5 s Recovery, all in the Dash state.
+            Assert.That(dashTicks * runner.DeltaTime, Is.EqualTo(1.25f).Within(runner.DeltaTime * 3f));
 
             // The cooldown is 10 s: no second dash may start shortly after the first.
             int dashCountAfter = 0;

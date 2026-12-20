@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0349f7eb3fafdd54fadd8ecb1f8e956b, type: 3}
+  m_Name: Config_TechnicalPrototype_Enemy_ShortAttackAbility
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyShortAttackAbilityConfig
+  _attackProfile: {fileID: 11400000, guid: e300c93d36933ed4cb06cd9ea90bbfbb, type: 2}
+  _triggerDistance: 0.9
+  _cooldownSeconds: 1.2

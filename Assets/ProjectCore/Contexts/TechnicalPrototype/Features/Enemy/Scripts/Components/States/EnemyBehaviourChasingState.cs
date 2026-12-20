@@ -74,7 +74,7 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Enemy chasing state requires a chase config reference.");
             }
 
-            if (_entityStateDataAccessor.CurrentState == EnemyEntityState.Dash)
+            if (EnemyEntityStateUtility.IsActionInProgress(_entityStateDataAccessor.CurrentState))
             {
                 _inputSource.SetInput(default);
                 return EnemyBehaviourStateType.Chasing;

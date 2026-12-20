@@ -43,7 +43,9 @@ namespace ProjectCore.TechnicalPrototype
                 throw new ArgumentNullException(nameof(entityStates));
             }
 
-            entityStates.Add(EnemyEntityState.Dash, RequireDashState());
+            EnemyDashState dashState = RequireDashState();
+            dashState.ApplyAttackProfile(RequireDashAbilityConfig().AttackProfile);
+            entityStates.Add(EnemyEntityState.Dash, dashState);
         }
 
         public void AddTransitionProcessors(
@@ -62,7 +64,11 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             processors.Add(_classFactory.Create<EnemyDashTransitionProcessor>(
-                new object[] { RequireDashAbilityConfig().DashMovementConfig }));
+                new object[]
+                {
+                    RequireDashAbilityConfig().DashMovementConfig,
+                    RequireDashAbilityConfig().AttackProfile,
+                }));
         }
 
         public BaseEnemyChaseAbilityProcessor CreateChaseAbilityProcessor()

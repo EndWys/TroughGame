@@ -11,10 +11,13 @@ namespace ProjectCore.TechnicalPrototype
         private const string BehaviourChannel = "Enemy/Behaviour";
         private const string TargetChannel = "Enemy/Target";
         private const string SteeringChannel = "Enemy/Steering";
+        private const string AttackChannel = "Enemy/Attack";
 
         [SerializeField] private EnemyNetworkEntityComponent _enemyNetworkEntity;
 
         private CombatHurtboxComponent _hurtbox;
+        private CombatHitProbeComponent _hitProbe;
+        private EnemyEntityStateMachine _entityStateMachine;
         private CombatHitFlashDebugData _hitFlash;
         private NetworkEntityRegistry _networkEntityRegistry;
         private IEnemySteeringService _enemySteeringService;
@@ -52,6 +55,8 @@ namespace ProjectCore.TechnicalPrototype
                     _hitFlash.IsActive ? CombatShapeDebugUtility.HurtboxHitChannel : CombatShapeDebugUtility.HurtboxChannel);
             }
 
+            DrawAttack(context);
+
             EnemySteeringData steering = _enemySteeringService.LastCalculation;
             context.Value(SteeringChannel, "Approach position", steering.ApproachPosition);
             context.Line(transform.position, steering.ApproachPosition, SteeringChannel);
@@ -63,6 +68,40 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             context.Line(transform.position, target.transform.position, TargetChannel);
+        }
+
+        private void DrawAttack(DebugVisualizationContextAdapter context)
+        {
+            if (_entityStateMachine == null)
+                _entityStateMachine = _enemyNetworkEntity.GetComponentInChildren<EnemyEntityStateMachine>(true);
+            if (_hitProbe == null) _hitProbe = _enemyNetworkEntity.GetComponentInChildren<CombatHitProbeComponent>(true);
+
+            CombatActionStateModel action = _enemyNetworkEntity.CombatAction;
+            context.Value(AttackChannel, "State", _enemyNetworkEntity.CurrentEntityState);
+            context.Value(AttackChannel, "Phase",
+                _entityStateMachine != null && _entityStateMachine.IsComponentAvailable
+                    ? _entityStateMachine.CurrentActionPhase
+                    : ActionPhase.None);
+            context.Value(AttackChannel, "Action Id", action.ActionId);
+            context.Value(AttackChannel, "Execution Id", action.ExecutionId);
+
+            if (_enemyNetworkEntity.Runner != null)
+            {
+                context.Value(AttackChannel, "Action Ticks Left", _enemyNetworkEntity.ActionRemainingTicks);
+                context.Value(AttackChannel, "Cooldown Finished", _enemyNetworkEntity.IsCooldownFinished);
+            }
+
+            if (_hitProbe == null)
+            {
+                return;
+            }
+
+            context.Value(CombatShapeDebugUtility.HitboxChannel, "Hit Count", _hitProbe.HitCount);
+            if (_hitProbe.HasHitbox)
+            {
+                CombatShapeDebugUtility.Draw(
+                    context, _hitProbe.LastHitbox, transform.position.z, CombatShapeDebugUtility.HitboxChannel);
+            }
         }
     }
 }

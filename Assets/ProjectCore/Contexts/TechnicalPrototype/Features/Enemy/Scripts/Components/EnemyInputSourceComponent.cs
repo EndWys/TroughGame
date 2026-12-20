@@ -18,7 +18,8 @@ namespace ProjectCore.TechnicalPrototype
             _currentInput = new EnemyInputFrameData(
                 direction: input.Direction,
                 isDashRequested: input.IsDashRequested,
-                dashTargetPosition: input.DashTargetPosition);
+                dashTargetPosition: input.DashTargetPosition,
+                isAttackRequested: input.IsAttackRequested);
             _hasInput = true;
         }
 

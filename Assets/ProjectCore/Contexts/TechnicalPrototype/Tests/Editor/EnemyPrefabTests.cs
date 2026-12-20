@@ -26,6 +26,8 @@ namespace ProjectCore.TechnicalPrototype
         private const string DashMovementConfigPath =
             "Assets/ProjectCore/Contexts/GameCore/Features/Movement/Assets/Configs/" +
             "Config_GameCore_Movement_Dash.asset";
+        private const string ConfigDirectory =
+            "Assets/ProjectCore/Contexts/TechnicalPrototype/Features/Enemy/Assets/Configs/";
         private const string TechnicalPrototypeScenePath =
             "Assets/ProjectCore/Contexts/TechnicalPrototype/Assets/Scenes/" +
             "Scene_TechnicalPrototype.unity";
@@ -127,15 +129,87 @@ namespace ProjectCore.TechnicalPrototype
                 Is.Null);
 
             SerializedObject serializedAbilityCollection = new(abilityCollection);
+            SerializedProperty baseAbilities = serializedAbilityCollection.FindProperty("_abilityComponents");
+            Transform shortAttack = prefab.transform.Find("ShortAttackAbility");
+            Assert.That(shortAttack, Is.Not.Null);
+            Assert.That(baseAbilities.arraySize, Is.EqualTo(1));
             Assert.That(
-                serializedAbilityCollection.FindProperty("_abilityComponents").arraySize,
-                Is.Zero);
+                baseAbilities.GetArrayElementAtIndex(0).objectReferenceValue,
+                Is.SameAs(shortAttack.GetComponent<EnemyShortAttackAbilityComponent>()));
 
-            Assert.That(prefab.transform.childCount, Is.EqualTo(3));
+            Assert.That(prefab.transform.childCount, Is.EqualTo(4));
             Transform visual = prefab.transform.GetChild(0);
             Assert.That(visual.name, Is.EqualTo("Visual"));
             Assert.That(visual.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
             Assert.That(visual.GetComponent<Animator>(), Is.Null);
+        }
+
+        [TestCase(PrefabPath)]
+        [TestCase(DashPrefabPath)]
+        public void EnemyPrefabsComposeCombatHitProbeAndShortAttack(string path)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            EnemyNetworkEntityComponent entity = prefab.GetComponent<EnemyNetworkEntityComponent>();
+            CombatHitProbeComponent probe = prefab.GetComponent<CombatHitProbeComponent>();
+            Assert.That(probe, Is.Not.Null);
+            Assert.That(
+                new SerializedObject(entity).FindProperty("_combatHitProbeComponent").objectReferenceValue,
+                Is.SameAs(probe));
+            Assert.That(
+                new SerializedObject(prefab.GetComponent<EnemyNetworkEntityInstaller>())
+                    .FindProperty("_entityStateMachine").objectReferenceValue,
+                Is.SameAs(prefab.transform.Find("Movement").GetComponent<EnemyEntityStateMachine>()));
+
+            // The probe ticks after movement so the hitbox uses the position reached this tick.
+            MethodInfo createComponents = typeof(EnemyNetworkEntityComponent).GetMethod(
+                "CreateComponents", BindingFlags.Instance | BindingFlags.NonPublic);
+            var components = ((System.Collections.IEnumerable)createComponents.Invoke(entity, null))
+                .Cast<object>().ToList();
+            object movement = prefab.GetComponent<TransformMovementBodyComponent>();
+            Assert.That(components.IndexOf(probe), Is.GreaterThan(components.IndexOf(movement)));
+
+            Transform shortAttack = prefab.transform.Find("ShortAttackAbility");
+            EnemyShortAttackAbilityComponent ability = shortAttack.GetComponent<EnemyShortAttackAbilityComponent>();
+            SerializedObject serializedAbility = new(ability);
+            Assert.That(
+                serializedAbility.FindProperty("_attackState").objectReferenceValue,
+                Is.SameAs(shortAttack.GetComponent<EnemyAttackState>()));
+            Assert.That(
+                serializedAbility.FindProperty("_attackAbilityConfig").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<EnemyShortAttackAbilityConfig>(
+                    ConfigDirectory + "Config_TechnicalPrototype_Enemy_ShortAttackAbility.asset")));
+
+            var health = prefab.GetComponent<CombatHealthComponent>();
+            var healthConfig = (CombatHealthConfig)new SerializedObject(health)
+                .FindProperty("_config").objectReferenceValue;
+            Assert.That(healthConfig, Is.Not.Null);
+            Assert.That(healthConfig.MaxHealth, Is.EqualTo(50));
+        }
+
+        [Test]
+        public void EnemyAttackConfigsAreValidAtTheProjectTickRate()
+        {
+            const float Dt = 1f / 60f;
+            var shortConfig = AssetDatabase.LoadAssetAtPath<EnemyShortAttackAbilityConfig>(
+                ConfigDirectory + "Config_TechnicalPrototype_Enemy_ShortAttackAbility.asset");
+            var dashAbility = AssetDatabase.LoadAssetAtPath<EnemyDashAbilityConfig>(DashAbilityConfigPath);
+            Assert.That(shortConfig, Is.Not.Null);
+
+            ActionTimingData shortTiming = EnemyAttackValidation.ValidateShortAttack(shortConfig, Dt);
+            Assert.That(shortTiming.TotalTicks, Is.EqualTo(42));
+            Assert.That(shortConfig.AttackProfile.ActionId, Is.EqualTo(100));
+            Assert.That(shortConfig.AttackProfile.Damage, Is.EqualTo(5));
+            Assert.That(shortConfig.AttackProfile.Hitbox.Radius, Is.EqualTo(0.45f));
+            Assert.That(shortConfig.AttackProfile.Hitbox.Offset, Is.EqualTo(new Vector2(0.55f, 0f)));
+            Assert.That(shortConfig.TriggerDistance, Is.EqualTo(0.9f));
+            Assert.That(shortConfig.CooldownSeconds, Is.EqualTo(1.2f));
+
+            ActionTimingData dashTiming = EnemyAttackValidation.ValidateDashAttack(
+                dashAbility.DashMovementConfig, dashAbility.AttackProfile, Dt);
+            Assert.That(dashTiming.TotalTicks, Is.EqualTo(75));
+            Assert.That(dashAbility.AttackProfile.ActionId, Is.EqualTo(101));
+            Assert.That(dashAbility.AttackProfile.Damage, Is.EqualTo(5));
+            Assert.That(dashAbility.AttackProfile.Hitbox.Radius, Is.EqualTo(0.45f));
         }
 
         [Test]
@@ -186,9 +260,12 @@ namespace ProjectCore.TechnicalPrototype
             SerializedObject serializedAbilityCollection = new(abilityCollection);
             SerializedProperty abilityComponents =
                 serializedAbilityCollection.FindProperty("_abilityComponents");
-            Assert.That(abilityComponents.arraySize, Is.EqualTo(1));
+            Assert.That(abilityComponents.arraySize, Is.EqualTo(2));
             Assert.That(
                 abilityComponents.GetArrayElementAtIndex(0).objectReferenceValue,
+                Is.SameAs(prefab.transform.Find("ShortAttackAbility").GetComponent<EnemyShortAttackAbilityComponent>()));
+            Assert.That(
+                abilityComponents.GetArrayElementAtIndex(1).objectReferenceValue,
                 Is.SameAs(dashAbility));
 
             SerializedObject serializedDashState = new(dashState);

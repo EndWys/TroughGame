@@ -6,5 +6,6 @@ namespace ProjectCore.TechnicalPrototype
         Locomotion = 1,
         Dash = 2,
         Dead = 3,
+        Attack = 4,
     }
 }

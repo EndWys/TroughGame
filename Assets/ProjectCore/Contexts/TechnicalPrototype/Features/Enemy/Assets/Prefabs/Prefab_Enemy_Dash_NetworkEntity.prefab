@@ -104,10 +104,14 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2947910090444434332, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
       propertyPath: _abilityComponents.Array.size
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 2947910090444434332, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
       propertyPath: '_abilityComponents.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2695517087640712173}
+    - target: {fileID: 2947910090444434332, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+      propertyPath: '_abilityComponents.Array.data[1]'
       value: 
       objectReference: {fileID: 4583928909564582183}
     - target: {fileID: 5378894253810491230, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
@@ -137,6 +141,17 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 6425344080834935256}
   m_SourcePrefab: {fileID: 100100000, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+--- !u!114 &2695517087640712173 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5834734316342832199, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}
+  m_PrefabInstance: {fileID: 8471628721713094570}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 569a1c3c216957a418c2d889b395ccc6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyShortAttackAbilityComponent
 --- !u!1 &7285760892969194169 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1192747594508930323, guid: 2149046792ef45a4e85962aaded76c3b, type: 3}

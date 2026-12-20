@@ -10,10 +10,13 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class EnemyDashAbilityConfig : ScriptableObject
     {
         [SerializeField] private DashMovementConfig _dashMovementConfig;
+        [SerializeField] private CombatActionProfileConfig _attackProfile;
         [SerializeField, Min(0f)] private float _targetOffset = 0.15f;
         [SerializeField, Min(0f)] private float _startDistanceTolerance = 0.2f;
 
         public DashMovementConfig DashMovementConfig => _dashMovementConfig;
+
+        public CombatActionProfileConfig AttackProfile => _attackProfile;
 
         public BaseEnemyChaseAbilityProcessor CreateChaseAbilityProcessor(
             INetworkBehaviourAccessor networkBehaviourAccessor,

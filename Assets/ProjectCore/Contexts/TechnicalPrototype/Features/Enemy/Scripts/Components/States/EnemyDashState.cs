@@ -7,29 +7,74 @@ using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
-    public sealed class EnemyDashState : BaseEntityState<EnemyEntityState, EnemyEntityPayload>
+    /// <summary>
+    /// Dash attack: Preparation and Recovery stand still, Active is exactly the flight driven by the
+    /// existing <c>DashProcessor</c>. The action is started by <see cref="EnemyDashTransitionProcessor"/>.
+    /// </summary>
+    public sealed class EnemyDashState :
+        BaseEntityState<EnemyEntityState, EnemyEntityPayload>,
+        IEnemyActionPhaseAccessor
     {
         [SerializeField] private DashMovementConfig _dashMovementConfig;
 
         private IEnemyDashStateMutator _dashStateMutator;
-        private INetworkBehaviourAccessor _networkBehaviourAccessor;
+        private IEnemyAttackStateMutator _attackState;
+        private ICombatActionMutator _combatAction;
+        private IMovementBodyVelocityMutator _body;
+        private CombatActionProfileConfig _actionProfile;
+        private ActionTimingData _timing;
+
+        public CombatActionProfileConfig ActionProfile => _actionProfile;
+
+        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+
+        private int ElapsedTicks => _timing.TotalTicks - _attackState.ActionRemainingTicks;
+
+        /// <summary>Called by the ability before <see cref="BaseProcessorsBasedMonoBehaviourState{T,P}.Init"/>.</summary>
+        public void ApplyAttackProfile(CombatActionProfileConfig profile)
+        {
+            _actionProfile = profile;
+        }
 
         [Inject]
         private void Construct(
             IEnemyDashStateMutator dashStateMutator,
-            INetworkBehaviourAccessor networkBehaviourAccessor)
+            IEnemyAttackStateMutator attackState,
+            ICombatActionMutator combatAction,
+            IMovementBodyVelocityMutator body)
         {
+            _attackState = attackState ?? throw new ArgumentNullException(nameof(attackState));
+            _combatAction = combatAction ?? throw new ArgumentNullException(nameof(combatAction));
+            _body = body ?? throw new ArgumentNullException(nameof(body));
             _dashStateMutator = dashStateMutator ??
                 throw new ArgumentNullException(nameof(dashStateMutator));
-            _networkBehaviourAccessor = networkBehaviourAccessor ??
-                throw new ArgumentNullException(nameof(networkBehaviourAccessor));
         }
 
         public override void Enter() { }
 
+        public override EnemyEntityState Tick(EnemyEntityPayload payload)
+        {
+            ActionPhaseSnapshotData snapshot = _timing.Evaluate(ElapsedTicks);
+
+            if (snapshot.IsComplete)
+            {
+                return EnemyEntityState.Locomotion;
+            }
+
+            if (snapshot.Phase != ActionPhase.Active)
+            {
+                _body.Velocity = Vector2.zero;
+                return EnemyEntityState.Dash;
+            }
+
+            return base.Tick(payload);
+        }
+
         public override void Exit()
         {
             _dashStateMutator.StopDash();
+            _combatAction.EndCombatAction();
+            _attackState.EndAttackTimeline();
         }
 
         protected override IReadOnlyList<IStateProcessor<EnemyEntityState, EnemyEntityPayload>>
@@ -42,6 +87,10 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             MovementConfigValidation.ValidateDash(_dashMovementConfig);
+            _timing = EnemyAttackValidation.ValidateDashAttack(
+                _dashMovementConfig,
+                _actionProfile,
+                _attackState.TickDeltaSeconds);
 
             return new IStateProcessor<EnemyEntityState, EnemyEntityPayload>[]
             {
@@ -62,7 +111,7 @@ namespace ProjectCore.TechnicalPrototype
 
         private float GetSimulationDeltaTime()
         {
-            return _networkBehaviourAccessor.ParentNetworkBehaviour.Runner.DeltaTime;
+            return _attackState.TickDeltaSeconds;
         }
     }
 }

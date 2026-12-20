@@ -14,11 +14,14 @@ namespace ProjectCore.TechnicalPrototype
         IEnemyBehaviourStateMutator,
         IEnemyTargetMutator,
         IEnemyDashStateMutator,
+        IEnemyAttackStateMutator,
         IStateDataMutator<EnemyEntityState>,
-        ICombatHealthMutator
+        ICombatHealthMutator,
+        ICombatActionMutator
     {
         [SerializeField] private CombatHealthComponent _combatHealthComponent;
         [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
+        [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyBehaviourStateMachine _behaviourStateMachine;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
@@ -35,7 +38,9 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public EnemyEntityState PreviousEntityState { get; private set; }
         [Networked] private uint TargetEntityIdValue { get; set; }
         [Networked] private EnemyDashStateModel DashStateValue { get; set; }
+        [Networked] private EnemyAttackStateModel AttackStateValue { get; set; }
         [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
+        [Networked] public CombatActionStateModel CombatAction { get; private set; }
 
         [Inject]
         private void Construct(
@@ -60,6 +65,7 @@ namespace ProjectCore.TechnicalPrototype
                 _behaviourStateMachine,
                 _entityStateMachine,
                 _movementBodyComponent,
+                _combatHitProbeComponent,
             };
         }
 
@@ -174,6 +180,68 @@ namespace ProjectCore.TechnicalPrototype
             EnemyDashStateModel state = DashStateValue;
             state.ActionTimer = TickTimer.None;
             DashStateValue = state;
+        }
+
+        public TickTimer ActionTimer => AttackStateValue.ActionTimer;
+
+        public TickTimer CooldownTimer => AttackStateValue.CooldownTimer;
+
+        public bool IsCooldownFinished =>
+            !CooldownTimer.IsRunning || CooldownTimer.ExpiredOrNotRunning(Runner);
+
+        public int ActionRemainingTicks => ActionTimer.TargetTick.HasValue
+            ? Math.Max(0, ActionTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public float TickDeltaSeconds => Runner.DeltaTime;
+
+        public void BeginAttackTimeline(int totalTicks)
+        {
+            if (totalTicks <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(totalTicks));
+            }
+
+            EnemyAttackStateModel state = AttackStateValue;
+            state.ActionTimer = TickTimer.CreateFromTicks(Runner, totalTicks);
+            AttackStateValue = state;
+        }
+
+        public void StartAttackCooldown(int ticks)
+        {
+            if (ticks < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(ticks));
+            }
+
+            EnemyAttackStateModel state = AttackStateValue;
+            state.CooldownTimer = TickTimer.CreateFromTicks(Runner, ticks);
+            AttackStateValue = state;
+        }
+
+        public void EndAttackTimeline()
+        {
+            EnemyAttackStateModel state = AttackStateValue;
+            state.ActionTimer = TickTimer.None;
+            AttackStateValue = state;
+        }
+
+        public void BeginCombatAction(ushort actionId, Vector2 direction)
+        {
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = actionId;
+            state.ExecutionId++;
+            state.Direction = direction;
+            CombatAction = state;
+        }
+
+        public void EndCombatAction()
+        {
+            // ExecutionId is never reset: consumers distinguish executions by it.
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = 0;
+            state.Direction = default;
+            CombatAction = state;
         }
     }
 }

@@ -109,6 +109,7 @@ GameObject:
   - component: {fileID: 2947910090444434332}
   - component: {fileID: 2267537632820912589}
   - component: {fileID: 4968074811970434508}
+  - component: {fileID: 1163828152966052695}
   m_Layer: 0
   m_Name: Prefab_Enemy_NetworkEntity
   m_TagString: Untagged
@@ -132,6 +133,7 @@ Transform:
   - {fileID: 955698843771476762}
   - {fileID: 3353270075926241708}
   - {fileID: 3263785494278016386}
+  - {fileID: 2476191998333062623}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &747478491718501545
@@ -186,6 +188,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyNetworkEntityComponent
   _combatHealthComponent: {fileID: 2267537632820912589}
   _combatHurtboxComponent: {fileID: 4968074811970434508}
+  _combatHitProbeComponent: {fileID: 1163828152966052695}
   _inputSourceComponent: {fileID: 1231098527604241315}
   _behaviourStateMachine: {fileID: 4125976174204342296}
   _abilityCollectionComponent: {fileID: 2947910090444434332}
@@ -237,6 +240,7 @@ MonoBehaviour:
   _abilityCollectionComponent: {fileID: 2947910090444434332}
   _movementBody: {fileID: 8911535481648758648}
   _combatHealth: {fileID: 2267537632820912589}
+  _entityStateMachine: {fileID: 1916683656827304820}
 --- !u!114 &4465512277710050909
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -284,7 +288,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2d1a43c4fadcce469077ee24b93003e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyMovementAbilityCollectionComponent
-  _abilityComponents: []
+  _abilityComponents:
+  - {fileID: 5834734316342832199}
 --- !u!114 &2267537632820912589
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -316,6 +321,18 @@ MonoBehaviour:
     _radius: 0.25
     _size: {x: 0, y: 0}
     _rotationDegrees: 0
+--- !u!114 &1163828152966052695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2524859144858559395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8bb15df7c68af140b66025c8e0a0584, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitProbeComponent
 --- !u!1 &3359975923103764214
 GameObject:
   m_ObjectHideFlags: 0
@@ -508,3 +525,62 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1 &8072288211442998794
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2476191998333062623}
+  - component: {fileID: 916148191499637311}
+  - component: {fileID: 5834734316342832199}
+  m_Layer: 0
+  m_Name: ShortAttackAbility
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2476191998333062623
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8072288211442998794}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 688964566515074181}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &916148191499637311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8072288211442998794}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 990d02c29e348e0439ddde2eb77feb2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyAttackState
+--- !u!114 &5834734316342832199
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8072288211442998794}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 569a1c3c216957a418c2d889b395ccc6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyShortAttackAbilityComponent
+  _attackState: {fileID: 916148191499637311}
+  _attackAbilityConfig: {fileID: 11400000, guid: 88922de5270a8b846a442c0547c2fd67, type: 2}

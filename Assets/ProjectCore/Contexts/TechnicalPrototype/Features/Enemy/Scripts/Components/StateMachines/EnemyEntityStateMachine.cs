@@ -15,7 +15,8 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class EnemyEntityStateMachine : BaseEntityStateMachine<
         EnemyEntityState,
         BaseEntityState<EnemyEntityState, EnemyEntityPayload>,
-        EnemyEntityPayload>
+        EnemyEntityPayload>,
+        ICombatActiveAttackAccessor
     {
         [SerializeField] private EnemyIdleState _idleState;
         [SerializeField] private EnemyLocomotionState _locomotionState;
@@ -37,6 +38,21 @@ namespace ProjectCore.TechnicalPrototype
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _abilityCollection = abilityCollection ??
                 throw new ArgumentNullException(nameof(abilityCollection));
+        }
+
+        public ActionPhase CurrentActionPhase =>
+            TryGetActionState(out IEnemyActionPhaseAccessor action) ? action.Phase : ActionPhase.None;
+
+        public bool TryGetActiveAttack(out CombatActionProfileConfig profile)
+        {
+            if (TryGetActionState(out IEnemyActionPhaseAccessor action) && action.Phase == ActionPhase.Active)
+            {
+                profile = action.ActionProfile;
+                return true;
+            }
+
+            profile = null;
+            return false;
         }
 
         protected override EnemyEntityState InitialState => EnemyEntityState.Idle;
@@ -72,6 +88,20 @@ namespace ProjectCore.TechnicalPrototype
             }
         }
 
+        private bool TryGetActionState(out IEnemyActionPhaseAccessor action)
+        {
+            if (States != null &&
+                States.TryGetValue(_stateData.CurrentState, out BaseEntityState<EnemyEntityState, EnemyEntityPayload> state) &&
+                state is IEnemyActionPhaseAccessor accessor)
+            {
+                action = accessor;
+                return true;
+            }
+
+            action = null;
+            return false;
+        }
+
         protected override bool TryGetPayload(out EnemyEntityPayload payload)
         {
             EnemyInputFrameData input = default;
@@ -84,7 +114,8 @@ namespace ProjectCore.TechnicalPrototype
             payload = new EnemyEntityPayload(
                 direction: input.Direction,
                 isDashRequested: input.IsDashRequested,
-                dashTargetPosition: input.DashTargetPosition);
+                dashTargetPosition: input.DashTargetPosition,
+                isAttackRequested: input.IsAttackRequested);
             return true;
         }
     }

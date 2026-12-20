@@ -17,7 +17,7 @@ rework:
 
 stage: implementation
 status: in_progress
-current_subtask: FEAT-008
+current_subtask: FEAT-009
 current_milestone: MS-03
 
 results:
@@ -141,7 +141,15 @@ subtasks:
   FEAT-008:
     base_commit: abe673b
     architecture: {status: agent_passed, source: 'unity-planner; первая архитектура XL в MS-03, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок); меняет baseline рывка: Preparation 0,25 с перед рывком'}
-    implementation: {status: in_progress}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 659/659; координатор: результат reused на тех же Assets'}
+      - {name: 'PlayMode EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, PlayerEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 9/9, 3/3, 5/5, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client сценарии FEAT-008 (удар по клиенту, Dodge, рывок по двум игрокам, смерть врага в Preparation)', status: not_run, source: 'на verification MS-03'}
   FEAT-009:
     architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
     implementation: {status: pending}

@@ -13,5 +13,6 @@ MonoBehaviour:
   m_Name: Config_TechnicalPrototype_Enemy_DashAbility
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.TechnicalPrototype.EnemyDashChaseAbilityDefinition
   _dashMovementConfig: {fileID: 11400000, guid: 9b513e4623114764888c61e9ff09a2ed, type: 2}
+  _attackProfile: {fileID: 11400000, guid: 043bac65328d43649a68804bbd93f0c1, type: 2}
   _targetOffset: 0.15
   _startDistanceTolerance: 0.2

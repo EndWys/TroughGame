@@ -28,6 +28,21 @@ namespace ProjectCore.GameCore
             Assert.That(results, Is.Empty);
         }
 
+        [Test]
+        public void FillOverlappingForEnemyAttackerFindsPlayersAndNotEnemies()
+        {
+            var registry = new CombatHurtboxRegistry();
+            var player = new TestHurtbox(CombatTeam.Players, true, Vector2.zero);
+            registry.Register(player);
+            registry.Register(new TestHurtbox(CombatTeam.Enemies, true, Vector2.zero));
+            var shape = new CombatShapeData(CombatShapeType.Circle, Vector2.zero, Vector2.zero, 0.5f, 0f);
+            var results = new List<ICombatHurtbox>();
+
+            registry.FillOverlapping(CombatTeam.Enemies, shape, results);
+
+            Assert.That(results, Is.EqualTo(new ICombatHurtbox[] { player }));
+        }
+
         private sealed class TestHurtbox : ICombatHurtbox
         {
             private readonly Vector2 _center;
