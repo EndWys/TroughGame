@@ -8,7 +8,7 @@ mode_authorization: 'Ответ разработчика в AskUserQuestion: р�
 checkpoints:
   - 'DEC-004: склеенные кадры NorthWest заменить до завершения прототипа.'
   - 'Миграция на обновлённый процесс завершена; FEAT-003 начинать только по команде разработчика (запрос 16.12.2026).'
-  - 'XL: developer playtest после каждого milestone (правило координатора).'
+  - 'Снят 20.12.2026 по требованию разработчика: developer playtest не после milestone, а один раз на manual_check в конце плана (ответ: «не отдавал мне на проверку кейсы пока фитча не завершена»).'
 git:
   branch: feature/tg-27-combat-system # папка фичи и ID остаются tg-22-combat-system
   base: d04b32aa9edeffdec84f85d392535d6f50c0224c # origin/main; tg-22 влита merge-коммитом 40bf132
@@ -189,10 +189,10 @@ milestones:
         CASE-012: {owner: agent, expected: 'N4: смерть игрока клиента, ввод не действует, враги переключаются на Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-012/ideal/20261220-151655-a714d7'}
         CASE-013: {owner: agent, expected: 'N5: нет friendly fire по игроку Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-013/ideal/20261220-151540-bfbf4f'}
         CASE-014: {owner: agent, expected: 'FEAT-004: последовательность Dodge, Attack и фазы совпадают на Host и клиенте', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-014/ideal/20261220-151605-ea4347'}
-        CASE-015: {owner: developer, expected: 'FEAT-003: кадры пилота и NorthWest выглядят правильно', status: pending_developer}
-        CASE-016: {owner: developer, expected: 'Атака и Dodge: отзывчивость, вес, длительность фаз, цепочка (геймпад и клавиатура/мышь)', status: pending_developer}
-        CASE-017: {owner: developer, expected: 'Debug-каналы Combat/Hitbox и Combat/Hurtbox читаемы и совпадают с тем, что реально попадает', status: pending_developer}
-        CASE-018: {owner: developer, expected: 'Смерть врага (5 ударов) и despawn через 1 с с placeholder-анимацией; вид мёртвого игрока', status: pending_developer}
+        CASE-015: {owner: developer, expected: 'FEAT-003: пилотные кадры в игре не интегрированы (DEC-005: кадры, клипы и скрипт не входят в ветку фичи, FEAT-013 их воспроизводит); проверка переносится на FEAT-013', status: pending_developer, actual: 'разработчик 20.12.2026: анимации в игре нет (ожидаемо до FEAT-013)'}
+        CASE-016: {owner: developer, expected: 'Атака и Dodge: отзывчивость, вес, длительность фаз, цепочка (геймпад и клавиатура/мышь)', status: pending_developer, actual: 'разработчик 20.12.2026: технически фазы есть, ощущение без анимаций оценить нельзя; клавиатура+мышь смотрел, геймпад не проверяет'}
+        CASE-017: {owner: developer, expected: 'Debug-каналы Combat/Hitbox и Combat/Hurtbox читаемы и совпадают с тем, что реально попадает; hurtbox краснеет при получении урона', status: pending_developer, actual: 'разработчик 20.12.2026: hurtbox врага не виден, момента попадания нет; исправлено после ответа (поиск компонента, красная подсветка), повторная проверка не выполнена'}
+        CASE-018: {owner: developer, expected: 'Смерть врага (5 ударов) и despawn через 1 с с placeholder-анимацией; вид мёртвого игрока', status: pending_developer, actual: 'разработчик 20.12.2026: враг умирает за 5 ударов, despawn не происходит; смерть игрока невозможна до FEAT-008 (врагам нечем бить). Repro 20.12.2026 в обычном Solo (REPRO-001, I1, без расстановки врагов): despawn через 1,0 с у Enemy и Dash Enemy, консоль чистая, не воспроизведено: .ai/evidence/playtest/tg-22-combat-system/repro/REPRO-001/20261220-161120-3a8f28'}
       playmode: 'CombatDamagePlayModeTests 4/4, PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3 (playtester)'
     base_commit: 9c4d0eb
   MS-03:
@@ -209,6 +209,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: developer
-  description: 'Checkpoint XL: developer playtest MS-02 (CASE-015..018, pending_developer). После ответа: FEAT-008 (первая архитектура MS-03 останавливается для принятия разработчиком).'
-  authorization: 'Чекпоинт из checkpoints: developer playtest после каждого milestone (правило координатора XL).'
+  owner: agent
+  description: 'Разобрать ответ разработчика по MS-02: воспроизвести despawn врага (repro playtester), исправить, затем перейти к FEAT-008. Developer-кейсы копятся до manual_check.'
+  authorization: 'Ответ разработчика 20.12.2026: Automatic без остановок до блокера или конца плана.'

@@ -6,6 +6,7 @@ namespace ProjectCore.GameCore
     public static class CombatShapeDebugUtility
     {
         public const string HurtboxChannel = "Combat/Hurtbox";
+        public const string HurtboxHitChannel = "Combat/Hurtbox/Hit";
         public const string HitboxChannel = "Combat/Hitbox";
 
         public static void Draw(

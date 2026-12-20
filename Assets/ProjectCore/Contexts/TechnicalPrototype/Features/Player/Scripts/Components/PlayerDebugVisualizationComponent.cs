@@ -24,6 +24,7 @@ namespace ProjectCore.TechnicalPrototype
 
         private CombatHurtboxComponent _hurtbox;
         private CombatHitProbeComponent _hitProbe;
+        private CombatHitFlashDebugData _hitFlash;
 
         public void DrawDebug(DebugVisualizationContextAdapter context)
         {
@@ -43,16 +44,20 @@ namespace ProjectCore.TechnicalPrototype
 
         private void DrawCombatShapes(DebugVisualizationContextAdapter context)
         {
-            if (_hurtbox == null) _hurtbox = GetComponentInParent<CombatHurtboxComponent>();
-            if (_hitProbe == null) _hitProbe = GetComponentInParent<CombatHitProbeComponent>();
+            if (_hurtbox == null) _hurtbox = _playerNetworkEntity.GetComponentInChildren<CombatHurtboxComponent>(true);
+            if (_hitProbe == null) _hitProbe = _playerNetworkEntity.GetComponentInChildren<CombatHitProbeComponent>(true);
             if (_hurtbox == null || !_hurtbox.IsComponentAvailable)
             {
                 return;
             }
 
             float z = transform.position.z;
+            _hitFlash.Update(_playerNetworkEntity.Health);
             CombatShapeDebugUtility.Draw(
-                context, _hurtbox.WorldShape, z, CombatShapeDebugUtility.HurtboxChannel);
+                context,
+                _hurtbox.WorldShape,
+                z,
+                _hitFlash.IsActive ? CombatShapeDebugUtility.HurtboxHitChannel : CombatShapeDebugUtility.HurtboxChannel);
 
             if (_hitProbe == null)
             {

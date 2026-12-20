@@ -15,6 +15,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private EnemyNetworkEntityComponent _enemyNetworkEntity;
 
         private CombatHurtboxComponent _hurtbox;
+        private CombatHitFlashDebugData _hitFlash;
         private NetworkEntityRegistry _networkEntityRegistry;
         private IEnemySteeringService _enemySteeringService;
 
@@ -40,11 +41,15 @@ namespace ProjectCore.TechnicalPrototype
             context.Value(BehaviourChannel, "Health", _enemyNetworkEntity.Health);
             context.Value(BehaviourChannel, "Previous", _enemyNetworkEntity.PreviousBehaviourState);
             context.Value(TargetChannel, "Entity", _enemyNetworkEntity.TargetEntityId);
-            if (_hurtbox == null) _hurtbox = GetComponentInParent<CombatHurtboxComponent>();
+            if (_hurtbox == null) _hurtbox = _enemyNetworkEntity.GetComponentInChildren<CombatHurtboxComponent>(true);
             if (_hurtbox != null && _hurtbox.IsComponentAvailable)
             {
+                _hitFlash.Update(_enemyNetworkEntity.Health);
                 CombatShapeDebugUtility.Draw(
-                    context, _hurtbox.WorldShape, transform.position.z, CombatShapeDebugUtility.HurtboxChannel);
+                    context,
+                    _hurtbox.WorldShape,
+                    transform.position.z,
+                    _hitFlash.IsActive ? CombatShapeDebugUtility.HurtboxHitChannel : CombatShapeDebugUtility.HurtboxChannel);
             }
 
             EnemySteeringData steering = _enemySteeringService.LastCalculation;
