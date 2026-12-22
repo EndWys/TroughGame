@@ -1,4 +1,5 @@
 using System;
+using ProjectCore.GameCore;
 using ProjectCore.Template;
 
 namespace ProjectCore.TechnicalPrototype
@@ -7,9 +8,13 @@ namespace ProjectCore.TechnicalPrototype
     {
         private readonly IMatchController _matchController;
 
-        public MatchCheatHandler(IMatchController matchController)
+        private readonly NetworkEntityRegistry _networkEntityRegistry;
+
+        public MatchCheatHandler(IMatchController matchController, NetworkEntityRegistry networkEntityRegistry)
         {
             _matchController = matchController ?? throw new ArgumentNullException(nameof(matchController));
+            _networkEntityRegistry = networkEntityRegistry ??
+                throw new ArgumentNullException(nameof(networkEntityRegistry));
         }
 
         [CheatCommand("match_start", "Match")]
@@ -46,6 +51,14 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             return $"Match state: {_matchController.State}.";
+        }
+
+        // Read-only on every peer, clients included: the lines are compared between peers.
+        [CheatCommand("match_digest", "Match")]
+        private string ShowDigest()
+        {
+            string digest = CombatDigestUtility.Format(CombatDigestUtility.Capture(_networkEntityRegistry));
+            return $"Match {_matchController.State} | {digest}";
         }
     }
 }

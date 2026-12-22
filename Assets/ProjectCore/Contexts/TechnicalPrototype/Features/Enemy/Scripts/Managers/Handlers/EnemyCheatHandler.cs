@@ -37,6 +37,43 @@ namespace ProjectCore.TechnicalPrototype
             return "Dash enemy spawned.";
         }
 
+        [CheatCommand("enemy_spawn_wave", "Enemy")]
+        private string SpawnWave(
+            [CheatArgument("count")] int count = 24,
+            [CheatArgument("dash_every")] int dashEveryNth = 3)
+        {
+            EnemySpawnValidation.ValidateWave(count, dashEveryNth);
+
+            if (!_enemySpawnComponent.CanManageEnemies())
+            {
+                throw new InvalidOperationException(
+                    "Enemy wave spawn is only available in a running Solo or Host session.");
+            }
+
+            int spawned = 0;
+            int dash = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                // Every dashEveryNth-th enemy is a Dash Enemy; zero disables them.
+                bool isDash = dashEveryNth > 0 && (i + 1) % dashEveryNth == 0;
+
+                if (!(isDash ? _enemySpawnComponent.SpawnDashEnemy() : _enemySpawnComponent.SpawnEnemy()))
+                {
+                    break;
+                }
+
+                spawned++;
+
+                if (isDash)
+                {
+                    dash++;
+                }
+            }
+
+            return $"Spawned enemies: {spawned} (dash {dash}).";
+        }
+
         [CheatCommand("enemy_despawn", "Enemy")]
         private string DespawnEnemies()
         {
