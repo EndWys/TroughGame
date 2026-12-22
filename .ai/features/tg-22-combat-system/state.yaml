@@ -17,7 +17,7 @@ rework:
 
 stage: architecture
 status: in_progress
-current_subtask: FEAT-016
+current_subtask: FEAT-018
 current_milestone: MS-05
 
 results:
@@ -207,10 +207,17 @@ subtasks:
       - {name: 'validate-unity Compile и EditMode после исправления CASE-042', status: passed, source: 'координатор: 211/211'}
       - {name: 'Validate-Architecture Strict и git diff --check после исправления', status: passed, source: 'координатор: 0 errors'}
   FEAT-016:
-    architecture: {status: in_progress}
-    implementation: {status: pending}
+    base_commit: 40438c8
+    architecture: {status: accepted, source: 'Ответ разработчика 22.12.2026 (DEC-006): вариант A окна Host, D1 и нововведения плана приняты. unity-planner 22.12.2026: фича Match, Host-тик, периодический spawn 1/4/3/8, Restart пересоздаёт игроков (D1, отход от плана), F7-F9 → cheat-команды; решение разработчика: форма окна Host'}
+    implementation: {status: complete, source: 'unity-implementer 22.12.2026: фича Match (Waiting/Running/Defeated, Host-тик, spawn 1/4/3/8, поражение, Restart с пересозданием игроков), IMGUI-окно Host (F6), cheat match_start/match_restart/match_state, IEnemySpawner/IPlayerSpawner/IPlayerRosterProbe, F7-F9 удалены, сцена (MatchController, MatchUI, точки врагов), NETWORK_STANDARD без двух отклонений. Агентские выборы: точки врагов на открытой площадке у старта, SpawnPoint_01 перенесён (-1.5,-1.6) с проверкой ≥3 ед. от игроков. Implementer остановил чужой Play Mode (Host-сессия разработчика ~14:00) запуском компиляции — сообщено разработчику'}
+    checks:
+      - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 847/847'}
+      - {name: 'PlayMode MatchPlayModeTests, ApplicationStartupPlayModeTests', status: passed, source: 'отчёт implementer: 3/3, 6/6'}
+      - {name: 'PlayMode PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests', status: passed, source: 'отчёт implementer: 5/5, 9/9 (до переноса SpawnPoint_01)'}
+      - {name: 'Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
   FEAT-018:
-    architecture: {status: pending}
+    architecture: {status: in_progress}
     implementation: {status: pending}
 
 milestones:
@@ -328,7 +335,7 @@ milestones:
         CASE-041: {owner: agent, expected: 'Hitstop держит контактный кадр атакующего, длительность атаки в тиках не меняется', status: agent_passed, input_level: I1, actual: 'rework 2: замер через onBeforeRender и IAfterTick: Sword ровно 36 тиков с ударом и без; все удерживаемые кадры hitstop, включая первый, контактные 002/003. Прежние провалы были ошибками замера сценария', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-132801-fc836e'}
         CASE-042: {owner: agent, expected: 'Полоски HP полные, короче после удара с левым краем, 0 при смерти, исчезают с объектом', status: agent_passed, input_level: I3, actual: 'после исправления 1de0cf3; два прежних прогона agent_failed (заливка 0)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-042/20261222-104204-2bd14e'}
         CASE-043: {owner: agent, expected: 'Красный hurtbox, вспышка и тряска при попадании (скриншот)', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-043/20261222-103122-841bb4'}
-        CASE-044: {owner: developer, expected: 'Сеть (Host+клиент): кадры атак Host на прокси клиента; атака клиента, hitstop владельца, свои кадры не идут назад. Судить: на каком кадре клиент-владелец замирает при hitstop', status: pending_developer, actual: 'агент inconclusive (rework 2): прогон 2 — все проверки прошли (сегменты 5/7/5, монотонность, HP 40, замирание); прогон 1 — последний кадр прокси Host 3 против 5 у клиента. Наблюдение: у клиента-владельца hitstop замирает на кадре 004/005 (Recovery), а не на контактном 002/003 — подтверждение удара приходит от Host с задержкой (как MS-03-VER-001); по обновлённой архитектуре замирает текущий кадр', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133233-76331a; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133601-1b2d37'}
+        CASE-044: {owner: developer, expected: 'Сеть (Host+клиент): кадры атак Host на прокси клиента; атака клиента, hitstop владельца, свои кадры не идут назад. Судить: на каком кадре клиент-владелец замирает при hitstop', status: pending_developer, actual: 'агент inconclusive (rework 2): прогон 2 — все проверки прошли (сегменты 5/7/5, монотонность, HP 40, замирание); прогон 1 — последний кадр прокси Host 3 против 5 у клиента. Наблюдение: у клиента-владельца hitstop замирает на кадре 004/005 (Recovery), а не на контактном 002/003 — подтверждение удара приходит от Host с задержкой (как MS-03-VER-001); по обновлённой архитектуре замирает текущий кадр. Разработчик 22.12.2026 принял расхождение как допустимое следствие архитектуры (DEC-007)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133233-76331a; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133601-1b2d37'}
         CASE-045: {owner: agent, expected: 'Сеть: полоски HP совпадают на пирах; смерть врага 000..004 на клиенте', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-045/ideal/20261222-104946-d7f848'}
         CASE-046: {owner: developer, expected: 'Поздний вход: мёртвый игрок сразу на кадре смерти 004, полоски показывают текущее HP', status: pending_developer, actual: 'агентский прогон невозможен: _baseline.cs проверяется после входа и видит мёртвого игрока', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-105447-0a919b'}
         CASE-047: {owner: developer, expected: 'Вид полоски HP (высота 1,2, размер, цвета) и читаемость над игроком и врагами', status: pending_developer}

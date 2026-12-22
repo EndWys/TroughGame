@@ -599,8 +599,9 @@ namespace ProjectCore.Template
                 uiRoot,
                 "EventSystem",
                 "ScreenNavigationUI",
-                "PopupUI");
-            AssertDirectChildren(gameplayRoot, "Player", "Enemy");
+                "PopupUI",
+                "MatchUI");
+            AssertDirectChildren(gameplayRoot, "Player", "Enemy", "Match");
             AssertDirectChildren(environmentRoot, "Level");
 
             Transform sceneFeatures = contextRoot.GetChild(1);
@@ -621,6 +622,7 @@ namespace ProjectCore.Template
             Assert.That(sceneFeatures.GetComponent<PopupFeature>(), Is.Not.Null);
             Assert.That(sceneFeatures.GetComponent<PlayerFeature>(), Is.Not.Null);
             Assert.That(sceneFeatures.GetComponent<EnemyFeature>(), Is.Not.Null);
+            Assert.That(sceneFeatures.GetComponent<MatchFeature>(), Is.Not.Null);
             Assert.That(sceneContext.GetComponent<TechnicalPrototypeContextInstaller>(), Is.Null);
             Assert.That(sceneContext.GetComponent<InputFeature>(), Is.Null);
             Assert.That(sceneContext.GetComponent<ScreenNavigationFeature>(), Is.Null);
@@ -638,7 +640,17 @@ namespace ProjectCore.Template
             AssertDirectChildren(enemy, "EnemySpawnController", "SpawnPoints", "Entities");
             Assert.That(enemy.GetChild(0).GetComponent<EnemySpawnComponent>(), Is.Not.Null);
             Assert.That(HasComponentNamed(enemy.GetChild(0).gameObject, "NetworkObject"), Is.True);
-            AssertDirectChildren(enemy.GetChild(1), "SpawnPoint_01");
+            AssertDirectChildren(
+                enemy.GetChild(1),
+                "SpawnPoint_01",
+                "SpawnPoint_02",
+                "SpawnPoint_03",
+                "SpawnPoint_04");
+            Transform match = gameplayRoot.GetChild(2);
+            AssertDirectChildren(match, "MatchController");
+            Assert.That(match.GetChild(0).GetComponent<MatchComponent>(), Is.Not.Null);
+            Assert.That(HasComponentNamed(match.GetChild(0).gameObject, "NetworkObject"), Is.True);
+            Assert.That(uiRoot.GetChild(3).GetComponent<MatchWindowComponent>(), Is.Not.Null);
             Assert.That(
                 sceneContext.Container.ResolveId<Transform>(PlayerNetworkEntityConstants.EntitiesContainer),
                 Is.SameAs(player.Find("Entities")));

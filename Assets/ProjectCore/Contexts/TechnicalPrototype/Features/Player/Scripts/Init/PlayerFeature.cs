@@ -18,6 +18,8 @@ namespace ProjectCore.TechnicalPrototype
             BindFromInstance<Transform, Transform>(
                 _entitiesContainer, PlayerNetworkEntityConstants.EntitiesContainer);
             BindAsSingle<INetworkEntityFactory, PlayerNetworkEntityFactory>();
+            BindFromInstance<IPlayerSpawner, PlayerSpawnComponent>(_spawnComponent);
+            BindAsSingle<IPlayerRosterProbe, PlayerRosterService>();
         }
 
         protected override UniTask InitializeAsync(CancellationToken cancellationToken)

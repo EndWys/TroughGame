@@ -252,7 +252,5 @@ that touches it; do not copy these patterns.
 | --- | --- | --- |
 | `GameCore` `TransformMovementBodyComponent._velocity` | predicted velocity is a plain field, not rolled back on resimulation | `[Networked]` or derived each tick |
 | `GameCore` `TickTimerExtensions.IsEnabled` | returns `ExpiredOrNotRunning` (true when the timer is not active); the name reads the opposite | name by meaning (`IsInactive`) when touched |
-| `TechnicalPrototype` `PlayerNetworkEntityFactory` | no state-authority guard (Enemy factory has `EnsureHost`) | factories check state authority |
-| `TechnicalPrototype` `EnemySpawnComponent.Update` | debug spawn reads `Keyboard.current` in `Update` | debug input through the debug tooling, spawn on the state authority |
 | legacy `Prototype` context | older player prefab with `NetworkRigidbody3D` | not a reference; follow the current reference entities |
 | `GameCore` `BaseNetworkStateMachine` | unused legacy base (no subclasses); keeps the state on the machine and calls `SetIsSimulated(Object, true)` on every peer | do not use; network state machines derive from `BaseNetworkEntityStateMachine` |
