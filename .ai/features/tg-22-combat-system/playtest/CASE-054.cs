@@ -1,14 +1,21 @@
 // MS-05 CASE-054 (FEAT-018 N3: two-peer reconciliation, Host + Client, standard: ideal and poor). Fresh session (baseline).
 // Level I1 on both peers (virtual gamepads: West = Attack, South = Dodge, RightShoulder = CycleAttack, stick) and I3 on the Host
 // (cheats, HP support of both players during the fight, direct damage to kill the client). Wave 6 (enemy_spawn_wave 6 3 = 4 Enemy + 2 Dash).
+// r2 (Milestone Rework attempt 1 re-run), corrections:
+//  1. Forward ticks are counted by a SimulationBehaviour (FixedUpdateNetwork) on both peers, not by IAfterTick (dead in reused sessions);
+//     the Host's ticks per 1 s window come from that observer's time log. The observer's Ticks must be > 0 on each peer.
+//  3. Dodge probes: stick held right, South re-pressed about every 0.1 s until Dodge starts; the limit (1.0 s + RTT on poor) is measured
+//     from the FIRST press. Lost first presses and the state at that moment are counted and reported.
+//     The Host's RTT limit uses the client's RTT, which the client publishes ("rtt.client"); the Host's own RTT is 0.
+//  4. Rest comparison: only when the enemy set is stable (equal tables, equal enemy counts, no hitstun, players Idle/Locomotion), AI kept
+//     Disabled by the Host, both peers publish until both agree (deadline 25 s). A disagreement prints the differing rows (product finding).
 // Expected:
 //  - Attack choice is individual: the Host keeps Sword (index 0), the client cycles to Thrust (index 2); both peers see the same
 //    SelectedAttackIndex for each player.
-//  - Fight 20 s with Attacks and Dodge probes on both peers: Dodge starts within 1.0 s of the press (+ RTT on poor) on the owner's
+//  - Fight 20 s with Attacks and Dodge probes on both peers: Dodge starts within 1.0 s of the first press (+ RTT on poor) on the owner's
 //    peer and on the Host; forward ticks of the Host are 60 per second (>= 54 in every 1 s window).
-//  - Rest: the Host sets every enemy to Disabled and releases input; 3 s later the per-entity table (HP, Dead, ReceivedHitId,
-//    ConfirmedHitId, SelectedAttackIndex, IsInvulnerable, IsHitstunActive) and the match_digest string are equal on both peers.
-//    No player is invulnerable at rest.
+//  - Rest: the per-entity table (HP, Dead, ReceivedHitId, ConfirmedHitId, SelectedAttackIndex, IsInvulnerable, IsHitstunActive) and the
+//    match_digest string are equal on both peers when the enemy set is stable. No player is invulnerable at rest.
 //  - The Host kills the client: client Dead on both peers. The dead client's Attack and stick input do not change its
 //    CombatAction.ExecutionId, ConfirmedHitId or position (on both peers).
 //  - Host match_restart: digest "players 2 (alive 2, dead 0)" and "enemies 0 (alive 0, dead 0)" on both peers.
@@ -29,12 +36,36 @@ using ProjectCore.TechnicalPrototype;
 
 public static class PlaytestScenario
 {
+    // Forward-tick observer (correction 1): FixedUpdateNetwork runs before the entities simulate, so at tick T it sees the state after T-1.
+    public sealed class TickProbe : SimulationBehaviour
+    {
+        public Action OnForwardTick;
+        public int Ticks;
+        public override void FixedUpdateNetwork()
+        {
+            if (!Runner.IsForward) return;
+            Ticks++;
+            OnForwardTick?.Invoke();
+        }
+    }
+
+    sealed class Agree
+    {
+        public string Mine, Theirs, Digest, TheirsDigest, Diff = "";
+        public int Rounds, Count, TheirsCount;
+        public bool Agreed;
+    }
+
     static PlayerNetworkEntityComponent HostP, ClientP;
     static NetworkEntityRegistry Reg;
     static IMatchController Match;
     static MatchComponent MatchC;
     static IEnemySpawner Spawner;
     static int HostId, ClientId;
+    static Playtest _pt;
+    static TickProbe _probe;
+    static bool _recording;
+    static readonly List<(float t, int tick)> TickLog = new List<(float t, int tick)>();
 
     static List<EnemyNetworkEntityComponent> Enemies() =>
         Reg.GetByType(EnemyNetworkEntityConstants.Enemy).OfType<EnemyNetworkEntityComponent>().ToList();
@@ -76,6 +107,10 @@ public static class PlaytestScenario
         MatchC = Object.FindFirstObjectByType<MatchComponent>();
         Spawner = pt.Resolve<IEnemySpawner>();
         pt.SetDebugTool("Cheats", true);
+        _pt = pt;
+        _probe = new GameObject("CASE-054 tick probe").AddComponent<TickProbe>();
+        _probe.OnForwardTick = () => { if (_recording) TickLog.Add((Time.realtimeSinceStartup, _pt.Runner.Tick.Raw)); };
+        pt.Runner.AddGlobal(_probe);
         return MatchC != null;
     }
 
@@ -89,7 +124,22 @@ public static class PlaytestScenario
         }
         if (!await pt.WaitForScene()) return;
         if (!await Setup(pt)) return;
-        if (pt.IsHost) await Host(pt); else await Client(pt);
+        try
+        {
+            if (pt.IsHost) await Host(pt); else await Client(pt);
+        }
+        finally
+        {
+            if (_probe != null)
+            {
+                pt.Pad.Neutral();
+                pt.Note($"{pt.Role} tick probe: forward ticks observed={_probe.Ticks}");
+                pt.Check(pt.Role + ".tick_probe_alive", _probe.Ticks > 0, $"ticks={_probe.Ticks}");
+                pt.Runner.RemoveGlobal(_probe);
+                Object.Destroy(_probe.gameObject);
+                _probe = null;
+            }
+        }
         pt.Check(pt.Role + ".console_clean", Playtest.ConsoleErrors().Count == 0, string.Join(" | ", Playtest.ConsoleErrors().Take(3)));
     }
 
@@ -107,31 +157,80 @@ public static class PlaytestScenario
         return string.Join(";", lines);
     }
 
-    // Replicated state is compared by waiting for agreement (skill rule): each peer republishes its table and digest every 0.5 s
-    // for up to 8 s and stops when the peer's latest values are equal to its own. Run 1 read one snapshot at +3 s and missed
-    // the enemies still being replicated away under the poor profile.
-    static async Task<(string mine, string theirs, string digest, string theirsDigest, int rounds)> AgreeRest(Playtest pt, string me, string peer)
+    // Stable set: nothing in hitstun, both players Idle or Locomotion (no attack or effect running).
+    static bool Quiet() =>
+        HostP != null && ClientP != null && !HostP.IsHitstunActive && !ClientP.IsHitstunActive
+        && (HostP.CurrentState == PlayerEntityState.Idle || HostP.CurrentState == PlayerEntityState.Locomotion)
+        && (ClientP.CurrentState == PlayerEntityState.Idle || ClientP.CurrentState == PlayerEntityState.Locomotion)
+        && !Enemies().Any(e => e.IsHitstunActive);
+
+    static string DiffRows(string mine, string theirs, string mineName, string theirsName)
     {
-        string mine = null, digest = null, theirs = null, theirsDigest = null;
-        int rounds = 0;
-        float deadline = Time.realtimeSinceStartup + 8f;
+        if (mine == null || theirs == null) return "no table from a peer";
+        var a = mine.Split(';'); var b = theirs.Split(';');
+        return $"{mineName}-only [{string.Join(" ; ", a.Except(b).Take(6))}] {theirsName}-only [{string.Join(" ; ", b.Except(a).Take(6))}]";
+    }
+
+    // Rest comparison (correction 4): both peers publish table, digest, enemy count and quiet flag every 0.5 s; each stops
+    // only when its own snapshot equals the peer's, the set is quiet, and the peer has also agreed. The Host keeps the AI disabled.
+    static async Task<Agree> AgreeRest(Playtest pt, string me, string peer, bool isHost)
+    {
+        var a = new Agree();
+        float deadline = Time.realtimeSinceStartup + 25f;
         while (Time.realtimeSinceStartup < deadline)
         {
-            rounds++;
-            mine = Table();
-            ExecuteCheat(pt, "match_digest", out digest);
-            pt.Publish("table." + me, mine);
+            a.Rounds++;
+            if (isHost) foreach (var e in Enemies()) e.ChangeState(EnemyBehaviourStateType.Disabled);
+            a.Mine = Table();
+            ExecuteCheat(pt, "match_digest", out string digest);
+            a.Digest = digest;
+            a.Count = Enemies().Count;
+            bool quiet = Quiet();
+            pt.Publish("table." + me, a.Mine);
             pt.Publish("digest." + me, digest);
-            theirs = pt.Read("table." + peer);
-            theirsDigest = pt.Read("digest." + peer);
-            if (theirs != null && theirs == mine && theirsDigest == digest) break;
-            await pt.Seconds(0.5f);
+            pt.Publish("count." + me, a.Count);
+            pt.Publish("quiet." + me, quiet ? "1" : "0");
+            a.Theirs = pt.Read("table." + peer);
+            a.TheirsDigest = pt.Read("digest." + peer);
+            string theirsCount = pt.Read("count." + peer), theirsQuiet = pt.Read("quiet." + peer);
+            a.TheirsCount = int.TryParse(theirsCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tc) ? tc : -1;
+            bool mineAgreed = a.Theirs != null && a.Theirs == a.Mine && a.TheirsDigest == digest && a.TheirsCount == a.Count && quiet && theirsQuiet == "1";
+            pt.Publish("agreed." + me, mineAgreed ? "1" : "0");
+            if (mineAgreed && pt.Read("agreed." + peer) == "1") { a.Agreed = true; break; }
+            await pt.Seconds(0.5f, _ => KeepBoth());
         }
-        return (mine, theirs, digest, theirsDigest, rounds);
+        a.Diff = a.Agreed ? "" : DiffRows(a.Mine, a.Theirs, me, peer);
+        return a;
     }
 
     static string Line(string id, int hp, bool dead, uint rx, uint cx, string sel, bool inv, bool hs) =>
         $"{id}|{hp}|{dead}|{rx}|{cx}|{sel}|{inv}|{hs}";
+
+    // Dodge probe (correction 3): stick held right; South is re-pressed about every 0.1 s until Dodge starts; the limit is measured
+    // from the FIRST press. A first press that did not start Dodge is lost; its state is returned.
+    static async Task<(bool ok, float latency, bool firstLost, string firstState, int presses)> DodgeProbe(Playtest pt, PlayerNetworkEntityComponent p, float limit)
+    {
+        float t0 = Time.realtimeSinceStartup;
+        string firstState = $"state={p.CurrentState} hitstun={p.IsHitstunActive}";
+        pt.Pad.Stick(Vector2.right);
+        bool dodged = false; int presses = 0;
+        while (!dodged && Time.realtimeSinceStartup - t0 < limit)
+        {
+            presses++;
+            await pt.Pad.Tap(GamepadButton.South, 0.05f);
+            dodged = await pt.Until(() => p.CurrentState == PlayerEntityState.Dodge, 0.05f);
+        }
+        pt.Pad.Stick(Vector2.zero);
+        float latency = Time.realtimeSinceStartup - t0;
+        return (dodged && latency <= limit, latency, !(dodged && presses == 1), firstState, presses);
+    }
+
+    // Dodge limit on poor: 1.0 s + RTT. The Host's own RTT is 0, so it uses the client's published RTT.
+    static float RttLimit(Playtest pt)
+    {
+        double client = double.TryParse(pt.Read("rtt.client") ?? "0", NumberStyles.Float, CultureInfo.InvariantCulture, out double c) ? c : 0;
+        return (float)Math.Max(Math.Max(0, pt.Rtt), client);
+    }
 
     static async Task Host(Playtest pt)
     {
@@ -139,14 +238,14 @@ public static class PlaytestScenario
         pt.Check("wave6.cheat_ok", ExecuteCheat(pt, "enemy_spawn_wave 6 3", out string w), w);
         pt.Signal("host.wave");
         pt.Check("client.thrust_seen_on_host", await pt.WaitSignal("client.thrust", 60f), "client did not select Thrust");
-        // The selection replicates with a delay: agreement is awaited, not read at one instant.
         bool replicaThrust = await pt.Until(() => ClientP.SelectedAttackIndex == 2, 3f);
         pt.Check("host.selected_sword_replica_thrust", replicaThrust && HostP.SelectedAttackIndex == 0,
             $"host={HostP.SelectedAttackIndex} client(replica)={ClientP.SelectedAttackIndex}");
 
         // Fight 20 s: Host attacks every 0.9 s and probes Dodge every 5 s; the client does the same on its own pad.
         float t0 = Time.realtimeSinceStartup, nextProbe = t0 + 5f;
-        int probes = 0, ok = 0; float worst = 0f;
+        int probes = 0, ok = 0, lost = 0; float worst = 0f; var lostStates = new List<string>();
+        TickLog.Clear(); _recording = true;
         pt.Signal("fight.start");
         while (Time.realtimeSinceStartup - t0 < 20f)
         {
@@ -158,27 +257,30 @@ public static class PlaytestScenario
                 nextProbe = Time.realtimeSinceStartup + 5f;
                 await Settle(HostP, 3f, pt);
                 probes++;
-                float a = Time.realtimeSinceStartup;
-                pt.Pad.Stick(Vector2.right);
-                await pt.Pad.Tap(GamepadButton.South, 0.1f);
-                pt.Pad.Stick(Vector2.zero);
-                bool d = await pt.Until(() => HostP.CurrentState == PlayerEntityState.Dodge, 1.0f + (float)Math.Max(0, pt.Rtt));
-                float lat = Time.realtimeSinceStartup - a;
-                worst = Math.Max(worst, lat);
-                if (d) ok++;
+                var pr = await DodgeProbe(pt, HostP, 1.0f + RttLimit(pt));
+                worst = Math.Max(worst, pr.latency);
+                if (pr.ok) ok++;
+                if (pr.firstLost) { lost++; lostStates.Add(pr.firstState); }
                 await Settle(HostP, 3f, pt);
             }
         }
-        pt.Check("fight.host_dodge_probes", probes >= 3 && ok == probes, $"probes={probes} ok={ok} worst={worst:0.00}s rtt={pt.Rtt:0.000}");
+        float fightEnd = Time.realtimeSinceStartup;
+        _recording = false;
+        pt.Check("fight.host_dodge_probes", probes >= 3 && ok == probes,
+            $"probes={probes} ok={ok} worst={worst:0.00}s rtt_limit={RttLimit(pt):0.000}s first presses lost={lost} [{string.Join(" | ", lostStates)}]");
         pt.Signal("host.fight.done");
         pt.Pad.Neutral();
 
-        // Rest: stop the AI and the input; compare the tables.
-        foreach (var e in Enemies()) e.ChangeState(EnemyBehaviourStateType.Disabled);
-        await pt.Seconds(3f, _ => KeepBoth());
-        var ag = await AgreeRest(pt, "host", "client");
-        pt.Check("rest.tables_equal", ag.theirs != null && ag.theirs == ag.mine, $"host={ag.mine?.Length} chars client={ag.theirs?.Length} rounds={ag.rounds}");
-        pt.Check("rest.digest_equal", ag.theirsDigest != null && ag.theirsDigest == ag.digest, $"host={ag.digest} | client={ag.theirsDigest}");
+        var secTicks = new List<int>();
+        for (float a = t0; a + 1f <= fightEnd; a += 1f) secTicks.Add(TickLog.Count(x => x.t >= a && x.t < a + 1f));
+        pt.Check("fight.host_ticks_ge_54_per_s", secTicks.Count > 0 && secTicks.All(v => v >= 54),
+            "forward ticks per 1 s window: " + string.Join(",", secTicks));
+
+        // Rest: the Host keeps the AI disabled and releases input; the tables are compared when the set is stable.
+        var ag = await AgreeRest(pt, "host", "client", true);
+        pt.Check("rest.tables_equal_stable", ag.Agreed,
+            $"rounds={ag.Rounds} enemies host={ag.Count} client={ag.TheirsCount} rows: {ag.Diff}");
+        pt.Check("rest.digest_equal", ag.Agreed && ag.Digest != null && ag.Digest == ag.TheirsDigest, $"host={ag.Digest} | client={ag.TheirsDigest}");
         pt.Check("rest.no_invulnerable", !HostP.IsInvulnerable && !ClientP.IsInvulnerable, $"host={HostP.IsInvulnerable} client={ClientP.IsInvulnerable}");
 
         // Kill the client (direct damage on the Host).
@@ -238,10 +340,11 @@ public static class PlaytestScenario
         // Fight: attack every 1.1 s, Dodge probe every 4 s.
         await pt.WaitSignal("fight.start", 60f);
         float t0 = Time.realtimeSinceStartup, nextProbe = t0 + 4f;
-        int probes = 0, ok = 0; float worst = 0f;
+        int probes = 0, ok = 0, lost = 0; float worst = 0f; var lostStates = new List<string>();
         var pad = pt.Pad;
         while (!(await pt.WaitSignal("host.fight.done", 0.01f)) && Time.realtimeSinceStartup - t0 < 22f)
         {
+            pt.Publish("rtt.client", pt.Rtt);
             await pad.Tap(GamepadButton.West, 0.1f);
             await pt.Seconds(1.0f);
             if (Time.realtimeSinceStartup >= nextProbe && !ClientP.IsDead)
@@ -249,25 +352,21 @@ public static class PlaytestScenario
                 nextProbe = Time.realtimeSinceStartup + 4f;
                 await Settle(ClientP, 3f, pt);
                 probes++;
-                float a = Time.realtimeSinceStartup;
-                pad.Stick(Vector2.right);
-                await pad.Tap(GamepadButton.South, 0.1f);
-                pad.Stick(Vector2.zero);
-                bool d = await pt.Until(() => ClientP.CurrentState == PlayerEntityState.Dodge, 1.0f + (float)Math.Max(0, pt.Rtt));
-                float lat = Time.realtimeSinceStartup - a;
-                worst = Math.Max(worst, lat);
-                if (d) ok++;
+                var pr = await DodgeProbe(pt, ClientP, 1.0f + (float)Math.Max(0, pt.Rtt));
+                worst = Math.Max(worst, pr.latency);
+                if (pr.ok) ok++;
+                if (pr.firstLost) { lost++; lostStates.Add(pr.firstState); }
                 await Settle(ClientP, 3f, pt);
             }
         }
-        pt.Check("fight.client_dodge_probes", probes >= 2 && ok == probes, $"probes={probes} ok={ok} worst={worst:0.00}s rtt={pt.Rtt:0.000}");
+        pt.Check("fight.client_dodge_probes", probes >= 2 && ok == probes,
+            $"probes={probes} ok={ok} worst={worst:0.00}s rtt={pt.Rtt:0.000} first presses lost={lost} [{string.Join(" | ", lostStates)}]");
         pad.Neutral();
 
         await pt.WaitSignal("host.fight.done", 60f);
-        await pt.Seconds(3f);
-        var ag = await AgreeRest(pt, "client", "host");
-        pt.Check("rest.client_agrees_with_host", ag.theirs != null && ag.theirs == ag.mine && ag.theirsDigest == ag.digest,
-            $"client={ag.mine?.Length} chars host={ag.theirs?.Length} rounds={ag.rounds}");
+        var ag = await AgreeRest(pt, "client", "host", false);
+        pt.Check("rest.client_agrees_with_host", ag.Agreed && ag.Digest != null && ag.Digest == ag.TheirsDigest,
+            $"client={ag.Mine?.Length} chars host={ag.Theirs?.Length} rounds={ag.Rounds} rows: {ag.Diff}");
 
         // Dead client: attack and stick must not change the client's combat state.
         await pt.WaitSignal("host.dead", 60f);

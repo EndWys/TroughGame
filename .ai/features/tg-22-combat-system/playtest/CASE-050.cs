@@ -1,3 +1,5 @@
+// r2 (Milestone Rework attempt 1 re-run): only the wall-time measurement changed. The wall-time watch starts before the press
+// (press, short wait, release, then await the watch). Tolerances are unchanged.
 // MS-05 CASE-050 (FEAT-018 N1 / AC-015: timings do not depend on frame rate; Solo). Level I1 (virtual gamepad: West = Attack,
 // South = Dodge, stick) and I3 (direct hit on the player's hurtbox, no enemy). Phases: 60 (baseline), 20, unlimited (-1); the frame rate
 // is restored to 60 at the end. No enemy is spawned (Match stays Waiting).
@@ -99,10 +101,12 @@ public static class PlaytestScenario
                 // Attack (Sword).
                 await Settle(p, 3f);
                 _probe.Attack = 0; _probe.Enabled = true;
+                // r2: the wall-time watch starts before the press (run 1 started after the release and read late).
+                var attackWallTask = WallTime(() => p.CurrentState == PlayerEntityState.Attack, 3f);
                 pt.Pad.Down(GamepadButton.West);
                 await pt.Seconds(0.1f);
                 pt.Pad.Up(GamepadButton.West);
-                float attackWall = await WallTime(() => p.CurrentState == PlayerEntityState.Attack, 3f);
+                float attackWall = await attackWallTask;
                 _probe.Enabled = false;
                 await Settle(p, 3f);
                 int attackTicks = _probe.Attack;
@@ -114,10 +118,11 @@ public static class PlaytestScenario
                 await pt.Seconds(0.5f);
                 _probe.Dodge = 0; _probe.Enabled = true;
                 pt.Pad.Stick(Vector2.right);
+                var dodgeWallTask = WallTime(() => p.CurrentState == PlayerEntityState.Dodge, 3f);
                 pt.Pad.Down(GamepadButton.South);
                 await pt.Seconds(0.1f);
                 pt.Pad.Up(GamepadButton.South);
-                float dodgeWall = await WallTime(() => p.CurrentState == PlayerEntityState.Dodge, 3f);
+                float dodgeWall = await dodgeWallTask;
                 pt.Pad.Stick(Vector2.zero);
                 _probe.Enabled = false;
                 await Settle(p, 3f);

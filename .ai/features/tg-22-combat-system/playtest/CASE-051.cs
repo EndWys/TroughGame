@@ -1,3 +1,6 @@
+// r2 (Milestone Rework attempt 1 re-run): Dodge probe re-presses South about every 0.1 s until Dodge starts, limit 1.0 s from the
+// FIRST press, lost first presses counted and reported; Settle requires !IsHitstunActive; MS-05-VER-001 frame index/time reported
+// relative to the wave call. Tick counting (IAfterTick observer) and tolerances unchanged.
 // MS-05 CASE-051 (FEAT-018 N2 / AC-016, Solo mass combat; DEC-008 P-2, P-4..P-7). Level I1 (virtual gamepad: West = Attack,
 // RightShoulder = CycleAttack to Spin, South = Dodge, stick) and I3 (cheat commands, HP support of the player, direct hit at the end).
 // Fresh session. Writes <evidence>/solo/perf.json (per-second frame and tick rows, totals). Stress 48 is observation only (no verdict).
@@ -209,6 +212,7 @@ public static class PlaytestScenario
         pt.Check("setup.spin", await pt.Until(() => p.SelectedAttackIndex == 1, 3f), $"index={p.SelectedAttackIndex}");
         _probe.KeepAlive = true; _probe.Active = true;
         pt.Check("match.start", ExecuteCheat(pt, "match_start", out string s1, out _), s1);
+        int waveIdx = FrameAt.Count; float waveAt = Time.realtimeSinceStartup; // MS-05-VER-001: frame index and time of the wave call
         pt.Check("wave24.cheat_ok", ExecuteCheat(pt, "enemy_spawn_wave 24 3", out string w1, out float waveCost), w1);
         pt.Check("wave24.call_under_500ms", waveCost <= 0.5f, $"call={waveCost:0.000}s");
         bool waveDone = await pt.Until(() => spawner.EnemyCount == 24, 2f);
@@ -220,7 +224,7 @@ public static class PlaytestScenario
 
         // Fight: 30 s, Spin every ~0.7 s, top-up below 16, Dodge probe every 3 s.
         float fightStart = Time.realtimeSinceStartup, nextProbe = fightStart + 3f, nextTopUp = fightStart + 1f;
-        int probes = 0, probesOk = 0; float worstProbe = 0f; var probeFail = new List<string>();
+        int probes = 0, probesOk = 0, firstLost = 0; float worstProbe = 0f; var probeFail = new List<string>(); var lostStates = new List<string>();
         var topUps = new List<float>();
         while (Time.realtimeSinceStartup - fightStart < 30f)
         {
@@ -243,14 +247,10 @@ public static class PlaytestScenario
                 // Dodge latency is measured from the press (a Hitstun press cannot start a Dodge by design).
                 await Settle(p, 3f);
                 probes++;
-                float t0 = Time.realtimeSinceStartup;
-                pt.Pad.Stick(Vector2.right);
-                await pt.Pad.Tap(GamepadButton.South, 0.1f);
-                pt.Pad.Stick(Vector2.zero);
-                bool dodged = await pt.Until(() => p.CurrentState == PlayerEntityState.Dodge, 1.0f);
-                float latency = Time.realtimeSinceStartup - t0;
-                worstProbe = Math.Max(worstProbe, latency);
-                if (dodged) probesOk++; else probeFail.Add($"state={p.CurrentState} hitstun={p.IsHitstunActive}");
+                var r = await DodgeProbe(pt, p, 1.0f);
+                worstProbe = Math.Max(worstProbe, r.latency);
+                if (r.ok) probesOk++; else probeFail.Add($"latency={r.latency:0.00}s presses={r.presses} first: {r.firstState}");
+                if (r.firstLost) { firstLost++; lostStates.Add(r.firstState); }
                 await Settle(p, 3f);
             }
         }
@@ -275,6 +275,11 @@ public static class PlaytestScenario
         pt.Check("fight.hitstun_gap_ge_60", _probe.MinEntryGap == int.MaxValue || _probe.MinEntryGap >= 60,
             $"entries={_probe.HitstunEntries} min gap={(_probe.MinEntryGap == int.MaxValue ? -1 : _probe.MinEntryGap)}");
         pt.Check("fight.dodge_probes_within_1s", probes >= 5 && probesOk == probes, $"probes={probes} ok={probesOk} worst={worstProbe:0.00}s {string.Join(";", probeFail)}");
+        pt.Note($"dodge probes: first presses lost={firstLost} of {probes}; states at the first press: {string.Join(" | ", lostStates)}");
+        // MS-05-VER-001 measurement: the longest fight frame, its index and time relative to the wave call.
+        int li = -1; float lmax = 0f;
+        for (int i = waveIdx; i < FrameDt.Count && FrameAt[i] <= fightEnd; i++) if (FrameDt[i] > lmax) { lmax = FrameDt[i]; li = i; }
+        if (li >= 0) pt.Note($"MS-05-VER-001 longest fight frame: index {li - waveIdx} after the wave call, at +{(FrameAt[li] - waveAt) * 1000:0} ms from the wave call, dt {lmax * 1000:0.0} ms");
         pt.Check("fight.hit_uniqueness_H1", _probe.HitViolations == 0, $"violations={_probe.HitViolations}");
 
         // H3: enemy HP against the hits received since the wave.
@@ -338,8 +343,27 @@ public static class PlaytestScenario
     {
         float deadline = Time.realtimeSinceStartup + timeout;
         while (Time.realtimeSinceStartup < deadline &&
-               !((p.CurrentState == PlayerEntityState.Idle || p.CurrentState == PlayerEntityState.Locomotion) && !p.IsInvulnerable))
+               !((p.CurrentState == PlayerEntityState.Idle || p.CurrentState == PlayerEntityState.Locomotion) && !p.IsInvulnerable && !p.IsHitstunActive))
             await Playtest.NextFrame();
+    }
+
+    // Dodge probe (r2, correction 3): stick held right; South is pressed and re-pressed about every 0.1 s until Dodge starts.
+    // The limit is measured from the FIRST press. A first press that did not start Dodge is counted as lost, with the state at that moment.
+    static async Task<(bool ok, float latency, bool firstLost, string firstState, int presses)> DodgeProbe(Playtest pt, PlayerNetworkEntityComponent p, float limit)
+    {
+        float t0 = Time.realtimeSinceStartup;
+        string firstState = $"state={p.CurrentState} hitstun={p.IsHitstunActive}";
+        pt.Pad.Stick(Vector2.right);
+        bool dodged = false; int presses = 0;
+        while (!dodged && Time.realtimeSinceStartup - t0 < limit)
+        {
+            presses++;
+            await pt.Pad.Tap(GamepadButton.South, 0.05f);
+            dodged = await pt.Until(() => p.CurrentState == PlayerEntityState.Dodge, 0.05f);
+        }
+        pt.Pad.Stick(Vector2.zero);
+        float latency = Time.realtimeSinceStartup - t0;
+        return (dodged && latency <= limit, latency, !(dodged && presses == 1), firstState, presses);
     }
 
     // Forward tick count at the first frame at or after time t.
