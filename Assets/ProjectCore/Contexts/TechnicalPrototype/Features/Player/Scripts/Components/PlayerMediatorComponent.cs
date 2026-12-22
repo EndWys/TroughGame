@@ -55,6 +55,7 @@ namespace ProjectCore.TechnicalPrototype
         {
             _handlers = null;
             _currentState = PlayerEntityState.Idle;
+            if (_playerAnimatorComponent != null) _playerAnimatorComponent.SetClipTime(0f);
         }
 
         public void Notify(HandlerPayload payload)

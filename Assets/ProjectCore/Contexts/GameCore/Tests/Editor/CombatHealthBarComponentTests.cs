@@ -28,7 +28,9 @@ namespace ProjectCore.GameCore
 
             _config = ScriptableObject.CreateInstance<CombatHealthConfig>();
             _health = _owner.AddComponent<CombatHealthComponent>();
-            typeof(CombatHealthComponent).GetField("_config", Any)?.SetValue(_health, _config);
+            FieldInfo config = typeof(CombatHealthComponent).GetField("_config", Any);
+            Assert.That(config, Is.Not.Null);
+            config.SetValue(_health, _config);
 
             _state = new FakeHealth { Value = _health.MaxHealth };
             _bar = _owner.AddComponent<CombatHealthBarComponent>();
@@ -90,15 +92,18 @@ namespace ProjectCore.GameCore
             Transform fill = new GameObject("FreshFill").transform;
             fill.SetParent(bar.transform, false);
             fill.localScale = new Vector3(0.6f, 0.07f, 1f);
-            typeof(CombatHealthBarComponent).GetField("_health", Any)?.SetValue(bar, _health);
-            typeof(CombatHealthBarComponent).GetField("_fill", Any)?.SetValue(bar, fill);
-            typeof(CombatHealthBarComponent).GetField("_healthState", Any)?.SetValue(bar, _state);
 
             try
             {
-                typeof(CombatHealthBarComponent).GetMethod("OnResetLocalRuntime", Any)?.Invoke(bar, null);
-                typeof(CombatHealthBarComponent).GetMethod("OnInitialize", Any)?.Invoke(bar, null);
-                typeof(CombatHealthBarComponent).GetMethod("OnClientRender", Any)?.Invoke(bar, null);
+                Field("_health").SetValue(bar, _health);
+                Field("_fill").SetValue(bar, fill);
+                Field("_healthState").SetValue(bar, _state);
+
+                Method("OnResetLocalRuntime").Invoke(bar, null);
+                Method("OnInitialize").Invoke(bar, null);
+                Method("OnClientRender").Invoke(bar, null);
+
+                Assert.That(bar.DisplayedHealth, Is.EqualTo(_health.MaxHealth), "The render must have run.");
 
                 Assert.That(fill.localScale.x, Is.EqualTo(0.6f).Within(0.0001f));
                 Assert.That(fill.localScale.y, Is.EqualTo(0.07f).Within(0.0001f));
@@ -132,11 +137,23 @@ namespace ProjectCore.GameCore
             Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
         }
 
-        private void Set(string field, object value) =>
-            typeof(CombatHealthBarComponent).GetField(field, Any).SetValue(_bar, value);
+        private static FieldInfo Field(string name)
+        {
+            FieldInfo field = typeof(CombatHealthBarComponent).GetField(name, Any);
+            Assert.That(field, Is.Not.Null, name);
+            return field;
+        }
 
-        private void Invoke(string method) =>
-            typeof(CombatHealthBarComponent).GetMethod(method, Any).Invoke(_bar, null);
+        private static MethodInfo Method(string name)
+        {
+            MethodInfo method = typeof(CombatHealthBarComponent).GetMethod(name, Any);
+            Assert.That(method, Is.Not.Null, name);
+            return method;
+        }
+
+        private void Set(string field, object value) => Field(field).SetValue(_bar, value);
+
+        private void Invoke(string method) => Method(method).Invoke(_bar, null);
 
         private sealed class FakeHealth : ICombatHealthAccessor
         {

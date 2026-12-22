@@ -20,6 +20,8 @@ namespace ProjectCore.Template
     /// </summary>
     public sealed class EnemyCombatAnimationPlayModeTests
     {
+        private const float DashStartDistance = 3.4f;
+
         private NetworkRunner _runner;
         private ForwardTickDriver _tickDriver;
 
@@ -155,9 +157,11 @@ namespace ProjectCore.Template
             SpriteRenderer trail = visualTransform.Find("Trail").GetComponent<SpriteRenderer>();
             var presenter = visualTransform.GetComponent<EnemyAnimatorComponent>();
             var frames = new List<int>();
+            var activeTrail = new List<bool>();
             bool sawTrail = false;
             bool wasDashing = false;
-            float deadline = Time.realtimeSinceStartup + 40f;
+            PlaceOnFreeLine(enemy.transform, FindPlayer().transform, DashStartDistance);
+            float deadline = Time.realtimeSinceStartup + 20f;
 
             while (Time.realtimeSinceStartup < deadline)
             {
@@ -172,6 +176,9 @@ namespace ProjectCore.Template
                     {
                         frames.Add(int.Parse(sprite.Substring(sprite.Length - 3)));
                         sawTrail |= trail.enabled && trail.sprite.name.Contains("_AttackDashTrail_");
+                        // The trail belongs to the Active frames of the clip only (2/2/2), not to the whole dash.
+                        int frame = frames[frames.Count - 1];
+                        activeTrail.Add(trail.enabled == (frame >= 2 && frame <= 3));
                         Vector2 facing = presenter.FacingDirection;
                         string expected = (facing.y > 0f ? "North" : "South") + (facing.x > 0f ? "East" : "West");
                         Assert.That(sprite, Does.Contain("_" + expected + "_"), "The dash is shown in its direction.");
@@ -187,6 +194,37 @@ namespace ProjectCore.Template
             Assert.That(frames, Is.Ordered);
             Assert.That(frames.Distinct().OrderBy(n => n), Is.EqualTo(Enumerable.Range(0, 6)));
             Assert.That(sawTrail, Is.True, "Speed lines are shown during the flight.");
+            Assert.That(activeTrail, Is.All.True, "Speed lines are shown on the Active frames only.");
+        }
+
+        /// <summary>Puts the dash enemy at dash range from the player where no geometry blocks the straight line.</summary>
+        private static void PlaceOnFreeLine(Transform enemy, Transform player, float distance)
+        {
+            for (int angle = 0; angle < 360; angle += 15)
+            {
+                var direction = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                Vector2 candidate = (Vector2)player.position + direction * distance;
+                bool IsGeometry(Collider2D collider) => collider != null && !collider.isTrigger
+                    && !collider.transform.IsChildOf(player) && !collider.transform.IsChildOf(enemy);
+
+                if (Physics2D.OverlapCircleAll(candidate, 0.5f).Any(IsGeometry)
+                    || Physics2D.CircleCastAll(candidate, 0.3f, -direction, distance).Any(hit => IsGeometry(hit.collider)))
+                {
+                    continue;
+                }
+
+                enemy.position = candidate;
+                Physics2D.SyncTransforms();
+                return;
+            }
+
+            Assert.Fail("No free line for the dash around the player.");
+        }
+
+        private static PlayerNetworkEntityComponent FindPlayer()
+        {
+            return (PlayerNetworkEntityComponent)Resolve<NetworkEntityRegistry>()
+                .GetByType(PlayerNetworkEntityConstants.Player).Single();
         }
 
         private static T Resolve<T>()

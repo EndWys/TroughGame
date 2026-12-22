@@ -43,6 +43,7 @@ namespace ProjectCore.Template
             public ActionPhase Phase;
             public bool Held;
             public uint ExecutionId;
+            public float RenderTick;
         }
 
         [UnityTearDown]
@@ -87,6 +88,9 @@ namespace ProjectCore.Template
                 yield return RunTickSequence(() =>
                 {
                     enemy.ChangeState(EnemyBehaviourStateType.Disabled);
+                    // Out of reach of every attack: a confirmed hit holds the frame and then catches up,
+                    // which is checked by the hitstop test, not here.
+                    enemy.transform.position = player.transform.position + new Vector3(20f, 0f, 0f);
 
                     if (!started)
                     {
@@ -149,8 +153,10 @@ namespace ProjectCore.Template
                 }
 
                 Assert.That(frameNumbers, Is.Ordered, action + " frames must not go backwards");
+                string trace = string.Join(" ", attackSamples.Select(s =>
+                    $"{s.VisualSprite.Substring(s.VisualSprite.Length - 3)}@{s.RenderTick:F1}{(s.Held ? "H" : "")}"));
                 Assert.That(frameNumbers.Distinct().OrderBy(n => n), Is.EqualTo(Enumerable.Range(0, frames.FrameCount)),
-                    action + " must show every frame");
+                    action + " must show every frame: " + trace);
 
                 // Wait for the player to return to Idle before the next slot.
                 input.Attack = false;
@@ -172,17 +178,24 @@ namespace ProjectCore.Template
             var clock = player.GetComponent<CombatAnimationClockComponent>();
             SpriteRenderer visual = animator.GetComponent<SpriteRenderer>();
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
-            EnemyNetworkEntityComponent enemy = SpawnEnemy();
+            // No enemy: a hit on the player would interrupt the attack and swallow the press.
             ScriptedInputReader input = UseScriptedInput();
-            input.Attack = true;
             var samples = new List<Sample>();
             uint lastExecution = 0;
             int chains = 0;
             int ticks = 0;
+            int lastFrame = -1;
+            int framesAfterChain = 0;
+            bool leftAttack = false;
+
+            // Let the start frames pass: a long frame simulates many ticks at once and would hide the first attack.
+            for (int i = 0; i < 10; i++)
+            {
+                yield return null;
+            }
 
             yield return RunTickSequence(() =>
             {
-                enemy.ChangeState(EnemyBehaviourStateType.Disabled);
                 ticks++;
                 uint execution = player.CombatAction.ExecutionId;
                 if (execution != lastExecution && player.CombatAction.ActionId != 0)
@@ -190,27 +203,49 @@ namespace ProjectCore.Template
                     lastExecution = execution;
                     chains++;
                 }
+
+                if (chains == 0)
+                {
+                    input.Attack = true;
+                }
+                else if (chains == 1)
+                {
+                    leftAttack |= player.CurrentState != PlayerEntityState.Attack;
+                    // Only a new press is buffered (a held button is one press), for 0.15 s. The second press is made
+                    // shortly before the recovery cancel window of the front attack (ticks 27..33 of 36).
+                    input.Attack = 36 - player.StateTimerRemainingTicks >= 22;
+                }
+                else
+                {
+                    input.Attack = false;
+                }
             }, () =>
             {
-                samples.Add(Capture(player, animator, clock, visual, trail));
-                return chains >= 2 || ticks > 240;
-            });
-
-            Assert.That(chains, Is.GreaterThanOrEqualTo(2), "The held attack button must chain the attack.");
-
-            // After the ExecutionId changes, the first frames shown must be the first frames of the clip again.
-            for (int i = 1; i < samples.Count; i++)
-            {
-                if (samples[i].ExecutionId == samples[i - 1].ExecutionId || samples[i].ExecutionId < 2)
+                // One sample per rendered frame; the second execution is sampled until its first frames are seen.
+                if (Time.frameCount != lastFrame)
                 {
-                    continue;
+                    lastFrame = Time.frameCount;
+                    samples.Add(Capture(player, animator, clock, visual, trail));
+                    if (chains >= 2) framesAfterChain++;
                 }
 
-                IEnumerable<int> next = samples.Skip(i).Take(4)
-                    .Where(s => s.VisualSprite.Contains("_AttackSword_") || s.VisualSprite.Contains("_AttackSpin_") || s.VisualSprite.Contains("_AttackIce_"))
-                    .Select(s => int.Parse(s.VisualSprite.Substring(s.VisualSprite.Length - 3)));
-                Assert.That(next.Any(frame => frame <= 1), Is.True, "A chained execution must start from frame 000.");
-            }
+                return framesAfterChain >= 8 || ticks > 240;
+            });
+
+            Assert.That(chains, Is.GreaterThanOrEqualTo(2), "A press during the attack must chain the attack.");
+            Assert.That(leftAttack, Is.False, "The second execution must be chained, not started from Idle.");
+
+            int chainStart = samples.FindIndex(s => s.ExecutionId == lastExecution);
+            Assert.That(chainStart, Is.GreaterThan(0), "The second execution must be rendered.");
+            // The animator is one render behind the networked ExecutionId, so the previous clip may still show first.
+            List<int> chained = samples.Skip(chainStart)
+                .Where(s => s.State == PlayerEntityState.Attack && s.VisualSprite.Contains("_AttackSword_"))
+                .Select(s => int.Parse(s.VisualSprite.Substring(s.VisualSprite.Length - 3)))
+                .ToList();
+            int restart = chained.IndexOf(0);
+            string trace = string.Join(",", chained);
+            Assert.That(restart, Is.InRange(0, 2), "A chained execution must start from frame 000: " + trace);
+            Assert.That(chained.Skip(restart), Is.Ordered, "Frames of the chained execution must not go backwards: " + trace);
         }
 
         [UnityTest]
@@ -265,6 +300,16 @@ namespace ProjectCore.Template
             });
 
             Assert.That(samples.Any(s => s.Held), Is.True, "Hitstop must hold the clip time of the attacker.");
+
+            // The held pose is the contact pose, never the wind-up (Preparation frames are 000 and 001).
+            for (int i = 2; i < samples.Count; i++)
+            {
+                if (samples[i].Held && samples[i - 1].Held && samples[i - 2].Held)
+                {
+                    Assert.That(int.Parse(samples[i].VisualSprite.Substring(samples[i].VisualSprite.Length - 3)),
+                        Is.GreaterThanOrEqualTo(2), "Hitstop froze the wind-up: " + samples[i].VisualSprite);
+                }
+            }
 
             // While held, the frame shown does not change (the first held frame may still show the previous render).
             for (int i = 2; i < samples.Count; i++)
@@ -354,6 +399,7 @@ namespace ProjectCore.Template
                 Phase = clock.ActionPhase,
                 Held = clock.IsHeldByHitstop,
                 ExecutionId = player.CombatAction.ExecutionId,
+                RenderTick = clock.RenderTick,
             };
         }
 

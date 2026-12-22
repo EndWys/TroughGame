@@ -15,10 +15,9 @@ git:
 rework:
   round: 0
 
-stage: verification
-status: blocked
-blocker: 'Verification MS-04: project_changed в PlayMode (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, только окончания строк), бюджет playtest 18/18 исчерпан, упали 4 новых PlayMode-теста и CASE-039/041/044, CASE-046 несовместим с _baseline.cs. Нужно решение разработчика о доработке и новом бюджете.'
-current_subtask: FEAT-015
+stage: review
+status: in_progress
+current_subtask: FEAT-013
 current_milestone: MS-04
 
 results:
@@ -177,7 +176,7 @@ subtasks:
       - {name: 'Host+Client N1-N5 (hitstun, защитный интервал, счётчики событий, поздний вход без повтора)', status: not_run, source: 'на verification MS-03'}
   FEAT-013:
     base_commit: 74bf3b9
-    implementation: {status: complete, source: 'шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
+    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 1 (implementer 22.12.2026): дефект продукта — при hitstop на первом тике Active удерживался кадр замаха вместо контактного (AttackSpin 001→003), исправлено в CombatAnimationClockComponent; время клипа внутри одного ExecutionId больше не откатывается при коррекции предсказания (защита от кадров 2,1,0 у своей атаки клиента, причина не воспроизведена); REV-006; тесты цепочки и рывка исправлены (ошибки тестов). Ранее: шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode (шаг 1)', status: passed, source: 'отчёт implementer: 772 passed, 0 failed; первый прогон: LocalSaveServiceTests.FileBackendsRoundTripAndMigrateFormerKeys упал по таймауту, два новых теста исправлены, повтор чистый'}
       - {name: 'Validate-Architecture Strict (шаг 1)', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
@@ -186,6 +185,9 @@ subtasks:
       - {name: 'validate-unity Compile и Validate-Architecture Strict (шаг 2)', status: passed, source: 'отчёт implementer: up_to_date, 0 errors'}
       - {name: 'validate-unity Compile и EditMode TechnicalPrototype/GameCore (шаг 3)', status: passed, source: 'отчёт implementer: 126/126, 194/194'}
       - {name: 'Validate-Architecture Strict и git diff --check (шаг 3)', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'Rework: PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests', status: passed, source: 'отчёт implementer: 7/7 (фильтр захватывает оба класса), 3/3'}
+      - {name: 'Rework: PlayMode CombatHealthBarPlayModeTests', status: passed, source: 'отчёт implementer: 1/1'}
+      - {name: 'Rework: Compile, EditMode, Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: EditMode 811/811, 0 errors; PanelSettings пересохранён Editor (только окончания строк), восстановлен координатором'}
       - {name: 'validate-unity Compile и EditMode (шаги 4-5)', status: passed, source: 'отчёт implementer: TechnicalPrototype 140, GameCore 194/194'}
       - {name: 'Validate-Architecture Strict и git diff --check (шаги 4-5)', status: passed, source: 'отчёт implementer: 0 errors'}
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
@@ -193,7 +195,7 @@ subtasks:
   FEAT-015:
     architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; мировая полоска из SpriteRenderer, не UI Toolkit, поэтому остановка «UI без источника дизайна» не применяется (выбор агента, вид полоски — pending_developer на manual_check); 4 шага: GameCore, prefab игрока после шага 3 FEAT-013, prefab врага после шага 5 FEAT-013, PlayMode и сценарии'}
     base_commit: 8ac6a54
-    implementation: {status: complete, source: 'Milestone Rework 22.12.2026 после CASE-042 agent_failed: lifecycle вызывает OnResetLocalRuntime до OnInitialize, и заливка получала нулевой масштаб; координатор сохраняет полную раскладку один раз (_hasFullLayout), тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout. Исходно: implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
+    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 1: CombatHealthBarPlayModeTests исправлен (AI врага бил игрока до проверки полного HP — ошибка теста), REV-005. Ранее: исправление после CASE-042 agent_failed: lifecycle вызывает OnResetLocalRuntime до OnInitialize, и заливка получала нулевой масштаб; координатор сохраняет полную раскладку один раз (_hasFullLayout), тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout. Исходно: implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 210/210'}
       - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
@@ -289,7 +291,7 @@ milestones:
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
     review:
-      status: agent_passed
+      status: pending
       round: 2
       findings:
         MS-04-REV-001: {summary: 'Вспышка кадра 000 при выходе игрока из Attack/Hitstun/Dead: ActionTime сбрасывался в 0 во время перехода 0,05 с', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: вариант A, время клипа пишется только в Attack/Hitstun/Dead (PlayerMediatorComponent.OnClientRender)'}
@@ -305,9 +307,9 @@ milestones:
         - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
         - {name: 'git diff --check', status: passed, source: 'координатор'}
     verification:
-      status: blocked
+      status: pending
       profile: ideal
-      blocker: 'Обязательная остановка: PlayMode-прогон дал project_changed (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, отличаются только окончания строк); бюджет вызовов playtest исчерпан (18/18); 4 новых PlayMode-теста и 4 кейса упали'
+      round_1_blocker: 'Обязательная остановка: PlayMode-прогон дал project_changed (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, отличаются только окончания строк); бюджет вызовов playtest исчерпан (18/18); 4 новых PlayMode-теста и 4 кейса упали'
       cases:
         CASE-038: {owner: agent, expected: 'Три атаки игрока: клип, кадры по фазам, кадр Active, след, масштаб как Idle', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-038/20261222-102018-a791be'}
         CASE-039: {owner: agent, expected: 'Атака врага с когтями и facing; рывок Dash Enemy с AttackDash, следом и направлением; tint', status: agent_failed, input_level: I3, actual: 'атака, рывок (кадры 0..5, корень 2,42) и tint прошли; упали trail_on_during_dash (ожидание шире архитектуры: след только в Active) и второй скриншот (логика сценария)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-104318-69daad'}
@@ -329,6 +331,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: developer
-  description: 'Решить по verification MS-04: вернуть окончания строк PanelSettings, доработать упавшие PlayMode-тесты и сценарии (Milestone Rework FEAT-013/FEAT-015, попытка 1 из 2) с новым бюджетом playtest; CASE-046 — передать разработчику или сделать исключение в _baseline.cs.'
-  authorization: 'Разработчик 22.12.2026: «Продолжай в авто режиме ... пока не появится блокеров или важных решений».'
+  owner: agent
+  description: 'Milestone Rework MS-04, попытка 1 из 2: исправить упавшие CombatAnimationPlayModeTests, EnemyCombatAnimationPlayModeTests, CombatHealthBarPlayModeTests и найденные ими дефекты (пропуск кадра AttackSpin, обратный порядок кадров своей атаки клиента), REV-006; поправить сценарии CASE-039/041/044; повторное ревью и verification с новым бюджетом; CASE-046 — разработчику на manual_check.'
+  authorization: 'Разработчик 22.12.2026: «Да, доработать» (план: вернуть окончания строк PanelSettings, доработка тестов и сценариев, новый бюджет playtest, CASE-046 разработчику).'

@@ -53,8 +53,11 @@ namespace ProjectCore.Template
             CombatHealthBarComponent enemyBar = enemy.GetComponentInChildren<CombatHealthBarComponent>();
             int playerMax = player.GetComponent<CombatHealthComponent>().MaxHealth;
             int enemyMax = enemy.GetComponent<CombatHealthComponent>().MaxHealth;
+            // The spawn point is within the enemy's reach: with the AI running it damages the player at once.
+            yield return RunOnce(() => enemy.ChangeState(EnemyBehaviourStateType.Disabled));
 
-            yield return WaitFor(() => playerBar.DisplayedHealth == playerMax && enemyBar.DisplayedHealth == enemyMax);
+            yield return WaitFor(() => playerBar.DisplayedHealth == playerMax && enemyBar.DisplayedHealth == enemyMax,
+                () => $"spawn: player {playerBar.DisplayedHealth}/{playerMax}, enemy {enemyBar.DisplayedHealth}/{enemyMax}");
 
             Assert.That(playerBar.DisplayedFraction, Is.EqualTo(1f));
             Assert.That(enemyBar.DisplayedFraction, Is.EqualTo(1f));
@@ -71,13 +74,14 @@ namespace ProjectCore.Template
                 player.GetComponentInChildren<CombatHurtboxComponent>().TryApplyDamage(PlayerDamage);
             });
             yield return WaitFor(() => enemyBar.DisplayedHealth == enemyMax - EnemyDamage
-                                       && playerBar.DisplayedHealth <= playerMax - PlayerDamage);
+                                       && playerBar.DisplayedHealth <= playerMax - PlayerDamage,
+                () => $"damage: player {playerBar.DisplayedHealth}/{playerMax}, enemy {enemyBar.DisplayedHealth}/{enemyMax}");
 
             float expectedEnemy = (enemyMax - EnemyDamage) / (float)enemyMax;
             Assert.That(enemyBar.DisplayedFraction, Is.EqualTo(expectedEnemy).Within(0.0001f));
             Assert.That(fill.localScale.x, Is.EqualTo(fullWidth * expectedEnemy).Within(0.0001f));
             Assert.That(fill.localPosition.x - fill.localScale.x / 2f, Is.EqualTo(leftEdge).Within(0.0001f));
-            // The enemy AI may also hit the player, so compare with the shown health, not an exact value.
+            Assert.That(playerBar.DisplayedHealth, Is.EqualTo(playerMax - PlayerDamage));
             Assert.That(playerBar.DisplayedFraction,
                 Is.EqualTo(playerBar.DisplayedHealth / (float)playerMax).Within(0.0001f));
 
@@ -87,14 +91,15 @@ namespace ProjectCore.Template
                 var hurtbox = enemy.GetComponentInChildren<CombatHurtboxComponent>();
                 for (int i = 0; i < enemyMax; i++) hurtbox.TryApplyDamage(EnemyDamage);
             });
-            yield return WaitFor(() => enemyBar.DisplayedHealth == 0);
+            yield return WaitFor(() => enemyBar.DisplayedHealth == 0,
+                () => $"death: enemy bar {enemyBar.DisplayedHealth}, health {enemy.Health}");
             Assert.That(enemyBar.DisplayedFraction, Is.EqualTo(0f));
             Assert.That(fill.localScale.x, Is.EqualTo(0f));
 
-            yield return WaitFor(() => !registry.TryGet(enemyId, out _), 10f);
+            yield return WaitFor(() => !registry.TryGet(enemyId, out _), () => "removal", 10f);
         }
 
-        private static IEnumerator WaitFor(Func<bool> condition, float timeoutSeconds = 5f)
+        private static IEnumerator WaitFor(Func<bool> condition, Func<string> describe, float timeoutSeconds = 5f)
         {
             float deadline = Time.realtimeSinceStartup + timeoutSeconds;
 
@@ -103,7 +108,7 @@ namespace ProjectCore.Template
                 yield return null;
             }
 
-            Assert.That(condition(), Is.True, "Health bar did not reach the expected state in time.");
+            Assert.That(condition(), Is.True, "Health bar did not reach the expected state in time. " + describe());
         }
 
         private IEnumerator RunOnce(Action action)

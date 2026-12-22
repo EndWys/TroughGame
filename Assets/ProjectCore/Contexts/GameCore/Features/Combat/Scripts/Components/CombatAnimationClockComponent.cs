@@ -71,12 +71,25 @@ namespace ProjectCore.GameCore
                 _config.TryGetClip(action.ActionId, out CombatAnimationClipData clip))
             {
                 float elapsed = RenderTick - (endTick - timing.TotalTicks);
-                IsHeldByHitstop = _feedback.IsHitstopActive && action.ExecutionId == _lastExecutionId;
-                if (!IsHeldByHitstop)
+                bool sameExecution = action.ExecutionId == _lastExecutionId;
+                bool hitstop = sameExecution && _feedback.IsHitstopActive;
+                if (!hitstop || !IsHeldByHitstop)
                 {
-                    ActionTime = CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsed, clip);
-                    ActionPhase = timing.Evaluate((int)Math.Floor(Math.Max(0f, elapsed))).Phase;
+                    // Hitstop holds the contact pose: the hit is confirmed in the Active phase while the render
+                    // time can still be a fraction of a tick before it, which would freeze the wind-up frame.
+                    if (hitstop) elapsed = Math.Max(elapsed, timing.PreparationTicks);
+
+                    float time = CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsed, clip);
+                    // A prediction correction can move the start of the owner's action later; the shown frame
+                    // is held until the corrected timeline passes it, so frames never go backwards.
+                    if (!sameExecution || time >= ActionTime)
+                    {
+                        ActionTime = time;
+                        ActionPhase = timing.Evaluate((int)Math.Floor(Math.Max(0f, elapsed))).Phase;
+                    }
                 }
+
+                IsHeldByHitstop = hitstop;
 
                 ActionClipIndex = clip.AnimatorClipIndex;
                 _lastExecutionId = action.ExecutionId;
@@ -87,6 +100,8 @@ namespace ProjectCore.GameCore
                 ActionClipIndex = 0;
                 ActionPhase = ActionPhase.None;
                 IsHeldByHitstop = false;
+                // A rejected prediction can reuse the execution id, so nothing is carried over a gap.
+                _lastExecutionId = 0;
             }
 
             HitTime = Progress(_reactionState.CombatHitReaction.HitstunTimer, _hitReaction.HitstunTicks, _config.HitFrames, 1f);
