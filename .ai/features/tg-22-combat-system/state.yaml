@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: verification
+stage: implementation
 status: in_progress
 current_subtask: FEAT-018
 current_milestone: MS-05
@@ -219,7 +219,7 @@ subtasks:
   FEAT-018:
     base_commit: 51accf8
     architecture: {status: agent_passed, source: 'Остановка на принятие архитектуры снята разработчиком 20.12.2026; решения Р-1..Р-8 приняты разработчиком 22.12.2026 «Принять все» (DEC-008). unity-planner 22.12.2026: cheat enemy_spawn_wave и match_digest, CombatDigestUtility, сверка по реплицируемым счётчикам, perf.json из сценариев; harness поддерживает только Solo и Host+1 клиент. Решения разработчика Р-1..Р-8 (4 игрока, массовый сценарий, профили и FPS, пороги зависания/управления/однократности, CPU и сеть, MS-03-VER-001) нужны до verification MS-05; шаги 1-4 от них не зависят'}
-    implementation: {status: complete, source: 'unity-implementer 22.12.2026, шаги 1-4: CombatDigestUtility с данными, cheat enemy_spawn_wave (ValidateWave 1..64) и match_digest, EditMode-тесты, Solo PlayMode CombatMassPlayModeTests и CombatFrameRatePlayModeTests с бюджетами DEC-008 в BaseCombatSoloPlayModeTests.Budgets. Замеры Solo Editor: кадр spawn волны 268-338 мс, p95 25-28 мс, p99 34-63 мс, max до 227 мс, GC медиана ~127 КБ (включает аллокации теста); 94 попадания, ≤2 за тик, Hitstun ≤15 тиков. Шаг 5 (сценарии N1-N6) — на verification'}
+    implementation: {status: in_progress, source: 'Milestone Rework MS-05 попытка 1 (MS-05-VER-001, MS-05-VER-002). Ранее: unity-implementer 22.12.2026, шаги 1-4: CombatDigestUtility с данными, cheat enemy_spawn_wave (ValidateWave 1..64) и match_digest, EditMode-тесты, Solo PlayMode CombatMassPlayModeTests и CombatFrameRatePlayModeTests с бюджетами DEC-008 в BaseCombatSoloPlayModeTests.Budgets. Замеры Solo Editor: кадр spawn волны 268-338 мс, p95 25-28 мс, p99 34-63 мс, max до 227 мс, GC медиана ~127 КБ (включает аллокации теста); 94 попадания, ≤2 за тик, Hitstun ≤15 тиков. Шаг 5 (сценарии N1-N6) — на verification'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 857/857 (первый вызов exit 6, повтор прошёл)'}
       - {name: 'PlayMode CombatMassPlayModeTests, CombatFrameRatePlayModeTests, MatchPlayModeTests', status: passed, source: 'отчёт implementer: 2/2, 1/1, 3/3'}
@@ -354,7 +354,7 @@ milestones:
     subtasks: [FEAT-016, FEAT-018]
     base_commit: 40438c8
     review:
-      status: agent_passed
+      status: pending
       round: 1
       fix_checks:
         - {name: 'Полный PlayMode', status: passed, source: 'implementer: 313/314, провал только стороннего Zenject TestSceneContextEvents; evidence .ai/evidence/validation/20261222-155640-649-3405dbf7-PlayMode'}
@@ -366,9 +366,30 @@ milestones:
         MS-05-REV-005: {summary: 'MatchComponent.Start(MatchStateModel) — Unity пишет Script error «Start() can not take parameters»', severity: P2, decision: fix, status: fixed, source: 'найдено implementer при прогоне; координатор переименовал в StartAttempt/RestartAttempt'}
         MS-05-REV-004: {summary: 'MatchPlayModeTests дублирует обвязку BaseCombatSoloPlayModeTests', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
       network_review: 'focus network: 0 P0-P2; Host-авторитет Start/Restart, Restart в одном тике, late join, сцена-объект проверены чтением'
-    verification: {status: pending}
+    verification:
+      status: pending
+      profile: standard
+      cases:
+        CASE-048: {owner: agent, expected: 'Solo: цикл Waiting, Running, Defeated, Restart, spawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-048/20261222-161228-d54440'}
+        CASE-049: {owner: agent, expected: 'Solo: Restart даёт новые объекты на точках старта, чистое состояние, выбор атаки сохраняется', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-049/20261222-161456-567037'}
+        CASE-050: {owner: agent, expected: 'Solo: тайминги не зависят от FPS (60/20/без ограничения)', status: agent_failed, input_level: I1, actual: 'счёт в тиках симуляции верный (36 тиков атаки, 59,9-60,0 тик/с); упали 5 проверок реального времени (0,43 с вместо 0,60). Координатор: начало интервала замечается опросом кадров поздно — ошибка замера', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-050/20261222-161701-ed0a4c; .ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-050-rerun/20261222-161905-b613e8'}
+        CASE-051: {owner: agent, expected: 'Solo: 24 врага, 30 с, пороги DEC-008, поражение и Restart под нагрузкой', status: agent_failed, input_level: I1, actual: 'кадр 746 и 719 мс в первую секунду боя (порог 250); Dodge 1,13 с в прогоне 1 (состояние Hitstun), 0,12 с в прогоне 2. Hitstun ≤15 тиков, интервал ≥60, H1 и H3 без нарушений', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-051/20261222-162228-a8fe33; .ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-051-run2/20261222-162459-e78ca1'}
+        CASE-052: {owner: agent, expected: 'Сеть: Waiting, периодический spawn, Defeated, окно только у Host', status: agent_passed, input_level: I3, actual: 'ideal и poor; первый прогон упал на проверке cleanup, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-052'}
+        CASE-053: {owner: agent, expected: 'Сеть: клиент не может Start/Restart, Restart в бою и посреди Dodge', status: agent_passed, input_level: I1, actual: 'ideal и poor; первый прогон inconclusive, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-053'}
+        CASE-054: {owner: agent, expected: 'Сеть: сводка боя и таблицы сущностей совпадают на пирах', status: inconclusive, input_level: I1, actual: 'исходы разные. Таблицы покоя сравнивались при продолжающемся spawn матча (7 врагов у Host, 8 у клиента); Dodge 1,12-1,25 с в отдельных пробах при пороге 1,0 с + RTT', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-054; .ai/evidence/playtest/tg-22-combat-system/MS-05-rerun2/CASE-054; .ai/evidence/playtest/tg-22-combat-system/MS-05-rerun3'}
+        CASE-055: {owner: agent, expected: 'Сеть: длительности атаки и Dodge при Host 60/клиент 20 и наоборот', status: agent_failed, input_level: I1, actual: 'клиент 12 тиков Dodge против 20 у Host, атака Host 28-30 вместо 36. Playtester расширил допуск с ±2 до ±7 тиков: не принято, прогон ideal с ±7 не засчитан. Тот же способ замера, что в CASE-050', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-055; .ai/evidence/playtest/tg-22-combat-system/MS-05-rerun2/CASE-055'}
+        CASE-056: {owner: agent, expected: 'Сеть: 24 врага, 30 с, пороги DEC-008, поражение, Restart', status: agent_failed, input_level: I1, actual: 'ideal прошёл; poor: 1 из 9 проб Dodge 1,11 с (RTT не измерен). Кадр max 88 и 90 мс. Hitstun и однократность по тикам в сети не измерены', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun2/CASE-056'}
+        CASE-057: {owner: developer, expected: '4 игрока через MPPM: match_digest и полоски HP совпадают во всех окнах после поражения и после Restart (DEC-008 Р-1)', status: pending_developer}
+        CASE-058: {owner: developer, expected: 'Окно Host: вид и место на экране, F6, Start и Restart мышью, не мешает ли атака от клика', status: pending_developer}
+        CASE-059: {owner: developer, expected: 'Массовый бой на 24 врагах: читаемость, отзывчивость, заметны ли рывки кадров', status: pending_developer}
+      playmode: 'MatchPlayModeTests 3/3, CombatMassPlayModeTests 2/2, CombatFrameRatePlayModeTests 1/1 (playtester)'
+      not_verified: 'TimeResets клиента, трафик, RTT, Hitstun и однократность попаданий по тикам в сети, замер MS-03-VER-001 на ideal и poor (DEC-008 Р-4..Р-8)'
+      findings:
+        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 250 мс', severity: P2, decision: fix, status: open, source: 'CASE-051, два прогона; в сети max 90 мс'}
+        MS-05-VER-002: {summary: 'Отдельные пробы Dodge начинаются позже 1,0 с (1,11-1,25 с) в Solo и сети', severity: P2, decision: fix, status: open, source: 'CASE-051, 054, 056; причина не выяснена'}
+    models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 10, playtest_reruns: 5}
 
 next_action:
   owner: agent
-  description: 'FEAT-018 шаги 1-4 (implementer), затем ревью MS-05 и сетевая verification (standard, DEC-008), затем manual_check со всеми pending_developer, включая ручной кейс 4 игроков.'
-  authorization: 'Разработчик 22.12.2026: «Принять все» (DEC-008).'
+  description: 'Milestone Rework MS-05, попытка 1 из 2: причина и исправление MS-05-VER-001 и MS-05-VER-002, рабочий способ считать тики в сетевой сессии; затем ревью и повтор CASE-050, 051, 054, 055, 056 с точным замером и недостающими замерами DEC-008.'
+  authorization: 'Automatic; DEC-008.'
