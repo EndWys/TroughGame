@@ -20,21 +20,21 @@ namespace ProjectCore.GameCore
         private ICombatActionAccessor _action;
         private ICombatHealthAccessor _healthState;
         private ICombatHitReactionAccessor _reactionState;
-        private uint _lastExecutionId;
+        private CombatAnimationFrameData _shown;
 
         public float RenderTick { get; private set; }
 
-        public float ActionTime { get; private set; }
+        public float ActionTime => _shown.ActionTime;
 
         public int ActionClipIndex { get; private set; }
 
-        public ActionPhase ActionPhase { get; private set; }
+        public ActionPhase ActionPhase => _shown.ActionPhase;
 
         public float HitTime { get; private set; }
 
         public float DeathTime { get; private set; }
 
-        public bool IsHeldByHitstop { get; private set; }
+        public bool IsHeldByHitstop => _shown.IsHeldByHitstop;
 
         [Inject]
         private void Construct(
@@ -71,37 +71,15 @@ namespace ProjectCore.GameCore
                 _config.TryGetClip(action.ActionId, out CombatAnimationClipData clip))
             {
                 float elapsed = RenderTick - (endTick - timing.TotalTicks);
-                bool sameExecution = action.ExecutionId == _lastExecutionId;
-                bool hitstop = sameExecution && _feedback.IsHitstopActive;
-                if (!hitstop || !IsHeldByHitstop)
-                {
-                    // Hitstop holds the contact pose: the hit is confirmed in the Active phase while the render
-                    // time can still be a fraction of a tick before it, which would freeze the wind-up frame.
-                    if (hitstop) elapsed = Math.Max(elapsed, timing.PreparationTicks);
-
-                    float time = CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsed, clip);
-                    // A prediction correction can move the start of the owner's action later; the shown frame
-                    // is held until the corrected timeline passes it, so frames never go backwards.
-                    if (!sameExecution || time >= ActionTime)
-                    {
-                        ActionTime = time;
-                        ActionPhase = timing.Evaluate((int)Math.Floor(Math.Max(0f, elapsed))).Phase;
-                    }
-                }
-
-                IsHeldByHitstop = hitstop;
-
+                _shown = CombatAnimationClockUtility.Evaluate(
+                    _shown, action.ExecutionId, action.ActionId, timing, elapsed, _feedback.IsHitstopActive, clip);
                 ActionClipIndex = clip.AnimatorClipIndex;
-                _lastExecutionId = action.ExecutionId;
             }
             else
             {
-                ActionTime = 0f;
-                ActionClipIndex = 0;
-                ActionPhase = ActionPhase.None;
-                IsHeldByHitstop = false;
                 // A rejected prediction can reuse the execution id, so nothing is carried over a gap.
-                _lastExecutionId = 0;
+                _shown = default;
+                ActionClipIndex = 0;
             }
 
             HitTime = Progress(_reactionState.CombatHitReaction.HitstunTimer, _hitReaction.HitstunTicks, _config.HitFrames, 1f);
@@ -124,13 +102,10 @@ namespace ProjectCore.GameCore
         private void ResetValues()
         {
             RenderTick = 0f;
-            ActionTime = 0f;
+            _shown = default;
             ActionClipIndex = 0;
-            ActionPhase = ActionPhase.None;
             HitTime = 0f;
             DeathTime = 0f;
-            IsHeldByHitstop = false;
-            _lastExecutionId = 0;
         }
     }
 }

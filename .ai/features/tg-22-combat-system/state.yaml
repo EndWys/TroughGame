@@ -16,8 +16,7 @@ rework:
   round: 0
 
 stage: review
-status: blocked
-blocker: 'Обязательная остановка: после 2 раундов ревью MS-04 и Milestone Rework открыт P2 MS-04-REV-007 (hitstop прошлого удара перескакивает замах новой атаки у клиента-владельца). Нужно решение разработчика: разрешить исправление и ещё один раунд ревью.'
+status: in_progress
 current_subtask: FEAT-013
 current_milestone: MS-04
 
@@ -177,7 +176,7 @@ subtasks:
       - {name: 'Host+Client N1-N5 (hitstun, защитный интервал, счётчики событий, поздний вход без повтора)', status: not_run, source: 'на verification MS-03'}
   FEAT-013:
     base_commit: 74bf3b9
-    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 1 (implementer 22.12.2026): дефект продукта — при hitstop на первом тике Active удерживался кадр замаха вместо контактного (AttackSpin 001→003), исправлено в CombatAnimationClockComponent; время клипа внутри одного ExecutionId больше не откатывается при коррекции предсказания (защита от кадров 2,1,0 у своей атаки клиента, причина не воспроизведена); REV-006; тесты цепочки и рывка исправлены (ошибки тестов). Ранее: шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
+    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 2 (implementer 22.12.2026): REV-007 допуск подъёма до контакта 2 тика, REV-008 выполнение = ExecutionId и ActionId, REV-009 CombatAnimationClockUtility с EditMode-тестами и текст architecture.md; кадр 001 в начале hitstop и 33/36 тиков — ошибки замера сценария CASE-041 (тесты по AfterTick дают ровно 36). Попытка 1 (implementer 22.12.2026): дефект продукта — при hitstop на первом тике Active удерживался кадр замаха вместо контактного (AttackSpin 001→003), исправлено в CombatAnimationClockComponent; время клипа внутри одного ExecutionId больше не откатывается при коррекции предсказания (защита от кадров 2,1,0 у своей атаки клиента, причина не воспроизведена); REV-006; тесты цепочки и рывка исправлены (ошибки тестов). Ранее: шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode (шаг 1)', status: passed, source: 'отчёт implementer: 772 passed, 0 failed; первый прогон: LocalSaveServiceTests.FileBackendsRoundTripAndMigrateFormerKeys упал по таймауту, два новых теста исправлены, повтор чистый'}
       - {name: 'Validate-Architecture Strict (шаг 1)', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
@@ -186,6 +185,9 @@ subtasks:
       - {name: 'validate-unity Compile и Validate-Architecture Strict (шаг 2)', status: passed, source: 'отчёт implementer: up_to_date, 0 errors'}
       - {name: 'validate-unity Compile и EditMode TechnicalPrototype/GameCore (шаг 3)', status: passed, source: 'отчёт implementer: 126/126, 194/194'}
       - {name: 'Validate-Architecture Strict и git diff --check (шаг 3)', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'Rework 2: Compile и EditMode', status: passed, source: 'отчёт implementer: 821/821'}
+      - {name: 'Rework 2: PlayMode CombatAnimation, CombatHitReaction, CombatHealthBar', status: passed, source: 'отчёт implementer: 7/7, 5/5, 1/1'}
+      - {name: 'Rework 2: Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
       - {name: 'Rework: PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests', status: passed, source: 'отчёт implementer: 7/7 (фильтр захватывает оба класса), 3/3'}
       - {name: 'Rework: PlayMode CombatHealthBarPlayModeTests', status: passed, source: 'отчёт implementer: 1/1'}
       - {name: 'Rework: Compile, EditMode, Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: EditMode 811/811, 0 errors; PanelSettings пересохранён Editor (только окончания строк), восстановлен координатором'}
@@ -292,8 +294,9 @@ milestones:
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
     review:
-      status: blocked
+      status: pending
       round: 2
+      developer_authorized_rounds: 'Разработчик 22.12.2026: «Да, попытка 2» — исправление открытого P2 и ещё один раунд ревью сверх лимита Automatic (Milestone Rework попытка 2 из 2)'
       extra_round_after_rework: 'третий проход unity-code-reviewer по 6e01d31..53b118a нашёл открытый P2 MS-04-REV-007; лимит 2 раунда Automatic исчерпан — обязательная остановка'
       findings:
         MS-04-REV-001: {summary: 'Вспышка кадра 000 при выходе игрока из Attack/Hitstun/Dead: ActionTime сбрасывался в 0 во время перехода 0,05 с', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: вариант A, время клипа пишется только в Attack/Hitstun/Dead (PlayerMediatorComponent.OnClientRender)'}
@@ -302,9 +305,9 @@ milestones:
         MS-04-REV-004: {summary: 'PlayerMediatorComponent не проверял _animationClock; логика CombatAnimationClockComponent без EditMode-покрытия', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: проверка ссылок в OnInitialize добавлена; EditMode часов отложен, покрытие — PlayMode на verification'}
         MS-04-REV-005: {summary: 'Тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout обращается к полям и методам через ?. и пройдёт вакуумно при переименовании', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2'}
         MS-04-REV-006: {summary: 'PlayerMediatorComponent.OnResetLocalRuntime не сбрасывает время клипа после REV-001; после respawn первый кадр Attack/Hit может взять устаревшее время', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2; не правилось, пока шёл playtest'}
-        MS-04-REV-007: {summary: 'Запоздавший hitstop прошлого удара у клиента-владельца поднимает время новой атаки в цепочке сразу до контактного кадра, замах пропадает (CombatAnimationClockComponent.cs:74-80)', severity: P2, decision: fix, status: open, source: 'unity-code-reviewer, раунд 3 после Milestone Rework; вывод из кода, сетью не воспроизведён'}
-        MS-04-REV-008: {summary: 'Запрет отката сравнивает только ExecutionId; при смене ActionId под тем же ExecutionId новый клип показывает время старого', severity: P3, decision: fix, status: open, source: 'unity-code-reviewer, раунд 3'}
-        MS-04-REV-009: {summary: 'Архитектура FEAT-013 не описывает подъём до контактного кадра и запрет отката; нет EditMode-тестов этих случаев', severity: P3, decision: fix, status: open, source: 'unity-code-reviewer, раунд 3'}
+        MS-04-REV-007: {summary: 'Запоздавший hitstop прошлого удара у клиента-владельца поднимает время новой атаки в цепочке сразу до контактного кадра, замах пропадает (CombatAnimationClockComponent.cs:74-80)', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3 после Milestone Rework; вывод из кода, сетью не воспроизведён'}
+        MS-04-REV-008: {summary: 'Запрет отката сравнивает только ExecutionId; при смене ActionId под тем же ExecutionId новый клип показывает время старого', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
+        MS-04-REV-009: {summary: 'Архитектура FEAT-013 не описывает подъём до контактного кадра и запрет отката; нет EditMode-тестов этих случаев', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
       round_2: 'a501baf и 1de0cf3 приняты; опасности Reset до Initialize в других компонентах MS-04 нет'
       network_review: 'не проводился: Fusion-состояние, RPC и input не менялись (подтверждено reviewer); чтение в Render проверяется сетевыми CASE на verification'
       fix_checks:
@@ -338,5 +341,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Milestone Rework MS-04, попытка 1 из 2: исправить упавшие CombatAnimationPlayModeTests, EnemyCombatAnimationPlayModeTests, CombatHealthBarPlayModeTests и найденные ими дефекты (пропуск кадра AttackSpin, обратный порядок кадров своей атаки клиента), REV-006; поправить сценарии CASE-039/041/044; повторное ревью и verification с новым бюджетом; CASE-046 — разработчику на manual_check.'
-  authorization: 'Разработчик 22.12.2026: «Да, доработать» (план: вернуть окончания строк PanelSettings, доработка тестов и сценариев, новый бюджет playtest, CASE-046 разработчику).'
+  description: 'Milestone Rework MS-04, попытка 2 из 2: исправить MS-04-REV-007/008/009, смену кадра 001→002 в начале hitstop и разницу 33/36 тиков атаки; поправить сценарии CASE-039 (скриншот вне цикла) и CASE-044 (сравнение после сходимости); раунд ревью; playtest CASE-039/041/044.'
+  authorization: 'Разработчик 22.12.2026: «Да, попытка 2».'

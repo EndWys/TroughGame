@@ -29,9 +29,12 @@ namespace ProjectCore.Template
             (8, 2, 5, 2, 6),
             (6, 2, 3, 2, 4),
         };
+        // Total simulation ticks of the attack profiles: Sword 12/6/18, Spin 15/9/21, Thrust 9/6/24.
+        private static readonly int[] AttackTicks = { 36, 45, 39 };
 
         private NetworkRunner _runner;
         private ForwardTickDriver _tickDriver;
+        private UnityEngine.Events.UnityAction _frameCapture;
 
         private struct Sample
         {
@@ -50,6 +53,7 @@ namespace ProjectCore.Template
         public IEnumerator TearDown()
         {
             StopTickDriver();
+            StopFrameCapture();
 
             if (_runner != null && _runner.IsRunning)
             {
@@ -84,6 +88,7 @@ namespace ProjectCore.Template
                 bool finished = false;
                 string facing = null;
                 int selected = slot;
+                int attackTicks = 0;
 
                 yield return RunTickSequence(() =>
                 {
@@ -97,6 +102,7 @@ namespace ProjectCore.Template
                         if (player.CurrentState == PlayerEntityState.Attack)
                         {
                             started = true;
+                            attackTicks = 1;
                             input.Attack = false;
                             facing = player.FacingDirection.ToString();
                         }
@@ -110,6 +116,7 @@ namespace ProjectCore.Template
                     }
 
                     finished |= player.CurrentState != PlayerEntityState.Attack;
+                    if (!finished) attackTicks++;
                 }, () =>
                 {
                     if (started)
@@ -123,6 +130,7 @@ namespace ProjectCore.Template
                 yield return null;
 
                 string action = AttackActions[slot];
+                Assert.That(attackTicks, Is.EqualTo(AttackTicks[slot]), action + " length without a hit");
                 var frames = AttackFrames[slot];
                 List<Sample> attackSamples = samples.Where(s => s.State == PlayerEntityState.Attack).ToList();
                 Assert.That(attackSamples, Is.Not.Empty, action);
@@ -268,6 +276,16 @@ namespace ProjectCore.Template
             bool finished = false;
             int attackTicks = 0;
 
+            // Captured right before drawing: coroutines and ticks run before the animator applies the clip time of
+            // the same frame, so a sample taken there pairs the new clock values with the previous sprite.
+            StartFrameCapture(() =>
+            {
+                if (attacked && !finished)
+                {
+                    samples.Add(Capture(player, animator, clock, visual, trail));
+                }
+            });
+
             yield return RunTickSequence(() =>
             {
                 enemy.ChangeState(EnemyBehaviourStateType.Disabled);
@@ -289,39 +307,25 @@ namespace ProjectCore.Template
                 {
                     finished = true;
                 }
-            }, () =>
-            {
-                if (attacked)
-                {
-                    samples.Add(Capture(player, animator, clock, visual, trail));
-                }
+            }, () => finished);
 
-                return finished;
-            });
+            StopFrameCapture();
 
-            Assert.That(samples.Any(s => s.Held), Is.True, "Hitstop must hold the clip time of the attacker.");
+            List<Sample> held = samples.Where(s => s.Held).ToList();
+            string trace = string.Join(" ", samples.Select(s =>
+                $"{s.VisualSprite.Substring(s.VisualSprite.Length - 3)}@{s.RenderTick:F1}{(s.Held ? "H" : "")}"));
+            Assert.That(held.Count, Is.GreaterThanOrEqualTo(2),
+                "Hitstop must hold the clip time of the attacker over several rendered frames: " + trace);
 
-            // The held pose is the contact pose, never the wind-up (Preparation frames are 000 and 001).
-            for (int i = 2; i < samples.Count; i++)
-            {
-                if (samples[i].Held && samples[i - 1].Held && samples[i - 2].Held)
-                {
-                    Assert.That(int.Parse(samples[i].VisualSprite.Substring(samples[i].VisualSprite.Length - 3)),
-                        Is.GreaterThanOrEqualTo(2), "Hitstop froze the wind-up: " + samples[i].VisualSprite);
-                }
-            }
+            // From the first held render on, the contact pose is drawn (Active frames are 002 and 003) and stays.
+            int contactFrame = int.Parse(held[0].VisualSprite.Substring(held[0].VisualSprite.Length - 3));
+            Assert.That(contactFrame, Is.InRange(2, 3), "Hitstop froze another pose than contact: " + trace);
+            Assert.That(held.Select(s => s.VisualSprite).Distinct().Count(), Is.EqualTo(1), "Frame changed during hitstop: " + trace);
+            Assert.That(held.Select(s => s.TrailSprite).Distinct().Count(), Is.EqualTo(1), "Trail frame changed during hitstop: " + trace);
+            Assert.That(samples.Skip(samples.FindLastIndex(s => s.Held) + 1).Any(s => s.VisualSprite != held[0].VisualSprite),
+                Is.True, "The clip must continue after hitstop: " + trace);
 
-            // While held, the frame shown does not change (the first held frame may still show the previous render).
-            for (int i = 2; i < samples.Count; i++)
-            {
-                if (samples[i].Held && samples[i - 1].Held && samples[i - 2].Held)
-                {
-                    Assert.That(samples[i].VisualSprite, Is.EqualTo(samples[i - 1].VisualSprite), "Frame changed during hitstop.");
-                    Assert.That(samples[i].TrailSprite, Is.EqualTo(samples[i - 1].TrailSprite), "Trail frame changed during hitstop.");
-                }
-            }
-
-            Assert.That(attackTicks, Is.InRange(35, 38), "Hitstop is presentation only: the attack keeps its length (front attack: 36).");
+            Assert.That(attackTicks, Is.EqualTo(36), "Hitstop is presentation only: the attack keeps its length (front attack: 36).");
         }
 
         [UnityTest]
@@ -479,6 +483,22 @@ namespace ProjectCore.Template
             Assert.That(_tickDriver.Error, Is.Null, _tickDriver.Error?.ToString());
             Assert.That(complete(), Is.True, "Tick-driven scenario timed out.");
             StopTickDriver();
+        }
+
+        private void StartFrameCapture(Action capture)
+        {
+            StopFrameCapture();
+            _frameCapture = () => capture();
+            Application.onBeforeRender += _frameCapture;
+        }
+
+        private void StopFrameCapture()
+        {
+            if (_frameCapture != null)
+            {
+                Application.onBeforeRender -= _frameCapture;
+                _frameCapture = null;
+            }
         }
 
         private void StopTickDriver()

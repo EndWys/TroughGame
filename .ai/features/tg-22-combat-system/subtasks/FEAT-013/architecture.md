@@ -30,7 +30,7 @@
 
 1. **Время клипа действия (Render, каждый пир).** `CombatAnimationClockComponent.OnClientRender` берёт `renderTick = Object.RenderTime / Runner.DeltaTime` и ESM через `ICombatActionTimelineAccessor.TryGetRunningTimeline(out timing, out endTick)`: тайминг выполняемого действия по сетевому `ActionId` и конечный tick его сетевого таймера. Дальше `elapsed = renderTick − (endTick − timing.TotalTicks)`. `CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsed, clipData)` находит фазу и долю внутри неё и возвращает нормированное время на центре кадра. Из `CombatAnimationConfig` по `ActionId` берётся номер клипа (`ActionClipIndex`).
 2. **Почему отдельный `renderTick`.** Таймеры, прочитанные в `Render`, Fusion отдаёт во временной рамке объекта: Local для Host и владельца, Remote, с интерполяцией, для прокси. `Object.RenderTime` — время этой же рамки. `Runner.Tick` на клиенте — предсказанный tick, он на 11–14 тиков впереди (MS-03-VER-001): прокси показывал бы атаку с середины. Существующие `StateTimerRemainingTicks` и `ActionRemainingTicks` считают от `Runner.Tick` и обрезаются до 0, поэтому для презентации не годятся.
-3. **Hitstop.** Удар принят → `ConfirmedHitId` атакующего +1 (FEAT-011) → `CombatHitFeedbackComponent.IsHitstopActive` на `HitstopSeconds`. Часы рендерятся после feedback (порядок `CreateComponents`) и, пока hitstop активен и `ExecutionId` тот же, оставляют прошлое `ActionTime`. После hitstop время снова считается из тиков. `Animator.speed` больше никто не пишет.
+3. **Hitstop.** Удар принят → `ConfirmedHitId` атакующего +1 (FEAT-011) → `CombatHitFeedbackComponent.IsHitstopActive` на `HitstopSeconds`. Часы рендерятся после feedback (порядок `CreateComponents`) и передают прошлую позу в `CombatAnimationClockUtility.Evaluate`. Пока hitstop активен и выполнение то же (равны `ExecutionId` и `ActionId`), поза удерживается. На первом рендере hitstop время поднимается до первого кадра Active, только если до Active осталось не больше `HitstopContactToleranceTicks` (2 тика): удар подтверждается в Active, а рамка рендера может чуть отставать. Если hitstop пришёл раньше (поздний hitstop прошлого удара в атаке по цепочке), держится уже показанный кадр. После hitstop время снова считается из тиков. Внутри одного выполнения кадр не идёт назад (коррекция предсказания). `Animator.speed` больше никто не пишет. *(Уточнено Milestone Rework MS-04, попытки 1–2: MS-04-REV-007/008/009.)*
 4. **Выбор клипа игрока.** `CurrentState` меняется → `OnChangedRender` → `PlayerMediatorComponent.HandleEntityStateChanged` → `PlayerAnimatorComponent.PlayAttack/PlayHit/PlayDeath/PlayIdle/PlayLocomotion/PlayDodge` ставит `MovementState` = значение `PlayerEntityState` (0..5). Каждый кадр `PlayerMediatorComponent.OnClientRender` передаёт `AttackClip = clock.ActionClipIndex` и `ActionTime` по текущему состоянию (`Attack` → `ActionTime`, `Hitstun` → `HitTime`, `Dead` → `DeathTime`). Any State переходы контроллера: `MovementState == 3 && AttackClip == k` → `Attack<k>`, `== 4` → `Death`, `== 5` → `Hit`. Состояния атак, реакции и смерти — 2D blend по `DirectionX/Y` (как Idle) с Motion Time = `ActionTime`.
 5. **Враг.** `EnemyAnimatorComponent.OnClientRender` (после часов) читает `CurrentEntityState`, `CombatAction.Direction` и позицию корня. Направление: в `Attack`/`Dash` при `ActionId != 0` — направление действия; в `Idle`/`Locomotion` — по смещению отрисованной позиции, если оно больше порога; в `Hitstun`/`Dead` — последнее. Компонент ставит `EntityState`, `DirectionX/Y`, `ActionTime` в `AnimatorController_Enemy_Entity`.
 6. **Реакция.** `HitstunTimer` (FEAT-011) → `HitTime = EvaluateProgressTime(renderTick − (endTick − HitstunTicks), HitstunTicks, 2 кадра, доля 1,0)`. Новый стан перезаписывает таймер, и клип начинается снова.
@@ -51,6 +51,8 @@
 | `CombatAnimationValidation` + `CombatAnimationErrors` (`GC/Scripts/Static/Validation`, `.../Errors`) | new | Каждая фаза ≥ 1 кадра, `ActionId` уникальны и ≠ 0, `AnimatorClipIndex` > 0 и уникальны, hit/death ≥ 1, `0 < portion ≤ 1` | GameCore Combat |
 | `CombatAnimationTimeUtility` (`GC/Scripts/Static/Utilities`) | new | `float EvaluateActionTime(ActionTimingData timing, float elapsedTicks, CombatAnimationClipData clip)` и `float EvaluateProgressTime(float elapsedTicks, int durationTicks, int frames, float portion)`. Обе возвращают центр кадра `(frame + 0,5) / TotalFrames` и ограничены первым и последним кадром. Детерминированы, без Unity-времени | GameCore Combat; EditMode |
 | `CombatAnimationClockComponent` (`GC/Scripts/Components`) | new | Только Render: цепочки 1, 3, 6, 7. DI: `ICombatActionTimelineAccessor`, `ICombatActionAccessor`, `ICombatHealthAccessor`, `ICombatHitReactionAccessor`. Сериализуемые поля: `_config`, `_health` (`CombatHealthComponent`, для `DeathTicks`), `_hitReaction` (`CombatHitReactionComponent`, для `HitstunTicks`), `_feedback` (`CombatHitFeedbackComponent`, для `IsHitstopActive`). Публично для чтения (тесты, playtest): `RenderTick`, `ActionTime`, `ActionClipIndex`, `ActionPhase`, `HitTime`, `DeathTime`, `IsHeldByHitstop`. Ничего не пишет в сеть; `OnResetLocalRuntime` обнуляет значения | GameCore Combat |
+| `CombatAnimationClockUtility` (`GC/Scripts/Static/Utilities`) | new (Milestone Rework MS-04) | Выбор показываемой позы: удержание в hitstop, допуск контакта `HitstopContactToleranceTicks` = 2, без отката внутри выполнения, сброс при смене выполнения. EditMode | GameCore Combat |
+| `CombatAnimationFrameData` (`GC/Scripts/DataHolders/Data`) | new (Milestone Rework MS-04) | Показанная поза: `ExecutionId`, `ActionId`, `ActionTime`, `ActionPhase`, `IsHeldByHitstop`; `default` — действия нет | GameCore Combat |
 | `CombatHitFeedbackComponent` | change | MS-03-REV-003: поле `_animator` и запись `Animator.speed` удаляются (hitstop применяют часы). `localPosition` пишется, только пока идёт shake, и один раз при его окончании. Property block пишется только при изменении `FlashAmount`. `IsHitstopActive` и счётчики сохраняются | GameCore Combat; меняется контракт FEAT-011 «hitstop = `Animator.speed`» |
 | `CombatHealthComponent` | change | `public int DeathTicks` компилируется в `OnInitialize` на каждом пире (`ceil(DeathSeconds / DeltaTime)`, как `ActionTimingValidation`). `DeathTimer = TickTimer.CreateFromTicks(runner, DeathTicks)` вместо `CreateFromSeconds`: часы и таймер удаления используют одно число | GameCore Combat |
 | `CombatHitReactionComponent` | change | `public int HitstunTicks => _timing.HitstunTicks` (тайминг уже компилируется в `OnInitialize` на каждом пире) | GameCore Combat |
@@ -160,14 +162,21 @@ protected override void OnClientRender()
 
     if (_timeline.TryGetRunningTimeline(out ActionTimingData timing, out int endTick) &&
         _config.TryGetClip(action.ActionId, out CombatAnimationClipData clip))
-    {
-        IsHeldByHitstop = _feedback.IsHitstopActive && action.ExecutionId == _lastExecutionId;
-        if (!IsHeldByHitstop)
-            ActionTime = CombatAnimationTimeUtility.EvaluateActionTime(timing, RenderTick - (endTick - timing.TotalTicks), clip);
-        ActionClipIndex = clip.AnimatorClipIndex;
-        _lastExecutionId = action.ExecutionId;
-    }
-    else { ActionTime = 0f; ActionClipIndex = 0; IsHeldByHitstop = false; }
+        _shown = CombatAnimationClockUtility.Evaluate(_shown, action.ExecutionId, action.ActionId, timing,
+            RenderTick - (endTick - timing.TotalTicks), _feedback.IsHitstopActive, clip);
+    else
+        _shown = default;   // nothing is carried over a gap
+
+    // CombatAnimationClockUtility.Evaluate (MS-04 rework):
+    // bool same = executionId == shown.ExecutionId && actionId == shown.ActionId;
+    // bool hitstop = same && isHitstopActive;
+    // if (hitstop) {
+    //     if (shown.IsHeldByHitstop || elapsed < timing.PreparationTicks - HitstopContactToleranceTicks) return shown held;
+    //     elapsed = Math.Max(elapsed, timing.PreparationTicks);   // contact pose
+    // }
+    // float time = CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsed, clip);
+    // if (same && time < shown.ActionTime) return shown;          // no rewind within one execution
+    // return new pose(executionId, actionId, time, phase of elapsed, hitstop);
 
     HitTime = Progress(_reaction.CombatHitReaction.HitstunTimer, _hitReaction.HitstunTicks, _config.HitFrames, 1f);
     DeathTime = Progress(_healthState.DeathTimer, _health.DeathTicks, _config.DeathFrames, _config.DeathClipPortion);
@@ -259,6 +268,7 @@ protected override void OnClientRender()
 | --- | --- |
 | `CombatAnimationTimeUtilityTests` (GameCore) | Sword 12/6/18 и кадры 2/2/2: тики 0, 5 → кадр 0; 6 → 1; 12 → 2 (первый тик Active); 17 → 3; 18 → 4; 35 → 5; до 0 → кадр 0, после конца → последний; дробный `elapsed` внутри тика даёт тот же кадр; Spin 15/9/21 с 2/4/2. Прогресс: смерть 60 тиков, 5 кадров, доля 0,75 → кадр 4 с 45-го тика и до конца; стан 24, 2 кадра → смена на 12-м |
 | `CombatAnimationValidationTests` (GameCore) | Отклоняет 0 кадров в фазе, дубль или 0 `ActionId`, `AnimatorClipIndex ≤ 0`, `portion` вне (0; 1] |
+| `CombatAnimationClockUtilityTests` (GameCore, Milestone Rework MS-04) | Поздняя коррекция старта не откатывает кадр; ранний hitstop не поднимает до контакта; hitstop в пределах 2 тиков поднимает; смена `ActionId` при том же `ExecutionId` начинает заново |
 | `EnemyFacingUtilityTests` (TP) | Четыре квадранта → диагональ; вектор меньше порога → fallback |
 | `CombatAnimationAssetTests` (TP, новый) | Конфиги: каждый `ActionId` из `Config_TechnicalPrototype_Player_AttackSet` и профилей врага есть в конфиге анимации. 40 клипов существуют; число ключей `m_Sprite` = `TotalFrames`/hit/death; привязки только допустимые; `loopTime` выкл.; у атак `Trail.m_Enabled` true только на кадрах следа. Кадры: 512×512, PPU 50, pivot центр, `alphaIsTransparency`; след — PPU из таблицы. Контроллеры: параметры `{MovementState, DirectionX, DirectionY, AttackClip, ActionTime}` и `{EntityState, DirectionX, DirectionY, ActionTime}`; состояния с Motion Time = `ActionTime`; **Idle/Locomotion/Dodge игрока ссылаются на прежние GUID клипов** (AC-013 «сохранён»); у врага `DeathSeconds × (1 − portion) ≥ 0,2` |
 | `PlayerPrefabTests`, `EnemyPrefabTests`, `HitReactionConfigTests` (обновить) | Часы на корне и в `CreateComponents` после feedback и перед mediator или аниматором врага; ссылки часов заданы; `Trail` выключен, смещение корня; у врага `Animator` и `EnemyAnimatorComponent` на `Visual`; tint Enemy и Dash Enemy различны; у feedback нет `_animator` |
