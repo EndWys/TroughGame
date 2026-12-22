@@ -16,6 +16,9 @@ namespace ProjectCore.GameCore
         private ICombatHealthAccessor _healthState;
         private Vector3 _fullScale;
         private Vector3 _fullPosition;
+        // The lifecycle resets local runtime before the first initialization, so the full layout is
+        // captured once from the authored prefab and restored only after it was captured.
+        private bool _hasFullLayout;
 
         /// <summary>Health applied to the fill; -1 until the first Render.</summary>
         public int DisplayedHealth { get; private set; } = -1;
@@ -35,8 +38,13 @@ namespace ProjectCore.GameCore
             if (_health == null || _fill == null)
                 throw new InvalidOperationException("Health bar requires health and fill references.");
 
-            _fullScale = _fill.localScale;
-            _fullPosition = _fill.localPosition;
+            if (!_hasFullLayout)
+            {
+                _fullScale = _fill.localScale;
+                _fullPosition = _fill.localPosition;
+                _hasFullLayout = true;
+            }
+
             DisplayedHealth = -1;
             DisplayedFraction = 1f;
         }
@@ -57,7 +65,7 @@ namespace ProjectCore.GameCore
         {
             DisplayedHealth = -1;
             DisplayedFraction = 1f;
-            if (_fill != null)
+            if (_fill != null && _hasFullLayout)
             {
                 _fill.localScale = _fullScale;
                 _fill.localPosition = _fullPosition;

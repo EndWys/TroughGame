@@ -192,12 +192,14 @@ subtasks:
   FEAT-015:
     architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; мировая полоска из SpriteRenderer, не UI Toolkit, поэтому остановка «UI без источника дизайна» не применяется (выбор агента, вид полоски — pending_developer на manual_check); 4 шага: GameCore, prefab игрока после шага 3 FEAT-013, prefab врага после шага 5 FEAT-013, PlayMode и сценарии'}
     base_commit: 8ac6a54
-    implementation: {status: complete, source: 'implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
+    implementation: {status: complete, source: 'Milestone Rework 22.12.2026 после CASE-042 agent_failed: lifecycle вызывает OnResetLocalRuntime до OnInitialize, и заливка получала нулевой масштаб; координатор сохраняет полную раскладку один раз (_hasFullLayout), тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout. Исходно: implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 210/210'}
       - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
       - {name: 'git diff --check', status: passed, source: 'отчёт implementer'}
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'validate-unity Compile и EditMode после исправления CASE-042', status: passed, source: 'координатор: 211/211'}
+      - {name: 'Validate-Architecture Strict и git diff --check после исправления', status: passed, source: 'координатор: 0 errors'}
   FEAT-016:
     architecture: {status: pending}
     implementation: {status: pending}

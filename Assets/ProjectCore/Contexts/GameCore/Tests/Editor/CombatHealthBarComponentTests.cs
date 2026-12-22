@@ -83,6 +83,33 @@ namespace ProjectCore.GameCore
         }
 
         [Test]
+        public void ResetBeforeFirstInitializeKeepsTheAuthoredLayout()
+        {
+            // The entity lifecycle calls OnResetLocalRuntime before OnInitialize (MS-04 CASE-042).
+            var bar = new GameObject("FreshBar").AddComponent<CombatHealthBarComponent>();
+            Transform fill = new GameObject("FreshFill").transform;
+            fill.SetParent(bar.transform, false);
+            fill.localScale = new Vector3(0.6f, 0.07f, 1f);
+            typeof(CombatHealthBarComponent).GetField("_health", Any)?.SetValue(bar, _health);
+            typeof(CombatHealthBarComponent).GetField("_fill", Any)?.SetValue(bar, fill);
+            typeof(CombatHealthBarComponent).GetField("_healthState", Any)?.SetValue(bar, _state);
+
+            try
+            {
+                typeof(CombatHealthBarComponent).GetMethod("OnResetLocalRuntime", Any)?.Invoke(bar, null);
+                typeof(CombatHealthBarComponent).GetMethod("OnInitialize", Any)?.Invoke(bar, null);
+                typeof(CombatHealthBarComponent).GetMethod("OnClientRender", Any)?.Invoke(bar, null);
+
+                Assert.That(fill.localScale.x, Is.EqualTo(0.6f).Within(0.0001f));
+                Assert.That(fill.localScale.y, Is.EqualTo(0.07f).Within(0.0001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(bar.gameObject);
+            }
+        }
+
+        [Test]
         public void ResetRestoresTheFullLayout()
         {
             Invoke("OnClientRender");
