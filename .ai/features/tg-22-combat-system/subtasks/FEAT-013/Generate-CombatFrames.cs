@@ -2,6 +2,10 @@
 // Run one entry from the project root in the connected Editor, for example:
 //   unity command script run --file <this file> --entry PlayerSword --project-path D:/Repositories/TroughGame --timeout 600
 // Player entries: PlayerSword, PlayerSpin, PlayerIce, PlayerHit, PlayerDeath (all four directions each).
+// Enemy entries: EnemyIdle (cc9495a sprites cut out of the white background, scaled 1024/1254), EnemyAttack (front limbs
+// stretched forward by a smooth limb warp, claw trail), EnemyDash (whole-sprite squash and stretch, speed lines), EnemyHit,
+// EnemyDeath (alpha on frames 3 and 4), EnemyLimbDebug (limb weight overlay). Integration entries: Clips, Controllers,
+// Config, Prefab (player) and EnemyClips, EnemyController, EnemyConfig, EnemyPrefabs (enemy).
 // Frames are cut out of the Idle sprite of the same direction (forearm and sword polygons traced by hand on the
 // 1024 source), rotated and shifted, the hole is refilled, trails and the ice spear are drawn by code. Work is done
 // in 1024 and written at OutputSize (512, PPU 50, the same size in the world as Idle 1024 at PPU 100).
@@ -695,7 +699,7 @@ public static class GenerateCombatFrames
     // Whole-sprite warp into a 2048 canvas whose centre is the source centre, so a lying body is never clipped.
     private const int Wide = 2048;
     private static readonly StringBuilder Extra = new StringBuilder();
-    private static Color[] WarpWide(Color[] source, Vector2 pivot, float angle, Vector2 shift, float dark)
+    private static Color[] WarpWide(Color[] source, Vector2 pivot, float angle, Vector2 shift, float dark, float alpha = 1f)
     {
         var result = new Color[Wide * Wide];
         float rad = angle * Mathf.Deg2Rad, cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
@@ -706,7 +710,7 @@ public static class GenerateCombatFrames
             float ox = x - off - shift.x - pivot.x, oy = y - off - shift.y - pivot.y;
             Color c = Sample(source, pivot.x + ox * cos + oy * sin, pivot.y - ox * sin + oy * cos);
             if (c.a <= 0f) continue;
-            result[y * Wide + x] = new Color(c.r * dark, c.g * dark, c.b * dark, c.a);
+            result[y * Wide + x] = new Color(c.r * dark, c.g * dark, c.b * dark, c.a * alpha);
         }
         return result;
     }
@@ -1007,6 +1011,766 @@ public static class GenerateCombatFrames
         }
     }
 
+    // ---------------------------------------------------------------- enemy frames (step 4)
+
+    private const string EnemyRoot = "Assets/ProjectCore/Contexts/TechnicalPrototype/Features/Enemy/Assets/";
+    private const string EnemyFramesRoot = EnemyRoot + "Animations/Frames/";
+    private const string EnemySourceDir = ".ai/evidence/tg-22-combat-system/FEAT-013/source/";
+    private const int EnemySourceSize = 1254;
+    private static readonly string[] EnemySourceNames = { "DownRight", "DownLeft", "UpLeft", "UpRight" }; // ordered like DirNames
+
+    // A front limb: weight 0 at Elbow rising to 1 at Tip, limited to a capsule of half-width Width (1024 px).
+    private struct Limb { public Vector2 Elbow, Tip; public float Width; }
+
+    private class EnemyRig
+    {
+        public int D;
+        public Color[] Idle;
+        public int Lowest;
+        public float FootX;
+        public Vector2 Dir;     // facing on screen (diagonal, y down)
+        public float Back;      // -1 when the enemy looks to the right, +1 to the left
+        public Limb[] Limbs;
+    }
+
+    private static readonly Dictionary<int, EnemyRig> EnemyRigs = new Dictionary<int, EnemyRig>();
+
+    // Limb given in source (1254) pixels.
+    private static Limb Arm(float ex, float ey, float tx, float ty, float width)
+    {
+        float k = Size / (float)EnemySourceSize;
+        return new Limb { Elbow = V(ex * k, ey * k), Tip = V(tx * k, ty * k), Width = width * k };
+    }
+
+    private static EnemyRig GetEnemyRig(int d)
+    {
+        EnemyRig cached;
+        if (EnemyRigs.TryGetValue(d, out cached)) return cached;
+        var r = new EnemyRig { D = d };
+        r.Idle = LoadEnemyIdle(d);
+        float rad = DirAngle[d] * Mathf.Deg2Rad;
+        r.Dir = V(Mathf.Cos(rad), Mathf.Sin(rad));
+        r.Back = r.Dir.x >= 0f ? -1f : 1f;
+        int minX = Size, maxX = -1, maxY = -1;
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+            if (r.Idle[y * Size + x].a > 0.5f)
+            {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+        r.Lowest = maxY;
+        r.FootX = (minX + maxX) / 2f;
+        switch (d)
+        {
+            case 0: r.Limbs = new[] { Arm(760, 580, 870, 790, 70), Arm(520, 600, 580, 850, 80) }; break;
+            case 1: r.Limbs = new[] { Arm(480, 570, 370, 790, 70), Arm(730, 600, 675, 850, 80) }; break;
+            case 2: r.Limbs = new[] { Arm(470, 640, 300, 650, 110) }; break;
+            default: r.Limbs = new[] { Arm(770, 610, 900, 730, 100) }; break;
+        }
+        EnemyRigs[d] = r;
+        return r;
+    }
+
+    // White background removal: flood fill from the border over near-white pixels, enclosed white pockets of a
+    // reasonable size, a soft alpha band against the light halo, colour decontamination, then scaling to the 1024 canvas.
+    private static Color[] LoadEnemyIdle(int d)
+    {
+        string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", EnemySourceDir + "Sprite_Enemy_Idle_" + EnemySourceNames[d] + ".png"));
+        int n = EnemySourceSize;
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        texture.LoadImage(File.ReadAllBytes(path));
+        if (texture.width != n || texture.height != n) throw new InvalidOperationException("Unexpected source size " + texture.width + "x" + texture.height);
+        Color[] bottomUp = texture.GetPixels();
+        UnityEngine.Object.DestroyImmediate(texture);
+        var src = new Color[n * n];
+        for (int y = 0; y < n; y++) Array.Copy(bottomUp, (n - 1 - y) * n, src, y * n, n);
+
+        var bg = new bool[n * n];
+        var stack = new Stack<int>();
+        Func<int, float, bool> white = (i, level) => Mathf.Min(src[i].r, Mathf.Min(src[i].g, src[i].b)) >= level;
+        for (int x = 0; x < n; x++) { Seed(src, bg, stack, x, white); Seed(src, bg, stack, (n - 1) * n + x, white); }
+        for (int y = 0; y < n; y++) { Seed(src, bg, stack, y * n, white); Seed(src, bg, stack, y * n + n - 1, white); }
+        Flood(bg, stack, n, white, 0.94f, src);
+
+        // Enclosed near-white pockets (between claws, inside chain links) are background too when they are big enough.
+        var seen = new bool[n * n];
+        for (int i = 0; i < n * n; i++)
+        {
+            if (bg[i] || seen[i] || !white(i, 0.965f)) continue;
+            var pocket = new List<int>();
+            var work = new Stack<int>();
+            work.Push(i); seen[i] = true;
+            while (work.Count > 0)
+            {
+                int j = work.Pop();
+                pocket.Add(j);
+                int jx = j % n, jy = j / n;
+                if (jx > 0) TryPush(seen, bg, work, j - 1, white, 0.965f);
+                if (jx < n - 1) TryPush(seen, bg, work, j + 1, white, 0.965f);
+                if (jy > 0) TryPush(seen, bg, work, j - n, white, 0.965f);
+                if (jy < n - 1) TryPush(seen, bg, work, j + n, white, 0.965f);
+            }
+            if (pocket.Count >= 120) foreach (int j in pocket) bg[j] = true;
+        }
+
+        // Soft band: within 2 px of the background a pixel keeps only the part of its colour that is not white.
+        var band = new bool[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            if (!bg[y * n + x]) continue;
+            for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                int xx = x + dx, yy = y + dy;
+                if (xx >= 0 && yy >= 0 && xx < n && yy < n && !bg[yy * n + xx]) band[yy * n + xx] = true;
+            }
+        }
+        var cut = new Color[n * n];
+        for (int i = 0; i < n * n; i++)
+        {
+            if (bg[i]) continue;
+            Color c = src[i];
+            if (band[i])
+            {
+                float minChannel = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                float a = Mathf.Clamp01((0.985f - minChannel) / (0.985f - 0.72f));
+                if (a < 0.04f) continue;
+                c = new Color(Mathf.Clamp01((c.r - (1f - a)) / a), Mathf.Clamp01((c.g - (1f - a)) / a), Mathf.Clamp01((c.b - (1f - a)) / a), a);
+            }
+            else c.a = 1f;
+            cut[i] = c;
+        }
+
+        var result = new Color[Size * Size];
+        float k = n / (float)Size;
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            // Area-weighted sample of the source footprint of the output pixel, premultiplied.
+            float x0 = x * k, x1 = (x + 1) * k, y0 = y * k, y1 = (y + 1) * k;
+            Vector4 sum = Vector4.zero;
+            float area = 0f;
+            for (int sy = Mathf.FloorToInt(y0); sy < Mathf.Min(n, Mathf.CeilToInt(y1)); sy++)
+            for (int sx = Mathf.FloorToInt(x0); sx < Mathf.Min(n, Mathf.CeilToInt(x1)); sx++)
+            {
+                float w = (Mathf.Min(x1, sx + 1) - Mathf.Max(x0, sx)) * (Mathf.Min(y1, sy + 1) - Mathf.Max(y0, sy));
+                Color c = cut[sy * n + sx];
+                sum += new Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a) * w;
+                area += w;
+            }
+            result[y * Size + x] = sum.w <= 0.0001f ? Color.clear : new Color(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w, sum.w / area);
+        }
+        return result;
+    }
+
+    private static void Seed(Color[] src, bool[] bg, Stack<int> stack, int i, Func<int, float, bool> white)
+    {
+        if (!bg[i] && white(i, 0.94f)) { bg[i] = true; stack.Push(i); }
+    }
+
+    private static void Flood(bool[] bg, Stack<int> stack, int n, Func<int, float, bool> white, float level, Color[] src)
+    {
+        while (stack.Count > 0)
+        {
+            int i = stack.Pop();
+            int x = i % n, y = i / n;
+            if (x > 0 && !bg[i - 1] && white(i - 1, level)) { bg[i - 1] = true; stack.Push(i - 1); }
+            if (x < n - 1 && !bg[i + 1] && white(i + 1, level)) { bg[i + 1] = true; stack.Push(i + 1); }
+            if (y > 0 && !bg[i - n] && white(i - n, level)) { bg[i - n] = true; stack.Push(i - n); }
+            if (y < n - 1 && !bg[i + n] && white(i + n, level)) { bg[i + n] = true; stack.Push(i + n); }
+        }
+    }
+
+    private static void TryPush(bool[] seen, bool[] bg, Stack<int> work, int i, Func<int, float, bool> white, float level)
+    {
+        if (!seen[i] && !bg[i] && white(i, level)) { seen[i] = true; work.Push(i); }
+    }
+
+    private static float Smooth(float a, float b, float x)
+    {
+        float t = Mathf.Clamp01((x - a) / (b - a));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static float LimbWeight(Limb l, Vector2 p)
+    {
+        Vector2 axis = l.Tip - l.Elbow;
+        float len = axis.magnitude;
+        Vector2 a = axis / len;
+        Vector2 rel = p - l.Elbow;
+        float along = Vector2.Dot(rel, a), perp = Mathf.Abs(rel.x * a.y - rel.y * a.x);
+        if (along <= 0f) return 0f;
+        float t = Mathf.Clamp01(along / len);
+        float wAlong = t * t * (3f - 2f * t);
+        float beyond = Mathf.Max(0f, along - len);
+        float fade = 1f - Smooth(0.15f * len, 0.45f * len, beyond);
+        float wPerp = 1f - Smooth(l.Width * 0.8f, l.Width * 1.4f, perp);
+        return wAlong * fade * wPerp;
+    }
+
+    // Limb warp: the whole sprite moves by body, each front limb additionally moves along the facing by armOffset
+    // (weight 0 at the elbow, 1 at the paw) and grows about its tip by zoom. No cut, no hole, no detached limb.
+    private static Color[] LimbWarp(EnemyRig r, float armOffset, float zoom, Vector2 body)
+    {
+        var result = new Color[Size * Size];
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            Vector2 q = V(x, y) - body;
+            foreach (Limb limb in r.Limbs)
+            {
+                float w = LimbWeight(limb, q);
+                if (w <= 0f) continue;
+                q -= r.Dir * (armOffset * w);
+                Vector2 tip = limb.Tip + r.Dir * armOffset;
+                q = tip + (q - tip) / (1f + w * zoom);
+            }
+            result[y * Size + x] = Sample(r.Idle, q.x, q.y);
+        }
+        return result;
+    }
+
+    // Rotation about pivot (positive clockwise), scale su along axis and sv across it, shift, darkening, opacity.
+    private static Color[] Affine(Color[] source, Vector2 pivot, float angle, Vector2 axis, float su, float sv, Vector2 shift, float dark, float alpha)
+    {
+        var result = new Color[Size * Size];
+        Vector2 u = axis.normalized, v = V(-u.y, u.x);
+        float rad = angle * Mathf.Deg2Rad, cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            float ox = x - shift.x - pivot.x, oy = y - shift.y - pivot.y;
+            float rx = ox * cos + oy * sin, ry = -ox * sin + oy * cos;
+            float a = (rx * u.x + ry * u.y) / su, b = (rx * v.x + ry * v.y) / sv;
+            Color c = Sample(source, pivot.x + a * u.x + b * v.x, pivot.y + a * u.y + b * v.y);
+            if (c.a <= 0f) continue;
+            result[y * Size + x] = new Color(c.r * dark, c.g * dark, c.b * dark, c.a * alpha);
+        }
+        return result;
+    }
+
+    // Three curved claw scratches across the facing at the hitbox distance (0.55 units = 367 px), sweeping sideways.
+    private static Color[] ClawTrail(Vector2 dir, float reach, float strength)
+    {
+        var result = new Color[TrailSize * TrailSize];
+        Vector2 side = V(-dir.y, dir.x);
+        const float scale = 4f, d0 = 360f, spacing = 46f, bulge = 80f;
+        float half = 250f * reach;
+        for (int y = 0; y < TrailSize; y++)
+        for (int x = 0; x < TrailSize; x++)
+        {
+            Vector2 p = V((x + 0.5f - TrailSize / 2f) * scale, (y + 0.5f - TrailSize / 2f) * scale);
+            float v = Vector2.Dot(p, dir), s = Vector2.Dot(p, side);
+            if (Mathf.Abs(s) > half) continue;
+            float u = s / half;
+            float best = 0f;
+            for (int k = -1; k <= 1; k++)
+            {
+                float centre = d0 + k * spacing + bulge * (1f - u * u);
+                float halfWidth = 3f + 15f * (1f - Mathf.Pow(Mathf.Abs(u), 1.6f));
+                float dist = Mathf.Abs(v - centre);
+                if (dist > halfWidth) continue;
+                float c = 1f - dist / halfWidth;
+                best = Mathf.Max(best, Mathf.Pow(c, 0.7f) * (0.45f + 0.55f * (u + 1f) / 2f));
+            }
+            if (best <= 0f) continue;
+            Color color = Color.Lerp(new Color(0.8f, 0.12f, 0.1f), new Color(1f, 0.95f, 0.88f), Mathf.Pow(best, 1.5f));
+            color.a = Mathf.Clamp01(strength * best * 1.2f);
+            result[y * TrailSize + x] = color;
+        }
+        return result;
+    }
+
+    // Speed lines streaming back from the body along the facing.
+    private static Color[] SpeedTrail(Vector2 dir, float length, float strength)
+    {
+        var result = new Color[TrailSize * TrailSize];
+        Vector2 side = V(-dir.y, dir.x);
+        Vector2 centre = V(0f, -200f); // roughly the body centre relative to the entity root
+        float[] offsets = { -170f, -105f, -45f, 20f, 85f, 150f };
+        float[] lengths = { 430f, 600f, 520f, 640f, 480f, 380f };
+        float[] starts = { 120f, 60f, 130f, 40f, 100f, 150f };
+        const float scale = 4f;
+        for (int y = 0; y < TrailSize; y++)
+        for (int x = 0; x < TrailSize; x++)
+        {
+            Vector2 q = V((x + 0.5f - TrailSize / 2f) * scale, (y + 0.5f - TrailSize / 2f) * scale) - centre;
+            float v = Vector2.Dot(q, dir), s = Vector2.Dot(q, side);
+            float best = 0f;
+            for (int j = 0; j < offsets.Length; j++)
+            {
+                float along = -v - starts[j], len = lengths[j] * length;
+                if (along < 0f || along > len) continue;
+                float t = along / len;
+                float halfWidth = 9f * (1f - 0.5f * t) + 2f;
+                float dist = Mathf.Abs(s - offsets[j]);
+                if (dist > halfWidth) continue;
+                best = Mathf.Max(best, (1f - dist / halfWidth) * Mathf.Pow(1f - t, 1.3f));
+            }
+            if (best <= 0f) continue;
+            Color color = Color.Lerp(new Color(0.7f, 0.82f, 1f), Color.white, best);
+            color.a = Mathf.Clamp01(strength * best * 1.1f);
+            result[y * TrailSize + x] = color;
+        }
+        return result;
+    }
+
+    public static string EnemyIdle()
+    {
+        var results = new ActionResult[4];
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            var a = results[d] = new ActionResult { Action = "Idle", Shape = ' ' };
+            a.Frames.Add(r.Idle);
+            a.TrailIndex.Add(-1);
+            a.Active.Add(false);
+        }
+        return FinishEnemy("EnemyIdle", "Idle", results);
+    }
+
+    public static string EnemyAttack()
+    {
+        var results = new ActionResult[4];
+        float[] arm = { -30f, -60f, 60f, 110f, 50f, 10f };
+        float[] body = { -8f, -16f, 14f, 24f, 10f, 2f };
+        float[] zoom = { 0f, 0f, 0.08f, 0.14f, 0.05f, 0f };
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            var a = results[d] = new ActionResult { Action = "Attack", TrailName = "AttackTrail", Shape = 'E', TrailPpu = 25f, TrailInFront = d < 2 };
+            float zoomScale = r.Dir.y > 0f ? 1f : 0.4f; // away from the camera the paw does not grow
+            for (int f = 0; f < 6; f++)
+            {
+                a.Frames.Add(LimbWarp(r, arm[f], zoom[f] * zoomScale, V(Mathf.Sign(r.Dir.x) * body[f], 0f)));
+                a.Active.Add(f == 2 || f == 3);
+            }
+            a.TrailIndex.AddRange(new[] { -1, -1, 0, 1, 2, -1 });
+            a.Trails.Add(ClawTrail(r.Dir, 0.65f, 0.8f));
+            a.Trails.Add(ClawTrail(r.Dir, 1f, 1f));
+            a.Trails.Add(ClawTrail(r.Dir, 1f, 0.35f));
+        }
+        return FinishEnemy("EnemyAttack", "Attack", results);
+    }
+
+    public static string EnemyDash()
+    {
+        var results = new ActionResult[4];
+        // Crouch (vertical squash, tilt back), then a stretched lunge along the facing, then recovery.
+        bool[] alongFacing = { false, false, true, true, true, false };
+        float[] su = { 0.93f, 0.86f, 1.12f, 1.24f, 1.07f, 0.97f };
+        float[] sv = { 1.02f, 1.05f, 0.96f, 0.92f, 0.98f, 1.01f };
+        float[] tilt = { 4f, 8f, -6f, -9f, -3f, 0f };      // positive: back, negative: forward
+        float[] shift = { 6f, 12f, -14f, -26f, -8f, 0f };  // positive: back, negative: forward
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            var a = results[d] = new ActionResult { Action = "AttackDash", TrailName = "AttackDashTrail", Shape = 'D', TrailPpu = 25f, TrailInFront = false };
+            Vector2 pivot = V(r.FootX, r.Lowest);
+            for (int f = 0; f < 6; f++)
+            {
+                Vector2 axis = alongFacing[f] ? r.Dir : V(0f, 1f);
+                a.Frames.Add(Affine(r.Idle, pivot, r.Back * tilt[f], axis, su[f], sv[f], V(r.Back * shift[f], 0f), 1f, 1f));
+                a.Active.Add(f == 2 || f == 3);
+            }
+            a.TrailIndex.AddRange(new[] { -1, -1, 0, 1, -1, -1 });
+            a.Trails.Add(SpeedTrail(r.Dir, 0.7f, 0.85f));
+            a.Trails.Add(SpeedTrail(r.Dir, 1f, 1f));
+        }
+        return FinishEnemy("EnemyDash", "AttackDash", results);
+    }
+
+    public static string EnemyHit()
+    {
+        var results = new ActionResult[4];
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            var a = results[d] = new ActionResult { Action = "Hit", Shape = ' ' };
+            Vector2 pivot = V(r.FootX, r.Lowest);
+            float[] angles = { 10f, 5f }, shifts = { 14f, 7f };
+            for (int f = 0; f < 2; f++)
+            {
+                a.Frames.Add(Warp(r.Idle, pivot, r.Back * angles[f], V(r.Back * shifts[f], 0f), 1f, 1f));
+                a.TrailIndex.Add(-1);
+                a.Active.Add(false);
+            }
+        }
+        return FinishEnemy("EnemyHit", "Hit", results);
+    }
+
+    public static string EnemyDeath()
+    {
+        var results = new ActionResult[4];
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            var a = results[d] = new ActionResult { Action = "Death", Shape = ' ' };
+            Vector2 pivot = V(r.FootX, r.Lowest);
+            int off = (Wide - Size) / 2;
+            float[] angles = { 15f, 35f, 60f, 78f, 86f }, sag = { 0f, 2f, 5f, 9f, 13f }, dark = { 1f, 0.95f, 0.88f, 0.8f, 0.7f };
+            float[] alpha = { 1f, 1f, 1f, 0.6f, 0.3f };
+            float[] centring = { 0f, 0f, 0f, 0.5f, 1f };
+            for (int f = 0; f < 5; f++)
+            {
+                Color[] wide = WarpWide(r.Idle, pivot, r.Back * angles[f], V(0f, -sag[f]), dark[f], alpha[f]);
+                int minX = Wide, maxX = -1, maxY = -1;
+                for (int y = 0; y < Wide; y++)
+                for (int x = 0; x < Wide; x++)
+                    if (wide[y * Wide + x].a > 0.02f) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+                float centreShift = Size / 2f - ((minX + maxX) / 2f - off);
+                int dx = Mathf.RoundToInt(centreShift * centring[f]);
+                int fix = 0;
+                if (minX - off + dx < 6) fix = 6 - (minX - off + dx);
+                else if (maxX - off + dx > Size - 7) fix = Size - 7 - (maxX - off + dx);
+                dx += fix;
+                int dy = Mathf.Min(0, r.Lowest - (maxY - off));
+                var frame = new Color[Size * Size];
+                for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    int sx = x + off - dx, sy = y + off - dy;
+                    if (sx >= 0 && sx < Wide && sy >= 0 && sy < Wide) frame[y * Size + x] = wide[sy * Wide + sx];
+                }
+                a.Frames.Add(frame);
+                a.TrailIndex.Add(-1);
+                a.Active.Add(false);
+                Extra.AppendLine(string.Format("EnemyDeath {0} f{1}: bbox x {2}..{3} (width {4}), dx {5}", DirNames[d], f, minX - off + dx, maxX - off + dx, maxX - minX, dx));
+            }
+        }
+        return FinishEnemy("EnemyDeath", "Death", results);
+    }
+
+    // Debug: limb weights as a red overlay on the Idle sprites (one sheet, four directions).
+    public static string EnemyLimbDebug()
+    {
+        const int cell = 512;
+        var sheet = new Color[cell * 4 * cell];
+        for (int d = 0; d < 4; d++)
+        {
+            EnemyRig r = GetEnemyRig(d);
+            for (int y = 0; y < cell; y++)
+            for (int x = 0; x < cell; x++)
+            {
+                Vector2 p = V(x * 2f, y * 2f);
+                Color c = new Color(0.45f, 0.45f, 0.45f, 1f);
+                c = Over(r.Idle[(int)p.y * Size + (int)p.x], c);
+                float w = 0f;
+                foreach (Limb l in r.Limbs) w = Mathf.Max(w, LimbWeight(l, p));
+                c = Color.Lerp(c, Color.red, w * 0.7f);
+                if (Mathf.Abs(p.y - r.Lowest) < 2f) c = Color.green;
+                sheet[y * cell * 4 + d * cell + x] = c;
+            }
+        }
+        string dirPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", EvidenceDir));
+        Directory.CreateDirectory(dirPath);
+        string file = Path.Combine(dirPath, "debug_EnemyLimbs.png");
+        SavePng(file, sheet, cell * 4, cell);
+        return file;
+    }
+
+    private static int LowestAbove(Color[] pixels, float threshold)
+    {
+        for (int y = Size - 1; y >= 0; y--)
+        for (int x = 0; x < Size; x++)
+            if (pixels[y * Size + x].a > threshold) return y;
+        return -1;
+    }
+
+    private static string FinishEnemy(string entry, string frameName, ActionResult[] results)
+    {
+        var report = new StringBuilder();
+        var created = new List<string>();
+        for (int d = 0; d < 4; d++)
+        {
+            string name = DirNames[d];
+            ActionResult a = results[d];
+            EnemyRig r = GetEnemyRig(d);
+            string frameDir = EnemyFramesRoot + frameName + name;
+            Directory.CreateDirectory(frameDir);
+            for (int f = 0; f < a.Frames.Count; f++)
+            {
+                string path = string.Format("{0}/Sprite_Enemy_{1}_{2}_{3:D3}.png", frameDir, frameName, name, f);
+                SavePng(path, Downsample(a.Frames[f], Size, OutputSize), OutputSize, OutputSize);
+                created.Add(path);
+                int lowest = LowestAbove(a.Frames[f], 0.15f);
+                report.AppendLine(string.Format("{0} {1} {2}: lowest row {3} (idle {4}, delta {5})", name, frameName, f, lowest, r.Lowest, lowest - r.Lowest));
+            }
+            if (a.Trails.Count > 0)
+            {
+                string trailDir = EnemyFramesRoot + a.TrailName + name;
+                Directory.CreateDirectory(trailDir);
+                for (int t = 0; t < a.Trails.Count; t++)
+                {
+                    string path = string.Format("{0}/Sprite_Enemy_{1}_{2}_{3:D3}.png", trailDir, a.TrailName, name, t);
+                    SavePng(path, a.Trails[t], TrailSize, TrailSize);
+                    created.Add(path);
+                }
+            }
+        }
+        AssetDatabase.Refresh();
+        string idleSource = FramesRoot + "IdleSouthEast/Sprite_Player_Idle_SouthEast_000.png";
+        foreach (string path in created)
+        {
+            bool trail = path.Contains("Trail");
+            ApplyImport(idleSource, path, trail ? results[0].TrailPpu : 50f * 512f / OutputSize);
+        }
+        AssetDatabase.SaveAssets();
+        string sheet = SaveContactSheet(entry, results, d => GetEnemyRig(d).Idle, d => GetEnemyRig(d).Lowest);
+        string extra = Extra.ToString(); Extra.Length = 0;
+        return string.Format("entry {0}: {1} PNG written, sheet {2}\n{3}{4}", entry, created.Count, sheet, report, extra);
+    }
+
+    // ---------------------------------------------------------------- enemy integration (step 5)
+
+    private const string EnemyClipsDir = EnemyRoot + "Animations/Clips/";
+    private const string EnemyControllerPath = EnemyRoot + "Animations/AnimatorController_Enemy_Entity.controller";
+    private const string EnemyConfigPath = EnemyRoot + "Configs/Config_TechnicalPrototype_Enemy_Animation.asset";
+    private const string EnemyPrefabPath = EnemyRoot + "Prefabs/Prefab_Enemy_NetworkEntity.prefab";
+    private const string DashEnemyPrefabPath = EnemyRoot + "Prefabs/Prefab_Enemy_Dash_NetworkEntity.prefab";
+
+    private static readonly string[] EnemyActions = { "Idle", "Attack", "AttackDash", "Hit", "Death" };
+    private static readonly int[] EnemyFrameCounts = { 1, 6, 6, 2, 5 };
+    private static readonly int[][] EnemyTrailIndex = { null, new[] { -1, -1, 0, 1, 2, -1 }, new[] { -1, -1, 0, 1, -1, -1 }, null, null };
+    private static readonly int[] EnemyTrailCounts = { 0, 3, 2, 0, 0 };
+
+    public static string EnemyClips()
+    {
+        var report = new StringBuilder();
+        Directory.CreateDirectory(Path.GetFullPath(EnemyClipsDir));
+        AssetDatabase.Refresh();
+        for (int a = 0; a < EnemyActions.Length; a++)
+        for (int d = 0; d < 4; d++)
+        {
+            string action = EnemyActions[a], dir = DirNames[d];
+            int frames = EnemyFrameCounts[a];
+            string path = EnemyClipsDir + "Animation_Enemy_" + action + "_" + dir + ".anim";
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            bool isNew = clip == null;
+            if (isNew) clip = new AnimationClip(); else clip.ClearCurves();
+            clip.frameRate = ClipRate;
+            clip.wrapMode = WrapMode.Once;
+            clip.name = "Animation_Enemy_" + action + "_" + dir;
+
+            var keys = new ObjectReferenceKeyframe[frames];
+            for (int f = 0; f < frames; f++)
+                keys[f] = new ObjectReferenceKeyframe
+                {
+                    time = f / ClipRate,
+                    value = LoadSprite(string.Format("{0}{1}{2}/Sprite_Enemy_{1}_{2}_{3:D3}.png", EnemyFramesRoot, action, dir, f))
+                };
+            AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
+
+            int[] trailIndex = EnemyTrailIndex[a];
+            if (trailIndex != null)
+            {
+                string trail = action + "Trail";
+                var trailKeys = new ObjectReferenceKeyframe[frames];
+                var enabled = new AnimationCurve();
+                for (int f = 0; f < frames; f++)
+                {
+                    int index = trailIndex[f];
+                    int shown = Mathf.Clamp(index, 0, EnemyTrailCounts[a] - 1);
+                    trailKeys[f] = new ObjectReferenceKeyframe
+                    {
+                        time = f / ClipRate,
+                        value = LoadSprite(string.Format("{0}{1}{2}/Sprite_Enemy_{1}_{2}_{3:D3}.png", EnemyFramesRoot, trail, dir, shown))
+                    };
+                    enabled.AddKey(new Keyframe(f / ClipRate, index >= 0 ? 1f : 0f));
+                }
+                for (int k = 0; k < enabled.length; k++)
+                {
+                    AnimationUtility.SetKeyLeftTangentMode(enabled, k, AnimationUtility.TangentMode.Constant);
+                    AnimationUtility.SetKeyRightTangentMode(enabled, k, AnimationUtility.TangentMode.Constant);
+                }
+                AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("Trail", typeof(SpriteRenderer), "m_Sprite"), trailKeys);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Trail", typeof(SpriteRenderer), "m_Enabled"), enabled);
+                // Claws in front of the body for the south directions, behind it for the north; speed lines always behind.
+                float order = action == "AttackDash" ? 9f : (d < 2 ? 11f : 9f);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Trail", typeof(SpriteRenderer), "m_SortingOrder"), new AnimationCurve(new Keyframe(0f, order)));
+            }
+
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = false;
+            settings.loopBlend = false;
+            settings.startTime = 0f;
+            settings.stopTime = frames / ClipRate;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+
+            if (isNew) AssetDatabase.CreateAsset(clip, path); else EditorUtility.SetDirty(clip);
+            report.AppendLine(string.Format("{0}: {1} frames, length {2:0.###}s{3}", clip.name, frames, clip.length, isNew ? " (new)" : ""));
+        }
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return report.ToString();
+    }
+
+    public static string EnemyController()
+    {
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(EnemyControllerPath);
+        if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(EnemyControllerPath);
+        foreach (string name in new[] { "EntityState" })
+            if (!controller.parameters.Any(p => p.name == name)) controller.AddParameter(name, AnimatorControllerParameterType.Int);
+        foreach (string name in new[] { "DirectionX", "DirectionY", "ActionTime" })
+            if (!controller.parameters.Any(p => p.name == name)) controller.AddParameter(name, AnimatorControllerParameterType.Float);
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        foreach (ChildAnimatorState child in machine.states.ToArray())
+        {
+            foreach (AnimatorStateTransition t in machine.anyStateTransitions.ToArray())
+                if (t.destinationState == child.state) machine.RemoveAnyStateTransition(t);
+            if (child.state.motion is BlendTree old) AssetDatabase.RemoveObjectFromAsset(old);
+            machine.RemoveState(child.state);
+        }
+
+        // Action -> EntityState value (EnemyEntityState): Idle 0 and 1, Dash 2, Death 3, Attack 4, Hit 5.
+        for (int a = 0; a < EnemyActions.Length; a++)
+        {
+            string action = EnemyActions[a];
+            string stateName = action == "AttackDash" ? "Dash" : action;
+            AnimatorState state = machine.AddState(stateName, new Vector3(520f, 40f + a * 60f, 0f));
+            state.writeDefaultValues = true;
+            if (action != "Idle")
+            {
+                state.timeParameterActive = true;
+                state.timeParameter = "ActionTime";
+            }
+            var tree = new BlendTree { name = stateName + " Directional", blendType = BlendTreeType.SimpleDirectional2D, blendParameter = "DirectionX", blendParameterY = "DirectionY", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, controller);
+            for (int d = 0; d < 4; d++)
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(EnemyClipsDir + "Animation_Enemy_" + action + "_" + DirNames[d] + ".anim");
+                if (clip == null) throw new InvalidOperationException("Run EnemyClips first: missing clip " + action + " " + DirNames[d]);
+                tree.AddChild(clip, BlendPosition(d));
+            }
+            state.motion = tree;
+            if (action == "Idle") machine.defaultState = state;
+
+            AnimatorStateTransition transition = machine.AddAnyStateTransition(state);
+            transition.hasExitTime = false;
+            transition.hasFixedDuration = true;
+            transition.duration = 0f;
+            transition.offset = 0f;
+            transition.canTransitionToSelf = false;
+            transition.interruptionSource = TransitionInterruptionSource.None;
+            switch (action)
+            {
+                case "Idle": transition.AddCondition(AnimatorConditionMode.Less, 2, "EntityState"); break;
+                case "AttackDash": transition.AddCondition(AnimatorConditionMode.Equals, 2, "EntityState"); break;
+                case "Death": transition.AddCondition(AnimatorConditionMode.Equals, 3, "EntityState"); break;
+                case "Attack": transition.AddCondition(AnimatorConditionMode.Equals, 4, "EntityState"); break;
+                default: transition.AddCondition(AnimatorConditionMode.Equals, 5, "EntityState"); break;
+            }
+        }
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return "controller states: " + string.Join(", ", machine.states.Select(s => s.state.name)) + "; default " + machine.defaultState.name;
+    }
+
+    public static string EnemyConfig()
+    {
+        var config = AssetDatabase.LoadAssetAtPath<CombatAnimationConfig>(EnemyConfigPath);
+        if (config == null)
+        {
+            config = ScriptableObject.CreateInstance<CombatAnimationConfig>();
+            AssetDatabase.CreateAsset(config, EnemyConfigPath);
+        }
+        var serialized = new SerializedObject(config);
+        SerializedProperty clips = serialized.FindProperty("_actionClips");
+        int[][] values = { new[] { 100, 1, 2, 2, 2 }, new[] { 101, 2, 2, 2, 2 } };
+        clips.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++)
+        {
+            SerializedProperty element = clips.GetArrayElementAtIndex(i);
+            element.FindPropertyRelative("_actionId").intValue = values[i][0];
+            element.FindPropertyRelative("_animatorClipIndex").intValue = values[i][1];
+            element.FindPropertyRelative("_preparationFrames").intValue = values[i][2];
+            element.FindPropertyRelative("_activeFrames").intValue = values[i][3];
+            element.FindPropertyRelative("_recoveryFrames").intValue = values[i][4];
+        }
+        serialized.FindProperty("_hitFrames").intValue = 2;
+        serialized.FindProperty("_deathFrames").intValue = 5;
+        serialized.FindProperty("_deathClipPortion").floatValue = 0.75f;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(config);
+        AssetDatabase.SaveAssets();
+        return "config written: " + EnemyConfigPath;
+    }
+
+    public static string EnemyPrefabs()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(EnemyPrefabPath);
+        try
+        {
+            var config = AssetDatabase.LoadAssetAtPath<CombatAnimationConfig>(EnemyConfigPath);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(EnemyControllerPath);
+            if (config == null || controller == null) throw new InvalidOperationException("Run EnemyConfig and EnemyController first");
+            var clock = root.GetComponent<CombatAnimationClockComponent>();
+            if (clock == null) clock = root.AddComponent<CombatAnimationClockComponent>();
+            var so = new SerializedObject(clock);
+            so.FindProperty("_config").objectReferenceValue = config;
+            so.FindProperty("_health").objectReferenceValue = root.GetComponentInChildren<CombatHealthComponent>();
+            so.FindProperty("_hitReaction").objectReferenceValue = root.GetComponentInChildren<CombatHitReactionComponent>();
+            so.FindProperty("_feedback").objectReferenceValue = root.GetComponentInChildren<CombatHitFeedbackComponent>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform visual = root.transform.Find("Visual");
+            var animator = visual.GetComponent<Animator>();
+            if (animator == null) animator = visual.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            var presenter = visual.GetComponent<ProjectCore.TechnicalPrototype.EnemyAnimatorComponent>();
+            if (presenter == null) presenter = visual.gameObject.AddComponent<ProjectCore.TechnicalPrototype.EnemyAnimatorComponent>();
+            var presenterSo = new SerializedObject(presenter);
+            presenterSo.FindProperty("_animator").objectReferenceValue = animator;
+            presenterSo.FindProperty("_animationClock").objectReferenceValue = clock;
+            presenterSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var entity = new SerializedObject(root.GetComponent<ProjectCore.TechnicalPrototype.EnemyNetworkEntityComponent>());
+            entity.FindProperty("_combatAnimationClockComponent").objectReferenceValue = clock;
+            entity.FindProperty("_enemyAnimatorComponent").objectReferenceValue = presenter;
+            entity.ApplyModifiedPropertiesWithoutUndo();
+
+            var body = visual.GetComponent<SpriteRenderer>();
+            body.sprite = LoadSprite(EnemyFramesRoot + "IdleSouthWest/Sprite_Enemy_Idle_SouthWest_000.png");
+            body.color = Color.white;
+
+            Transform trail = visual.Find("Trail");
+            if (trail == null)
+            {
+                var go = new GameObject("Trail");
+                trail = go.transform;
+                trail.SetParent(visual, false);
+            }
+            trail.localPosition = new Vector3(0f, -2.6667f, 0f);
+            trail.localRotation = Quaternion.identity;
+            trail.localScale = Vector3.one;
+            var renderer = trail.GetComponent<SpriteRenderer>();
+            if (renderer == null) renderer = trail.gameObject.AddComponent<SpriteRenderer>();
+            renderer.enabled = false;
+            renderer.sortingOrder = 11;
+            renderer.sprite = null;
+            PrefabUtility.SaveAsPrefabAsset(root, EnemyPrefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        GameObject dash = PrefabUtility.LoadPrefabContents(DashEnemyPrefabPath);
+        try
+        {
+            dash.transform.Find("Visual").GetComponent<SpriteRenderer>().color = new Color(0.6f, 0.8f, 1f, 1f);
+            PrefabUtility.SaveAsPrefabAsset(dash, DashEnemyPrefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(dash);
+        }
+        return "enemy prefabs saved";
+    }
+
     // ---------------------------------------------------------------- output
 
     private static string Finish(string entry, string frameName, ActionResult[] results, bool checkLost)
@@ -1053,7 +1817,7 @@ public static class GenerateCombatFrames
             ApplyImport(idleSource, path, trail ? results[0].TrailPpu : 50f * 512f / OutputSize);
         }
         AssetDatabase.SaveAssets();
-        string sheet = SaveContactSheet(entry, results);
+        string sheet = SaveContactSheet(entry, results, d => GetRig(d).Idle, d => GetRig(d).Lowest);
         string extra = Extra.ToString(); Extra.Length = 0;
         return string.Format("entry {0}: {1} PNG written, sheet {2}\n{3}{4}", entry, created.Count, sheet, report, extra);
     }
@@ -1078,7 +1842,7 @@ public static class GenerateCombatFrames
 
     // Per direction a row: Idle first, then all frames with their trail, the entity root (magenta), the Idle foot row
     // (green line), and the hitbox outline of the profile on Active frames (red).
-    private static string SaveContactSheet(string entry, ActionResult[] results)
+    private static string SaveContactSheet(string entry, ActionResult[] results, Func<int, Color[]> idleOf, Func<int, int> lowestOf)
     {
         const int cell = 300;
         const float span = 1400f, originX = -250f, originY = -80f;
@@ -1089,12 +1853,12 @@ public static class GenerateCombatFrames
         for (int d = 0; d < 4; d++)
         {
             ActionResult a = results[d];
-            Rig r = GetRig(d);
+            int idleLowest = lowestOf(d);
             float rad = DirAngle[d] * Mathf.Deg2Rad;
             Vector2 dir = V(Mathf.Cos(rad), Mathf.Sin(rad));
             for (int n = 0; n <= a.Frames.Count; n++)
             {
-                Color[] frame = n == 0 ? r.Idle : a.Frames[n - 1];
+                Color[] frame = n == 0 ? idleOf(d) : a.Frames[n - 1];
                 int trail = n == 0 ? -1 : a.TrailIndex[n - 1];
                 bool active = n > 0 && a.Active[n - 1];
                 for (int y = 0; y < cell; y++)
@@ -1113,12 +1877,18 @@ public static class GenerateCombatFrames
                     if (a.TrailInFront) { c = Over(body, c); c = Over(trailPixel, c); }
                     else { c = Over(trailPixel, c); c = Over(body, c); }
                     float cx = fx - RootPoint.x, cy = fy - RootPoint.y;
-                    if (Mathf.Abs(fy - r.Lowest) < step * 0.6f) c = Color.Lerp(c, Color.green, 0.7f);
+                    if (Mathf.Abs(fy - idleLowest) < step * 0.6f) c = Color.Lerp(c, Color.green, 0.7f);
                     if ((cx * cx + cy * cy) < 12f * 12f * step) c = Color.magenta;
                     if (active)
                     {
                         bool on = false;
                         if (a.Shape == 'S') on = Mathf.Abs(Mathf.Max(Mathf.Abs(cx - 433f * 0.7071f * Mathf.Sign(dir.x)), Mathf.Abs(cy - 433f * 0.7071f * Mathf.Sign(dir.y))) - 267f) < step; // box 0.8 x 0.8, rotation 45 + facing 45 = axis aligned
+                        else if (a.Shape == 'E' || a.Shape == 'D')
+                        {
+                            float reach = a.Shape == 'E' ? 367f : 133f; // hitbox offset 0.55 / 0.2 units, radius 0.45 units (666.7 px per unit)
+                            float hx = cx - dir.x * reach, hy = cy - dir.y * reach;
+                            on = Mathf.Abs(Mathf.Sqrt(hx * hx + hy * hy) - 300f) < step;
+                        }
                         else if (a.Shape == 'C') on = Mathf.Abs(Mathf.Sqrt(cx * cx + cy * cy) - 600f) < step;
                         else if (a.Shape == 'I')
                         {

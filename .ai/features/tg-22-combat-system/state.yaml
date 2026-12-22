@@ -17,7 +17,7 @@ rework:
 
 stage: implementation
 status: in_progress
-current_subtask: FEAT-013
+current_subtask: FEAT-015
 current_milestone: MS-04
 
 results:
@@ -176,7 +176,7 @@ subtasks:
       - {name: 'Host+Client N1-N5 (hitstun, защитный интервал, счётчики событий, поздний вход без повтора)', status: not_run, source: 'на verification MS-03'}
   FEAT-013:
     base_commit: 74bf3b9
-    implementation: {status: in_progress, source: 'шаги 1-3 из 6 выполнены implementer 22.12.2026 (основа GameCore; кадры игрока: 108 кадров персонажа и 44 кадра следа; интеграция игрока: 20 клипов, контроллер, prefab, конфиг, CombatAnimationPlayModeTests написаны, не запускались); шаги 4-6 впереди. Death игрока перегенерирован (обрезка тела устранена). Известно: Hit только наклон, склейка NW (DEC-004), заливка у вырезов грубая. Расхождение: кадр 4 смерти наступает на 36-м тике (по формуле стана), а не на 45-м как в architecture.md; запас до удаления 0,4 с вместо 0,25 с, принято как есть'}
+    implementation: {status: complete, source: 'шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
     checks:
       - {name: 'validate-unity Compile и полный EditMode (шаг 1)', status: passed, source: 'отчёт implementer: 772 passed, 0 failed; первый прогон: LocalSaveServiceTests.FileBackendsRoundTripAndMigrateFormerKeys упал по таймауту, два новых теста исправлены, повтор чистый'}
       - {name: 'Validate-Architecture Strict (шаг 1)', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
@@ -185,6 +185,8 @@ subtasks:
       - {name: 'validate-unity Compile и Validate-Architecture Strict (шаг 2)', status: passed, source: 'отчёт implementer: up_to_date, 0 errors'}
       - {name: 'validate-unity Compile и EditMode TechnicalPrototype/GameCore (шаг 3)', status: passed, source: 'отчёт implementer: 126/126, 194/194'}
       - {name: 'Validate-Architecture Strict и git diff --check (шаг 3)', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'validate-unity Compile и EditMode (шаги 4-5)', status: passed, source: 'отчёт implementer: TechnicalPrototype 140, GameCore 194/194'}
+      - {name: 'Validate-Architecture Strict и git diff --check (шаги 4-5)', status: passed, source: 'отчёт implementer: 0 errors'}
       - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
     architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; первая архитектура XL в MS-04, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок). Отклонения от DEC-005 для подтверждения на manual_check: кадры 512x512 при PPU 50 вместо 1024/PPU 100 (параметр генератора), генератор Generate-CombatFrames.cs хранится в .ai/features/tg-22-combat-system/subtasks/FEAT-013/'}
   FEAT-015:

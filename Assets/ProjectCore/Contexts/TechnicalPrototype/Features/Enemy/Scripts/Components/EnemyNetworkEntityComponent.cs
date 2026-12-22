@@ -25,6 +25,8 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
         [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
         [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
+        [SerializeField] private CombatAnimationClockComponent _combatAnimationClockComponent;
+        [SerializeField] private EnemyAnimatorComponent _enemyAnimatorComponent;
         [SerializeField] private EnemyInputSourceComponent _inputSourceComponent;
         [SerializeField] private EnemyBehaviourStateMachine _behaviourStateMachine;
         [SerializeField] private EnemyAbilityCollectionComponent _abilityCollectionComponent;
@@ -72,6 +74,8 @@ namespace ProjectCore.TechnicalPrototype
                 _entityStateMachine,
                 _movementBodyComponent,
                 _combatHitProbeComponent,
+                _combatAnimationClockComponent,
+                _enemyAnimatorComponent,
             };
         }
 

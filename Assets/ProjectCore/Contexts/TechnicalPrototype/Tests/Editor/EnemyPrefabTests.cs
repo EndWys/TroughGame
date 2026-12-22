@@ -141,7 +141,69 @@ namespace ProjectCore.TechnicalPrototype
             Transform visual = prefab.transform.GetChild(0);
             Assert.That(visual.name, Is.EqualTo("Visual"));
             Assert.That(visual.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
-            Assert.That(visual.GetComponent<Animator>(), Is.Null);
+            Assert.That(visual.GetComponent<Animator>(), Is.Not.Null);
+        }
+
+        [TestCase(PrefabPath)]
+        [TestCase(DashPrefabPath)]
+        public void EnemyPrefabsComposeCombatAnimation(string path)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            EnemyNetworkEntityComponent entity = prefab.GetComponent<EnemyNetworkEntityComponent>();
+            var clock = prefab.GetComponent<CombatAnimationClockComponent>();
+            Transform visual = prefab.transform.Find("Visual");
+            var presenter = visual.GetComponent<EnemyAnimatorComponent>();
+            Animator animator = visual.GetComponent<Animator>();
+            Assert.That(clock, Is.Not.Null);
+            Assert.That(presenter, Is.Not.Null);
+            Assert.That(animator.runtimeAnimatorController.name, Is.EqualTo("AnimatorController_Enemy_Entity"));
+
+            SerializedObject serializedClock = new(clock);
+            Assert.That(serializedClock.FindProperty("_config").objectReferenceValue.name,
+                Is.EqualTo("Config_TechnicalPrototype_Enemy_Animation"));
+            Assert.That(serializedClock.FindProperty("_health").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<CombatHealthComponent>()));
+            Assert.That(serializedClock.FindProperty("_hitReaction").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<CombatHitReactionComponent>()));
+            Assert.That(serializedClock.FindProperty("_feedback").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<CombatHitFeedbackComponent>()));
+            SerializedObject serializedPresenter = new(presenter);
+            Assert.That(serializedPresenter.FindProperty("_animator").objectReferenceValue, Is.SameAs(animator));
+            Assert.That(serializedPresenter.FindProperty("_animationClock").objectReferenceValue, Is.SameAs(clock));
+            SerializedObject serializedEntity = new(entity);
+            Assert.That(serializedEntity.FindProperty("_combatAnimationClockComponent").objectReferenceValue, Is.SameAs(clock));
+            Assert.That(serializedEntity.FindProperty("_enemyAnimatorComponent").objectReferenceValue, Is.SameAs(presenter));
+            Assert.That(
+                new SerializedObject(prefab.GetComponent<CombatHitFeedbackComponent>()).FindProperty("_animator"),
+                Is.Null);
+
+            // Render order: feedback, then the clock, then its consumer.
+            MethodInfo createComponents = typeof(EnemyNetworkEntityComponent).GetMethod(
+                "CreateComponents", BindingFlags.Instance | BindingFlags.NonPublic);
+            var components = ((System.Collections.IEnumerable)createComponents.Invoke(entity, null)).Cast<object>().ToList();
+            int feedback = components.IndexOf(prefab.GetComponent<CombatHitFeedbackComponent>());
+            Assert.That(components.IndexOf(clock), Is.GreaterThan(feedback));
+            Assert.That(components.IndexOf(presenter), Is.GreaterThan(components.IndexOf(clock)));
+
+            Transform trail = visual.Find("Trail");
+            Assert.That(trail, Is.Not.Null);
+            SpriteRenderer trailRenderer = trail.GetComponent<SpriteRenderer>();
+            Assert.That(trailRenderer.enabled, Is.False);
+            Assert.That(trailRenderer.sortingOrder, Is.EqualTo(11));
+            Assert.That(trail.localPosition.y, Is.EqualTo(-2.6667f).Within(0.001f));
+            Assert.That(visual.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo("Sprite_Enemy_Idle_SouthWest_000"));
+        }
+
+        [Test]
+        public void EnemyAndDashEnemyDifferByTint()
+        {
+            Color enemy = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath)
+                .transform.Find("Visual").GetComponent<SpriteRenderer>().color;
+            Color dash = AssetDatabase.LoadAssetAtPath<GameObject>(DashPrefabPath)
+                .transform.Find("Visual").GetComponent<SpriteRenderer>().color;
+            Assert.That(enemy, Is.EqualTo(Color.white));
+            Assert.That(dash, Is.Not.EqualTo(enemy));
+            Assert.That(dash.b, Is.GreaterThan(dash.r));
         }
 
         [TestCase(PrefabPath)]
