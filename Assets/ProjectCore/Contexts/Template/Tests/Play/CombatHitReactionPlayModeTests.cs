@@ -253,6 +253,53 @@ namespace ProjectCore.Template
             Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Hitstun));
         }
 
+        // RQ-002 with RQ-005: a Dodge pressed during Hitstun lives 0.15 s (9 ticks) like any other command. For a hit at
+        // tick H the state leaves Hitstun at H+15 and reads the buffer from H+16, so only a press from H+8 on survives.
+        [UnityTest]
+        public IEnumerator SoloDodgePressedDuringHitstunRunsOnlyWhenItsBufferOutlivesTheReaction()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            var hurtbox = player.GetComponentInChildren<CombatHurtboxComponent>();
+            int[] pressOffsets = { 0, 7, 8 };
+            var dodged = new bool[pressOffsets.Length];
+            int trial = 0;
+            int hitTick = -1;
+
+            yield return RunTickSequence(() =>
+            {
+                int now = (int)_runner.Tick.Raw;
+
+                if (hitTick < 0)
+                {
+                    Assert.That(player.CurrentState, Is.EqualTo(PlayerEntityState.Idle));
+                    Assert.That(hurtbox.TryApplyDamage(1), Is.True);
+                    hitTick = now;
+                }
+
+                int dt = now - hitTick;
+
+                if (dt == pressOffsets[trial])
+                {
+                    player.SetBufferedCommand(
+                        new InputBufferCommandDescriptor(InputCommandConstants.DodgeCommandId),
+                        TickTimer.CreateFromSeconds(_runner, InputCommandConstants.BufferLifetimeSeconds));
+                }
+
+                dodged[trial] |= player.CurrentState == PlayerEntityState.Dodge;
+
+                // Past the 60-tick protection and any Dodge: the next hit starts a new Hitstun.
+                if (dt >= 70)
+                {
+                    trial++;
+                    hitTick = -1;
+                }
+            }, () => trial >= pressOffsets.Length, timeoutSeconds: 10f);
+
+            Assert.That(dodged, Is.EqualTo(new[] { false, false, true }));
+        }
+
         [UnityTest]
         public IEnumerator SoloLethalHitKillsWithoutHitstunAndRejectedDamageIsNotAnEvent()
         {

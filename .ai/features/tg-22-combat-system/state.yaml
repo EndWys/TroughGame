@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: implementation
+stage: review
 status: in_progress
 current_subtask: FEAT-018
 current_milestone: MS-05
@@ -219,8 +219,9 @@ subtasks:
   FEAT-018:
     base_commit: 51accf8
     architecture: {status: agent_passed, source: 'Остановка на принятие архитектуры снята разработчиком 20.12.2026; решения Р-1..Р-8 приняты разработчиком 22.12.2026 «Принять все» (DEC-008). unity-planner 22.12.2026: cheat enemy_spawn_wave и match_digest, CombatDigestUtility, сверка по реплицируемым счётчикам, perf.json из сценариев; harness поддерживает только Solo и Host+1 клиент. Решения разработчика Р-1..Р-8 (4 игрока, массовый сценарий, профили и FPS, пороги зависания/управления/однократности, CPU и сеть, MS-03-VER-001) нужны до verification MS-05; шаги 1-4 от них не зависят'}
-    implementation: {status: in_progress, source: 'Milestone Rework MS-05 попытка 1 (MS-05-VER-001, MS-05-VER-002). Ранее: unity-implementer 22.12.2026, шаги 1-4: CombatDigestUtility с данными, cheat enemy_spawn_wave (ValidateWave 1..64) и match_digest, EditMode-тесты, Solo PlayMode CombatMassPlayModeTests и CombatFrameRatePlayModeTests с бюджетами DEC-008 в BaseCombatSoloPlayModeTests.Budgets. Замеры Solo Editor: кадр spawn волны 268-338 мс, p95 25-28 мс, p99 34-63 мс, max до 227 мс, GC медиана ~127 КБ (включает аллокации теста); 94 попадания, ≤2 за тик, Hitstun ≤15 тиков. Шаг 5 (сценарии N1-N6) — на verification'}
+    implementation: {status: complete, source: 'Milestone Rework MS-05 попытка 1 (implementer): продуктовый код не менялся; добавлен PlayMode-тест SoloDodgePressedDuringHitstunRunsOnlyWhenItsBufferOutlivesTheReaction; найден рабочий счётчик тиков для сети (FixedUpdateNetwork вместо IAfterTick) и чтение статистики Fusion. Ранее: unity-implementer 22.12.2026, шаги 1-4: CombatDigestUtility с данными, cheat enemy_spawn_wave (ValidateWave 1..64) и match_digest, EditMode-тесты, Solo PlayMode CombatMassPlayModeTests и CombatFrameRatePlayModeTests с бюджетами DEC-008 в BaseCombatSoloPlayModeTests.Budgets. Замеры Solo Editor: кадр spawn волны 268-338 мс, p95 25-28 мс, p99 34-63 мс, max до 227 мс, GC медиана ~127 КБ (включает аллокации теста); 94 попадания, ≤2 за тик, Hitstun ≤15 тиков. Шаг 5 (сценарии N1-N6) — на verification'}
     checks:
+      - {name: 'Rework 1: Compile и EditMode, полный PlayMode, Strict, git diff --check', status: passed, source: 'отчёт implementer: 857/857; 314/315 (только сторонний Zenject TestSceneContextEvents); 0 errors'}
       - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 857/857 (первый вызов exit 6, повтор прошёл)'}
       - {name: 'PlayMode CombatMassPlayModeTests, CombatFrameRatePlayModeTests, MatchPlayModeTests', status: passed, source: 'отчёт implementer: 2/2, 1/1, 3/3'}
       - {name: 'Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
@@ -385,8 +386,8 @@ milestones:
       playmode: 'MatchPlayModeTests 3/3, CombatMassPlayModeTests 2/2, CombatFrameRatePlayModeTests 1/1 (playtester)'
       not_verified: 'TimeResets клиента, трафик, RTT, Hitstun и однократность попаданий по тикам в сети, замер MS-03-VER-001 на ideal и poor (DEC-008 Р-4..Р-8)'
       findings:
-        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 250 мс', severity: P2, decision: fix, status: open, source: 'CASE-051, два прогона; в сети max 90 мс'}
-        MS-05-VER-002: {summary: 'Отдельные пробы Dodge начинаются позже 1,0 с (1,11-1,25 с) в Solo и сети', severity: P2, decision: fix, status: open, source: 'CASE-051, 054, 056; причина не выяснена'}
+        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 250 мс', severity: P2, decision: fix, status: open, source: 'CASE-051, два прогона в прежнем процессе Editor. Implementer: не воспроизведён (134 и 140 мс на том же сценарии), причина не доказана; .ai/evidence/tg-22-combat-system/FEAT-018/DIAG-repro-051, DIAG-repro-051-after-playmode. Повторная проверка в CASE-051'}
+        MS-05-VER-002: {summary: 'Одиночное нажатие Dodge в первые 8 тиков Hitstun не исполняется: буфер живёт 9 тиков, Hitstun 15', severity: P3, decision: defer, status: deferred, source: 'поведение по RQ-002 и RQ-005, подтверждено PlayMode-тестом; для сетевых проб это вывод, состояние в момент провала не записано. Проба будет повторять нажатие до 1,0 с + RTT и отдельно считать потерянные первые нажатия; ощущение оценит разработчик на manual_check'}
     models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 10, playtest_reruns: 5}
 
 next_action:
