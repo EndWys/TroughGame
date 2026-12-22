@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: implementation
+stage: review
 status: in_progress
 current_subtask: FEAT-015
 current_milestone: MS-04
@@ -191,7 +191,13 @@ subtasks:
     architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; первая архитектура XL в MS-04, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок). Отклонения от DEC-005 для подтверждения на manual_check: кадры 512x512 при PPU 50 вместо 1024/PPU 100 (параметр генератора), генератор Generate-CombatFrames.cs хранится в .ai/features/tg-22-combat-system/subtasks/FEAT-013/'}
   FEAT-015:
     architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; мировая полоска из SpriteRenderer, не UI Toolkit, поэтому остановка «UI без источника дизайна» не применяется (выбор агента, вид полоски — pending_developer на manual_check); 4 шага: GameCore, prefab игрока после шага 3 FEAT-013, prefab врага после шага 5 FEAT-013, PlayMode и сценарии'}
-    implementation: {status: pending}
+    base_commit: 8ac6a54
+    implementation: {status: complete, source: 'implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
+    checks:
+      - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 210/210'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'отчёт implementer'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
   FEAT-016:
     architecture: {status: pending}
     implementation: {status: pending}

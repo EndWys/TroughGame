@@ -137,7 +137,7 @@ namespace ProjectCore.TechnicalPrototype
                 baseAbilities.GetArrayElementAtIndex(0).objectReferenceValue,
                 Is.SameAs(shortAttack.GetComponent<EnemyShortAttackAbilityComponent>()));
 
-            Assert.That(prefab.transform.childCount, Is.EqualTo(4));
+            Assert.That(prefab.transform.childCount, Is.EqualTo(5));
             Transform visual = prefab.transform.GetChild(0);
             Assert.That(visual.name, Is.EqualTo("Visual"));
             Assert.That(visual.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
@@ -192,6 +192,43 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(trailRenderer.sortingOrder, Is.EqualTo(11));
             Assert.That(trail.localPosition.y, Is.EqualTo(-2.6667f).Within(0.001f));
             Assert.That(visual.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo("Sprite_Enemy_Idle_SouthWest_000"));
+        }
+
+        [TestCase(PrefabPath)]
+        [TestCase(DashPrefabPath)]
+        public void EnemyPrefabsComposeHealthBar(string path)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            EnemyNetworkEntityComponent entity = prefab.GetComponent<EnemyNetworkEntityComponent>();
+            Transform visual = prefab.transform.Find("Visual");
+            Transform bar = prefab.transform.Find("HealthBar");
+
+            Assert.That(bar, Is.Not.Null);
+            Assert.That(bar.parent, Is.SameAs(prefab.transform));
+            Assert.That(bar.IsChildOf(visual), Is.False);
+            var component = bar.GetComponent<CombatHealthBarComponent>();
+            Assert.That(component, Is.Not.Null);
+
+            CombatHealthComponent health = prefab.GetComponent<CombatHealthComponent>();
+            SerializedObject serializedBar = new(component);
+            Assert.That(serializedBar.FindProperty("_health").objectReferenceValue, Is.SameAs(health));
+            Assert.That(serializedBar.FindProperty("_fill").objectReferenceValue, Is.SameAs(bar.Find("Fill")));
+            Assert.That(new SerializedObject(entity).FindProperty("_combatHealthBarComponent").objectReferenceValue,
+                Is.SameAs(component));
+            Assert.That(health.MaxHealth, Is.GreaterThan(0));
+
+            int visualOrder = visual.GetComponent<SpriteRenderer>().sortingOrder;
+            foreach (string name in new[] { "Background", "Fill" })
+            {
+                SpriteRenderer renderer = bar.Find(name).GetComponent<SpriteRenderer>();
+                Assert.That(renderer.sprite.name, Is.EqualTo("Sprite_Combat_HealthBar"));
+                Assert.That(renderer.sortingOrder, Is.GreaterThan(visualOrder));
+            }
+
+            MethodInfo createComponents = typeof(EnemyNetworkEntityComponent).GetMethod(
+                "CreateComponents", BindingFlags.Instance | BindingFlags.NonPublic);
+            var components = ((System.Collections.IEnumerable)createComponents.Invoke(entity, null)).Cast<object>().ToList();
+            Assert.That(components.Last(), Is.SameAs(component));
         }
 
         [Test]

@@ -31,6 +31,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
         [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
         [SerializeField] private CombatAnimationClockComponent _combatAnimationClockComponent;
+        [SerializeField] private CombatHealthBarComponent _combatHealthBarComponent;
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
         [FormerlySerializedAs("_movementStateMachine")]
@@ -308,6 +309,7 @@ namespace ProjectCore.TechnicalPrototype
                 _combatHitProbeComponent,
                 _cameraTargetComponent,
                 _targetableNetworkEntityComponent,
+                _combatHealthBarComponent,
             };
         }
 
