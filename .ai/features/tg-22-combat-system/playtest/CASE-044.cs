@@ -5,7 +5,7 @@
 //      each segment's first observed frame is 000 or 001, frames never decrease, and the segment ends on the clip's last frame (5, 7, 5).
 //  N2: the client attacks an enemy 1.3 in front of it (AI disabled). The Host sees the client's proxy go through the attack frames (first 000/001,
 //      non-decreasing, last frame equal to the client's own last frame). The owning client's IsHeldByHitstop is true during its hitstop, and its
-//      Visual sprite does not change during the hitstop. The Host sees the enemy's hit (enemy Health 45).
+//      Visual sprite does not change during the hitstop. The Host sees the enemy's hit (enemy Health 40: Sword damage 10 from 50).
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -27,12 +27,16 @@ public static class PlaytestScenario
     static int FrameOf(string s) { if (string.IsNullOrEmpty(s) || s.Length < 3) return -1; int.TryParse(s.Substring(s.Length - 3), out int n); return n; }
     // Setup fix (round 3): the segment's action is read from the playing clip name (Animation_Player_<Action>_<Dir>, as in the
     // architecture), because the state-name test returned "other" for every segment in the 2nd run. The state name stays as a fallback.
-    static string AnimName(Animator a)
+    // Round 2: the state name first (AttackSword/AttackSpin/AttackIce), then the playing clip name, then the Visual sprite name
+    // (Sprite_Player_<Action>_<Dir>_NNN carries the action; round 1 returned "other" for all three segments).
+    static string AnimName(Animator a, SpriteRenderer sr)
     {
+        foreach (var n in Actions) if (a.GetCurrentAnimatorStateInfo(0).IsName(n)) return n;
         var clips = a.GetCurrentAnimatorClipInfo(0);
         string clip = clips.Length > 0 && clips[0].clip != null ? clips[0].clip.name : "";
         foreach (var n in Actions) if (clip.Contains(n)) return n;
-        foreach (var n in Actions) if (a.GetCurrentAnimatorStateInfo(0).IsName(n)) return n;
+        string sprite = sr != null && sr.sprite != null ? sr.sprite.name : "";
+        foreach (var n in Actions) if (sprite.Contains(n)) return n;
         return "other";
     }
     static string Join<T>(IEnumerable<T> items) => string.Join(",", items.Select(i => System.Convert.ToString(i, CultureInfo.InvariantCulture)));
@@ -109,7 +113,10 @@ public static class PlaytestScenario
         {
             if (ClientP.CurrentState == PlayerEntityState.Attack)
             {
-                if (!wasAttack) { segments++; cSegAnim.Add(AnimName(cAnim)); }
+                // Round 2 setup fix: the name is read on every sample of the segment, so the last one counts (the first sample
+                // can still show the previous clip's sprite on the proxy).
+                if (!wasAttack) { segments++; cSegAnim.Add("other"); }
+                cSegAnim[cSegAnim.Count - 1] = AnimName(cAnim, cVisual);
                 hostView.Add(FrameOf(cVisual.sprite != null ? cVisual.sprite.name : ""));
             }
             wasAttack = ClientP.CurrentState == PlayerEntityState.Attack;
@@ -120,7 +127,8 @@ public static class PlaytestScenario
         pt.Check("host.proxy_frames_non_decreasing", mono, Join(hostView));
         pt.Check("host.proxy_first_frame_0_or_1", hostView.Count > 0 && hostView[0] <= 1, Join(hostView));
         var clientFrames = pt.Read("client.frames") ?? "";
-        pt.Check("host.enemy_hit_by_client", e.Health == 45, $"enemy hp={e.Health} (want 45)");
+        // Sword damage is 10 (enemy starts at 50): one hit leaves 40.
+        pt.Check("host.enemy_hit_by_client", e.Health == 40, $"enemy hp={e.Health} (want 40: Sword 10 from 50)");
         pt.Check("host.proxy_matches_client_last_frame", clientFrames.Length > 0 && hostView.Count > 0 && clientFrames.Split(',').Last() == hostView[hostView.Count - 1].ToString(CultureInfo.InvariantCulture),
             $"host={Join(hostView)} client={clientFrames}");
         pt.Note($"host segments on proxy: {segments} anims={string.Join(",", cSegAnim)} frames={Join(hostView)}");
@@ -140,7 +148,8 @@ public static class PlaytestScenario
         {
             if (HostP.CurrentState == PlayerEntityState.Attack)
             {
-                if (!wasAttack) { segFrames.Add(new List<int>()); segAnim.Add(AnimName(hAnim)); }
+                if (!wasAttack) { segFrames.Add(new List<int>()); segAnim.Add("other"); }
+                segAnim[segAnim.Count - 1] = AnimName(hAnim, hVisual);
                 segFrames[segFrames.Count - 1].Add(FrameOf(hVisual.sprite != null ? hVisual.sprite.name : ""));
             }
             wasAttack = HostP.CurrentState == PlayerEntityState.Attack;

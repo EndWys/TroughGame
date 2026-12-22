@@ -18,9 +18,13 @@ public static class PlaytestScenario
     static List<EnemyNetworkEntityComponent> Enemies() => Reg.GetByType(EnemyNetworkEntityConstants.Enemy).OfType<EnemyNetworkEntityComponent>().ToList();
 
     struct Row { public int Tick; public bool Held; public bool Hitstop; public string Sprite; public PlayerEntityState State; public int Target; }
-    // Attack length from the attack's own state timer target (not from render-frame samples): the target moves only when the attack is extended.
+    // Attack length in simulation ticks: Runner.Tick when the player's state enters Attack, and Runner.Tick when it leaves Attack.
+    // (Round 1 compared absolute TargetTick values, which are not durations.) Sampling is per render frame, so the same
+    // error applies to the no-hit and the hit attack; the comparison is hit vs no-hit.
     static int TargetOf(PlayerNetworkEntityComponent p) => p.EntityStateTimer.TargetTick.HasValue ? p.EntityStateTimer.TargetTick.Value : -1;
-    static int Ext(List<Row> r) { var t = r.Where(x => x.Target >= 0).ToList(); return t.Count == 0 ? -1 : t[t.Count - 1].Target - t[0].Target; }
+    static int LastEntryTick = -1, LastExitTick = -1;
+    static int Dur() => LastEntryTick < 0 || LastExitTick < 0 ? -1 : LastExitTick - LastEntryTick;
+    static int FrameOf(string s) { if (string.IsNullOrEmpty(s) || s.Length < 3) return -1; int.TryParse(s.Substring(s.Length - 3), out int n); return n; }
 
     public static async Task Run(Playtest pt)
     {
@@ -53,8 +57,9 @@ public static class PlaytestScenario
 
         // Attack 1: nothing in front.
         var r0 = await Attack(pt, p, clock, feedback, visual, null);
-        int t0 = Ext(r0);
-        pt.Check("attack1.completed", r0.Count > 0 && p.CurrentState == PlayerEntityState.Idle, $"ticks={t0}");
+        int t0 = Dur();
+        pt.Check("attack1.completed", r0.Count > 0 && p.CurrentState == PlayerEntityState.Idle, $"ticks={t0} entry={LastEntryTick} exit={LastExitTick}");
+        pt.Check("attack1.duration_is_sword_36_ticks", t0 >= 34 && t0 <= 38, $"ticks={t0} (Sword 12/6/18 = 36; +-2 for per-frame sampling)");
         await pt.Seconds(0.6f);
 
         // Attack 2: enemy 1.3 in front, AI disabled.
@@ -67,13 +72,16 @@ public static class PlaytestScenario
         Physics2D.SyncTransforms();
         await pt.Seconds(0.6f);
         var r1 = await Attack(pt, p, clock, feedback, visual, e);
-        int t1 = Ext(r1);
+        int t1 = Dur();
         var hs = r1.Where(r => r.Hitstop).ToList();
         pt.Check("attack2.hit_landed_hitstop", hs.Count > 0, $"hitstop samples={hs.Count} enemyHp={e.Health}");
         if (hs.Count == 0) { spawner.DespawnEnemies(); return; }
         pt.Check("attack2.held_by_hitstop_during_hitstop", hs.All(r => r.Held), string.Join(",", hs.Select(r => r.Held ? 1 : 0)));
         var sprites = hs.Select(r => r.Sprite).Distinct().ToList();
         pt.Check("attack2.visual_frozen_during_hitstop", sprites.Count == 1, string.Join(",", sprites));
+        // Product change: the held frame during hitstop is the contact frame (Active, Sword frames 002-003), not the windup 001.
+        var heldFrames = hs.Select(r => FrameOf(r.Sprite)).Distinct().ToList();
+        pt.Check("attack2.hitstop_holds_contact_frame", heldFrames.Count == 1 && heldFrames[0] >= 2 && heldFrames[0] <= 3, $"held frames={string.Join(",", heldFrames)} sprite={string.Join(",", sprites)}");
         pt.Check("attack2.hitstop_at_least_2_ticks", hs.Count >= 2, $"hitstop ticks~{hs.Count}");
         int idx = r1.IndexOf(hs[hs.Count - 1]);
         bool resumed = idx + 1 < r1.Count && !r1[idx + 1].Held && r1.Skip(idx + 1).Any(r => r.Sprite != sprites[0]);
@@ -88,7 +96,9 @@ public static class PlaytestScenario
         var rows = new List<Row>();
         pt.Pad.Stick(Vector2.right);
         pt.Pad.Down(GamepadButton.West);
+        LastEntryTick = -1; LastExitTick = -1;
         bool entered = await pt.Until(() => p.CurrentState == PlayerEntityState.Attack, 3f);
+        if (entered) LastEntryTick = pt.Tick;
         pt.Pad.Up(GamepadButton.West);
         pt.Pad.Neutral();
         float t0 = Time();
@@ -97,6 +107,8 @@ public static class PlaytestScenario
             rows.Add(new Row { Tick = pt.Tick, Held = clock.IsHeldByHitstop, Hitstop = fb.IsHitstopActive, Sprite = visual.sprite?.name ?? "", State = p.CurrentState, Target = TargetOf(p) });
             await Playtest.NextFrame();
         }
+        // The loop ends on the first sample where the state is no longer Attack (exit tick); a timeout leaves it -1.
+        if (entered && p.CurrentState != PlayerEntityState.Attack) LastExitTick = pt.Tick;
         if (rows.Count > 0) rows.Add(new Row { Tick = pt.Tick, Held = clock.IsHeldByHitstop, Hitstop = fb.IsHitstopActive, Sprite = visual.sprite?.name ?? "", State = p.CurrentState, Target = TargetOf(p) });
         await pt.Until(() => p.CurrentState == PlayerEntityState.Idle, 3f);
         pt.Check("attack_entered_" + (target == null ? "nohit" : "hit"), entered, $"state={p.CurrentState}");

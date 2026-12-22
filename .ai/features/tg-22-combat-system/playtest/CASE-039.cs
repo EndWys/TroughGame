@@ -4,7 +4,7 @@
 //     with non-decreasing frames starting at 000/001; Trail (claw) enabled on attack frames with a Trail sprite; sprite direction equals
 //     EnemyAnimatorComponent.FacingDirection; attack direction SouthEast. V screenshot taken in the Attack state.
 //  B) Dash Enemy: CurrentEntityState Dash, sprites Sprite_Enemy_AttackDash_<Dir>_NNN with non-decreasing frames covering 0..5,
-//     Trail enabled during the dash, root moves while Dash, sprite direction equals the sign of the movement. V screenshot taken in the Dash state.
+//     Trail enabled on the dash's Active frames (002-003) only while the root moves (not the whole dash), root moves while Dash, sprite direction equals the sign of the movement. V screenshot taken in the Dash state.
 //  C) Dash Enemy Visual SpriteRenderer.color differs from the short Enemy's color.
 using System.Collections.Generic;
 using System.Linq;
@@ -138,23 +138,24 @@ public static class PlaytestScenario
         }
         d.transform.position = spot;
         Physics2D.SyncTransforms();
+        // Architecture (FEAT-013): AttackDash is P 0-1 (squat), A 2-3 (lunge, the only Trail frames), R 4-5 (recovery, Trail off).
+        // The Trail is enabled on the Active frames only, while the root moves; it is not on during the whole dash.
         var dSprites = new List<string>(); var dFacing = new List<string>(); var dTrailOn = new List<bool>(); var dPos = new List<Vector3>();
-        bool dSeen = false, shotB = false; string shotBPath = null; float tEndB = Time() + 20f;
+        bool dSeen = false, shotB = false; string shotBPath = null; float tEndB = Time() + 20f; int shotBFrame = -1;
         while (Time() < tEndB)
         {
             if (d.CurrentEntityState == EnemyEntityState.Dash)
             {
                 dSeen = true;
-                dSprites.Add(dVisual.sprite?.name ?? ""); dFacing.Add(Dir(dAnim.FacingDirection)); dTrailOn.Add(dTrail.enabled); dPos.Add(d.transform.position);
+                string sNow = dVisual.sprite?.name ?? "";
+                dSprites.Add(sNow); dFacing.Add(Dir(dAnim.FacingDirection)); dTrailOn.Add(dTrail.enabled); dPos.Add(d.transform.position);
+                // Screenshot during the FIRST dash's Active frames (Trail on): capture in this loop, not in a later pass.
+                if (!shotB && dTrail.enabled && sNow.StartsWith("Sprite_Enemy_AttackDash_"))
+                {
+                    shotB = true; shotBFrame = FrameOf(sNow); shotBPath = await pt.CaptureScreen("CASE-039_dash_enemy_active");
+                }
             }
             else if (dSeen) break;
-            await Playtest.NextFrame();
-        }
-        // Pass 2 (screenshot only): capture at the next Dash state (the enemy keeps chasing).
-        float tShotB = Time() + 15f;
-        while (!shotB && Time() < tShotB)
-        {
-            if (d.CurrentEntityState == EnemyEntityState.Dash) { shotB = true; shotBPath = await pt.CaptureScreen("CASE-039_dash_enemy"); }
             await Playtest.NextFrame();
         }
         while (dSprites.Count > 0 && !dSprites[0].StartsWith("Sprite_Enemy_AttackDash_")) { dSprites.RemoveAt(0); dFacing.RemoveAt(0); dTrailOn.RemoveAt(0); dPos.RemoveAt(0); }
@@ -164,7 +165,10 @@ public static class PlaytestScenario
         bool dMono = true; for (int i = 1; i < dFrames.Count; i++) if (dFrames[i] < dFrames[i - 1]) dMono = false;
         pt.Check("B.dash_frames_non_decreasing", dMono && dFrames.Count > 0, string.Join(",", dFrames));
         pt.Check("B.dash_frames_cover_0_5", dFrames.Distinct().OrderBy(n => n).SequenceEqual(Enumerable.Range(0, 6)), string.Join(",", dFrames.Distinct().OrderBy(n => n)));
-        pt.Check("B.trail_on_during_dash", dTrailOn.Count > 0 && dTrailOn.All(t => t), string.Join(",", dTrailOn.Select(t => t ? 1 : 0)));
+        // Trail on exactly the Active frames (002-003) of the dash: on for them, off for P (000-001) and R (004-005).
+        bool trailMatchesActive = dFrames.Count > 0 && dFrames.Select((f, i) => dTrailOn[i] == (f == 2 || f == 3)).All(x => x);
+        bool trailOnSeen = dTrailOn.Any(t => t);
+        pt.Check("B.trail_on_only_on_dash_active_frames", trailMatchesActive && trailOnSeen, string.Join(",", dFrames.Select((f, i) => f + ":" + (dTrailOn[i] ? 1 : 0))));
         Vector3 moved = dPos.Count > 1 ? dPos[dPos.Count - 1] - dPos[0] : Vector3.zero;
         pt.Check("B.root_moves_during_dash", moved.magnitude > 1.5f, $"moved={Playtest.F(moved)}");
         string moveDir = Dir(new Vector2(moved.x, moved.y));
