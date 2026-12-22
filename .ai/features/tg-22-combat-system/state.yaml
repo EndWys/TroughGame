@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: review
+stage: verification
 status: in_progress
 current_subtask: FEAT-018
 current_milestone: MS-05
@@ -353,7 +353,19 @@ milestones:
   MS-05: # последний сетевой milestone: профиль standard
     subtasks: [FEAT-016, FEAT-018]
     base_commit: 40438c8
-    review: {status: in_progress, round: 1}
+    review:
+      status: agent_passed
+      round: 1
+      fix_checks:
+        - {name: 'Полный PlayMode', status: passed, source: 'implementer: 313/314, провал только стороннего Zenject TestSceneContextEvents; evidence .ai/evidence/validation/20261222-155640-649-3405dbf7-PlayMode'}
+        - {name: 'После переименования: MatchPlayModeTests, Compile и EditMode, Strict, git diff --check', status: passed, source: 'координатор: 3/3, 857/857, 0 errors'}
+      findings:
+        MS-05-REV-001: {summary: 'Точки spawn врагов изменены, а 7 PlayMode-наборов, которые спавнят врагов, не запускались', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer; полный PlayMode 314: 2 теста Dash Enemy опирались на старую точку spawn (ArrangeDash, проверка линии телом врага), AttackIce пропускал кадр при рывке кадров Editor (повтор только при разрыве ≥3 тиков); после правок 313/314, единственный провал — сторонний Zenject TestSceneContextEvents (сцена не в build settings, импорт eb2d698, не связан с фичей)'}
+        MS-05-REV-002: {summary: 'Порядок членов: публичные свойства до [Inject] Construct в MatchComponent и MatchWindowComponent', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор перенёс Construct'}
+        MS-05-REV-003: {summary: 'CombatFrameRatePlayModeTests не проверяет, что прогон без ограничения быстрее', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор добавил Assert.Inconclusive'}
+        MS-05-REV-005: {summary: 'MatchComponent.Start(MatchStateModel) — Unity пишет Script error «Start() can not take parameters»', severity: P2, decision: fix, status: fixed, source: 'найдено implementer при прогоне; координатор переименовал в StartAttempt/RestartAttempt'}
+        MS-05-REV-004: {summary: 'MatchPlayModeTests дублирует обвязку BaseCombatSoloPlayModeTests', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 P0-P2; Host-авторитет Start/Restart, Restart в одном тике, late join, сцена-объект проверены чтением'
     verification: {status: pending}
 
 next_action:

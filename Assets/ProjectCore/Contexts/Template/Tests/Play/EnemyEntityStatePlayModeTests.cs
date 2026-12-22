@@ -73,8 +73,7 @@ namespace ProjectCore.Template
 
             EnemyNetworkEntityComponent enemy = SpawnEnemy(dash: true);
             NetworkRunner runner = _runner;
-            yield return WaitSeconds(1.5f);
-            MovePlayerToFreeSpot(enemy, 3.4f);
+            yield return ArrangeDash(enemy);
 
             var states = new List<EnemyEntityState> { enemy.CurrentEntityState };
             bool timerRanInDash = true;
@@ -203,11 +202,29 @@ namespace ProjectCore.Template
                 .Single(enemy => !known.Contains(enemy.EntityId));
         }
 
+        /// <summary>
+        /// Puts the player at dash range from the enemy before the AI may act. The enemy is frozen and placed next
+        /// to the player's own spawn spot, so the arrangement does not depend on the enemy spawn points.
+        /// </summary>
+        private IEnumerator ArrangeDash(EnemyNetworkEntityComponent enemy)
+        {
+            var behaviour = enemy.GetComponent<IEnemyBehaviourStateMutator>();
+            behaviour.ChangeState(EnemyBehaviourStateType.Disabled);
+            enemy.transform.position = Resolve<NetworkEntityRegistry>().GetByType(PlayerNetworkEntityConstants.Player).Single()
+                .transform.position + new Vector3(0.05f, 0.09f, 0f);
+            Physics2D.SyncTransforms();
+            yield return WaitSeconds(1.5f);
+            Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Dash));
+            MovePlayerToFreeSpot(enemy, 3.4f);
+            behaviour.ChangeState(EnemyBehaviourStateType.TargetSelection);
+        }
+
         private void MovePlayerToFreeSpot(EnemyNetworkEntityComponent enemy, float separation)
         {
             var registry = Resolve<NetworkEntityRegistry>();
             BaseNetworkEntityRoot player = registry.GetByType(PlayerNetworkEntityConstants.Player).Single();
             Vector3 enemyPosition = enemy.transform.position;
+            var body = enemy.GetComponentInChildren<TransformMovementBodyComponent>();
 
             for (int angle = 0; angle < 360; angle += 15)
             {
@@ -217,8 +234,9 @@ namespace ProjectCore.Template
                 Vector2 candidate = (Vector2)enemyPosition + direction * separation;
                 bool blocked = false;
 
+                // Cast the enemy's own movement body, as the dash path probe does.
                 foreach (RaycastHit2D hit in Physics2D.CircleCastAll(
-                             enemyPosition, 0.3f, direction, separation + 0.3f))
+                             body.Position, body.CollisionRadius, direction, separation))
                 {
                     blocked |= IsObstacle(hit.collider, player, enemy);
                 }

@@ -15,6 +15,17 @@ namespace ProjectCore.TechnicalPrototype
         private IPlayerRosterProbe _playerRoster;
         private MatchCommand _pendingCommand;
 
+        [Inject]
+        private void Construct(
+            IEnemySpawner enemySpawner,
+            IPlayerSpawner playerSpawner,
+            IPlayerRosterProbe playerRoster)
+        {
+            _enemySpawner = enemySpawner ?? throw new ArgumentNullException(nameof(enemySpawner));
+            _playerSpawner = playerSpawner ?? throw new ArgumentNullException(nameof(playerSpawner));
+            _playerRoster = playerRoster ?? throw new ArgumentNullException(nameof(playerRoster));
+        }
+
         [Networked] private MatchStateModel MatchStateValue { get; set; }
 
         public MatchEnemySpawnConfig EnemySpawnConfig => _enemySpawnConfig;
@@ -28,17 +39,6 @@ namespace ProjectCore.TechnicalPrototype
         public bool CanControl => IsSpawned && Runner.IsRunning && Runner.IsServer && HasStateAuthority;
 
         private bool IsSpawned => Object != null && Object.IsValid;
-
-        [Inject]
-        private void Construct(
-            IEnemySpawner enemySpawner,
-            IPlayerSpawner playerSpawner,
-            IPlayerRosterProbe playerRoster)
-        {
-            _enemySpawner = enemySpawner ?? throw new ArgumentNullException(nameof(enemySpawner));
-            _playerSpawner = playerSpawner ?? throw new ArgumentNullException(nameof(playerSpawner));
-            _playerRoster = playerRoster ?? throw new ArgumentNullException(nameof(playerRoster));
-        }
 
         public bool RequestStart()
         {
@@ -75,11 +75,11 @@ namespace ProjectCore.TechnicalPrototype
 
             if (command == MatchCommand.Restart && MatchRuleUtility.CanRestart(match.State))
             {
-                Restart();
+                RestartAttempt();
             }
             else if (command == MatchCommand.Start && MatchRuleUtility.CanStart(match.State))
             {
-                Start(match);
+                StartAttempt(match);
             }
             else if (match.State == MatchState.Running)
             {
@@ -92,7 +92,7 @@ namespace ProjectCore.TechnicalPrototype
             _pendingCommand = MatchCommand.None;
         }
 
-        private void Start(MatchStateModel match)
+        private void StartAttempt(MatchStateModel match)
         {
             match.State = MatchState.Running;
             match.SpawnedEnemyCount = 0;
@@ -100,7 +100,7 @@ namespace ProjectCore.TechnicalPrototype
             MatchStateValue = match;
         }
 
-        private void Restart()
+        private void RestartAttempt()
         {
             _enemySpawner.DespawnEnemies();
             _playerSpawner.RespawnPlayers();

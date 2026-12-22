@@ -15,16 +15,16 @@ namespace ProjectCore.TechnicalPrototype
         private MatchState _lastState;
         private bool _isOpen;
 
-        public bool IsOpen => _isOpen;
-
-        /// <summary>True when the last OnGUI call drew the window.</summary>
-        public bool IsDrawn { get; private set; }
-
         [Inject]
         private void Construct(IMatchController matchController)
         {
             _matchController = matchController ?? throw new ArgumentNullException(nameof(matchController));
         }
+
+        public bool IsOpen => _isOpen;
+
+        /// <summary>True when the last OnGUI call drew the window.</summary>
+        public bool IsDrawn { get; private set; }
 
         private void Update()
         {

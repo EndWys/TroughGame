@@ -31,6 +31,9 @@ namespace ProjectCore.Template
         };
         // Total simulation ticks of the attack profiles: Sword 12/6/18, Spin 15/9/21, Thrust 9/6/24.
         private static readonly int[] AttackTicks = { 36, 45, 39 };
+        // The shortest sprite frame (Active of Thrust) lasts 3 ticks: two renders further apart may skip it.
+        private const float ShortestFrameTicks = 3f;
+        private const int MaxAttackAttempts = 5;
 
         private NetworkRunner _runner;
         private ForwardTickDriver _tickDriver;
@@ -83,94 +86,112 @@ namespace ProjectCore.Template
 
             for (int slot = 0; slot < 3; slot++)
             {
-                var samples = new List<Sample>();
-                bool started = false;
-                bool finished = false;
-                string facing = null;
-                int selected = slot;
-                int attackTicks = 0;
-
-                yield return RunTickSequence(() =>
-                {
-                    enemy.ChangeState(EnemyBehaviourStateType.Disabled);
-                    // Out of reach of every attack: a confirmed hit holds the frame and then catches up,
-                    // which is checked by the hitstop test, not here.
-                    enemy.transform.position = player.transform.position + new Vector3(20f, 0f, 0f);
-
-                    if (!started)
-                    {
-                        if (player.CurrentState == PlayerEntityState.Attack)
-                        {
-                            started = true;
-                            attackTicks = 1;
-                            input.Attack = false;
-                            facing = player.FacingDirection.ToString();
-                        }
-                        else if (player.CurrentState == PlayerEntityState.Idle)
-                        {
-                            player.SetSelectedAttackIndex(selected);
-                            input.Attack = true;
-                        }
-
-                        return;
-                    }
-
-                    finished |= player.CurrentState != PlayerEntityState.Attack;
-                    if (!finished) attackTicks++;
-                }, () =>
-                {
-                    if (started)
-                    {
-                        samples.Add(Capture(player, animator, clock, visual, trail));
-                    }
-
-                    return finished;
-                });
-
-                yield return null;
-
                 string action = AttackActions[slot];
-                Assert.That(attackTicks, Is.EqualTo(AttackTicks[slot]), action + " length without a hit");
                 var frames = AttackFrames[slot];
-                List<Sample> attackSamples = samples.Where(s => s.State == PlayerEntityState.Attack).ToList();
-                Assert.That(attackSamples, Is.Not.Empty, action);
-                Assert.That(attackSamples.Any(s => s.AnimatorState == action), Is.True, action + " animator state");
+                bool shownAll = false;
 
-                var frameNumbers = new List<int>();
-                foreach (Sample sample in attackSamples.Where(s => s.AnimatorState == action))
+                // An Editor hitch can jump over a whole sprite frame, so such an attack is repeated. Every other
+                // check holds for each attempt, and a frame missing from evenly rendered attacks fails at once.
+                for (int attempt = 1; !shownAll; attempt++)
                 {
-                    Assert.That(sample.VisualSprite, Does.StartWith($"Sprite_Player_{action}_{facing}_"), action);
-                    int frame = int.Parse(sample.VisualSprite.Substring(sample.VisualSprite.Length - 3));
-                    frameNumbers.Add(frame);
+                    var samples = new List<Sample>();
+                    bool started = false;
+                    bool finished = false;
+                    string facing = null;
+                    int selected = slot;
+                    int attackTicks = 0;
 
-                    if (frame >= frames.ActiveFirst && frame <= frames.ActiveLast)
+                    yield return RunTickSequence(() =>
                     {
-                        Assert.That(sample.Phase, Is.Not.EqualTo(ActionPhase.Preparation), action + " Active frame during Preparation");
-                    }
-                    else if (frame < frames.ActiveFirst)
+                        enemy.ChangeState(EnemyBehaviourStateType.Disabled);
+                        // Out of reach of every attack: a confirmed hit holds the frame and then catches up,
+                        // which is checked by the hitstop test, not here.
+                        enemy.transform.position = player.transform.position + new Vector3(20f, 0f, 0f);
+
+                        if (!started)
+                        {
+                            if (player.CurrentState == PlayerEntityState.Attack)
+                            {
+                                started = true;
+                                attackTicks = 1;
+                                input.Attack = false;
+                                facing = player.FacingDirection.ToString();
+                            }
+                            else if (player.CurrentState == PlayerEntityState.Idle)
+                            {
+                                player.SetSelectedAttackIndex(selected);
+                                input.Attack = true;
+                            }
+
+                            return;
+                        }
+
+                        finished |= player.CurrentState != PlayerEntityState.Attack;
+                        if (!finished) attackTicks++;
+                    }, () =>
                     {
-                        Assert.That(sample.Phase, Is.Not.EqualTo(ActionPhase.Recovery), action + " Preparation frame during Recovery");
-                    }
+                        // Sampled from the press on, so a hitch at the start of the attack is seen too.
+                        samples.Add(Capture(player, animator, clock, visual, trail));
+                        return finished;
+                    });
 
-                    bool trailFrame = frame >= frames.TrailFirst && frame <= frames.TrailLast;
-                    Assert.That(sample.TrailEnabled, Is.EqualTo(trailFrame), $"{action} frame {frame} trail");
-                    if (sample.TrailEnabled)
+                    // One more render closes the gap after the last tick of the attack.
+                    yield return null;
+                    samples.Add(Capture(player, animator, clock, visual, trail));
+
+                    Assert.That(attackTicks, Is.EqualTo(AttackTicks[slot]), action + " length without a hit");
+                    List<Sample> attackSamples = samples.Where(s => s.State == PlayerEntityState.Attack).ToList();
+                    bool hitch = samples.Zip(samples.Skip(1), (before, after) => after.RenderTick - before.RenderTick)
+                        .Any(gap => gap >= ShortestFrameTicks);
+
+                    var frameNumbers = new List<int>();
+                    foreach (Sample sample in attackSamples.Where(s => s.AnimatorState == action))
                     {
-                        Assert.That(sample.TrailSprite, Does.StartWith($"Sprite_Player_{action}Trail_{facing}_"), action);
+                        Assert.That(sample.VisualSprite, Does.StartWith($"Sprite_Player_{action}_{facing}_"), action);
+                        int frame = int.Parse(sample.VisualSprite.Substring(sample.VisualSprite.Length - 3));
+                        frameNumbers.Add(frame);
+
+                        if (frame >= frames.ActiveFirst && frame <= frames.ActiveLast)
+                        {
+                            Assert.That(sample.Phase, Is.Not.EqualTo(ActionPhase.Preparation), action + " Active frame during Preparation");
+                        }
+                        else if (frame < frames.ActiveFirst)
+                        {
+                            Assert.That(sample.Phase, Is.Not.EqualTo(ActionPhase.Recovery), action + " Preparation frame during Recovery");
+                        }
+
+                        bool trailFrame = frame >= frames.TrailFirst && frame <= frames.TrailLast;
+                        Assert.That(sample.TrailEnabled, Is.EqualTo(trailFrame), $"{action} frame {frame} trail");
+                        if (sample.TrailEnabled)
+                        {
+                            Assert.That(sample.TrailSprite, Does.StartWith($"Sprite_Player_{action}Trail_{facing}_"), action);
+                        }
                     }
-                }
 
-                Assert.That(frameNumbers, Is.Ordered, action + " frames must not go backwards");
-                string trace = string.Join(" ", attackSamples.Select(s =>
-                    $"{s.VisualSprite.Substring(s.VisualSprite.Length - 3)}@{s.RenderTick:F1}{(s.Held ? "H" : "")}"));
-                Assert.That(frameNumbers.Distinct().OrderBy(n => n), Is.EqualTo(Enumerable.Range(0, frames.FrameCount)),
-                    action + " must show every frame: " + trace);
+                    Assert.That(frameNumbers, Is.Ordered, action + " frames must not go backwards");
+                    int[] shown = frameNumbers.Distinct().OrderBy(n => n).ToArray();
+                    int[] expected = Enumerable.Range(0, frames.FrameCount).ToArray();
+                    shownAll = shown.SequenceEqual(expected);
 
-                // Wait for the player to return to Idle before the next slot.
-                input.Attack = false;
-                float deadline = Time.realtimeSinceStartup + 3f;
-                while (player.CurrentState != PlayerEntityState.Idle && Time.realtimeSinceStartup < deadline)
-                {
+                    if (!shownAll && (!hitch || attempt == MaxAttackAttempts))
+                    {
+                        string trace = string.Join(" ", attackSamples.Select(s =>
+                            $"{s.VisualSprite.Substring(s.VisualSprite.Length - 3)}@{s.RenderTick:F1}{(s.Held ? "H" : "")}"));
+                        Assert.That(shown, Is.EqualTo(expected),
+                            $"{action} must show every frame (attempt {attempt}, render hitch: {hitch}): {trace}");
+                    }
+
+                    // Wait for the player and the drawn animator state to return to Idle before the next attack: a
+                    // repeated attack would otherwise sample the animator still leaving the previous attempt.
+                    input.Attack = false;
+                    float deadline = Time.realtimeSinceStartup + 3f;
+                    while ((player.CurrentState != PlayerEntityState.Idle ||
+                            !animator.GetCurrentAnimatorStateInfo(0).IsName("Idle")) &&
+                           Time.realtimeSinceStartup < deadline)
+                    {
+                        yield return null;
+                    }
+
                     yield return null;
                 }
             }

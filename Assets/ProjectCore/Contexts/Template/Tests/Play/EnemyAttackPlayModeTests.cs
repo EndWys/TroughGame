@@ -267,8 +267,7 @@ namespace ProjectCore.Template
             EnemyNetworkEntityComponent enemy = SpawnEnemy(dash: true);
             var machine = enemy.GetComponentInChildren<EnemyEntityStateMachine>();
             var probe = enemy.GetComponentInChildren<CombatHitProbeComponent>();
-            yield return WaitSeconds(1.5f);
-            MovePlayerToFreeSpot(enemy, 3.4f);
+            yield return ArrangeDash(enemy);
             int healthBeforeDash = player.Health;
 
             var ticks = new List<DashTick>();
@@ -455,8 +454,7 @@ namespace ProjectCore.Template
             var machine = enemy.GetComponentInChildren<EnemyEntityStateMachine>();
             var probe = enemy.GetComponentInChildren<CombatHitProbeComponent>();
             var hurtbox = enemy.GetComponentInChildren<CombatHurtboxComponent>();
-            yield return WaitSeconds(1.5f);
-            MovePlayerToFreeSpot(enemy, 3.4f);
+            yield return ArrangeDash(enemy);
 
             bool killed = false;
             int ticksAfterKill = 0;
@@ -532,10 +530,27 @@ namespace ProjectCore.Template
             }
         }
 
+        /// <summary>
+        /// Puts the player at dash range from the enemy before the AI may act. The enemy is frozen and placed next
+        /// to the player's own spawn spot, so the arrangement does not depend on the enemy spawn points.
+        /// </summary>
+        private IEnumerator ArrangeDash(EnemyNetworkEntityComponent enemy)
+        {
+            var behaviour = enemy.GetComponent<IEnemyBehaviourStateMutator>();
+            behaviour.ChangeState(EnemyBehaviourStateType.Disabled);
+            enemy.transform.position = FindPlayer().transform.position + new Vector3(0.05f, 0.09f, 0f);
+            Physics2D.SyncTransforms();
+            yield return WaitSeconds(1.5f);
+            Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Dash));
+            MovePlayerToFreeSpot(enemy, 3.4f);
+            behaviour.ChangeState(EnemyBehaviourStateType.TargetSelection);
+        }
+
         private void MovePlayerToFreeSpot(EnemyNetworkEntityComponent enemy, float separation)
         {
             BaseNetworkEntityRoot player = FindPlayer();
             Vector3 enemyPosition = enemy.transform.position;
+            var body = enemy.GetComponentInChildren<TransformMovementBodyComponent>();
 
             for (int angle = 0; angle < 360; angle += 15)
             {
@@ -545,8 +560,9 @@ namespace ProjectCore.Template
                 Vector2 candidate = (Vector2)enemyPosition + direction * separation;
                 bool blocked = false;
 
+                // Cast the enemy's own movement body, as the dash path probe does.
                 foreach (RaycastHit2D hit in Physics2D.CircleCastAll(
-                             enemyPosition, 0.3f, direction, separation + 0.3f))
+                             body.Position, body.CollisionRadius, direction, separation))
                 {
                     blocked |= IsObstacle(hit.collider, player, enemy);
                 }

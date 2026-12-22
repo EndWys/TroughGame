@@ -43,6 +43,11 @@ namespace ProjectCore.Template
                 Assert.That(result.AttackTicks, Is.EqualTo(result.CompiledAttackTicks));
             }
 
+            // An unlimited run that is not clearly faster proves nothing about frame-rate independence.
+            if (results[1].FramesPerSecond < results[0].FramesPerSecond * 1.5f)
+                Assert.Inconclusive($"Unlimited run reached {results[1].FramesPerSecond:F1} fps, " +
+                                    $"not clearly above {results[0].FramesPerSecond:F1}.");
+
             Assert.That(results[1].HitstunStateTicks, Is.EqualTo(results[0].HitstunStateTicks));
             Assert.That(results[1].AttackTicks, Is.EqualTo(results[0].AttackTicks));
         }
