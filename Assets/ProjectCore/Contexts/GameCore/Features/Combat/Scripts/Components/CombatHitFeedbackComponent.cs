@@ -4,19 +4,20 @@ using Zenject;
 
 namespace ProjectCore.GameCore
 {
-    /// <summary>Render-only hit feedback: target flash and shake, attacker hitstop. Nothing here is networked.</summary>
+    /// <summary>Render-only hit feedback: target flash and shake, attacker hitstop flag (clips are held by the animation clock). Nothing here is networked.</summary>
     public sealed class CombatHitFeedbackComponent : BaseNetworkEntityComponent
     {
         private static readonly int FlashAmountProperty = Shader.PropertyToID("_FlashAmount");
 
         [SerializeField] private SpriteRenderer _flashRenderer;
         [SerializeField] private Transform _shakeTarget;
-        [SerializeField] private Animator _animator;
         [SerializeField] private CombatHitFeedbackConfig _config;
 
         private ICombatHitReactionAccessor _reaction;
         private MaterialPropertyBlock _block;
         private Vector3 _baseLocalPosition;
+        private float _appliedFlashAmount = float.NaN;
+        private bool _positionDisplaced;
         private bool _receivedBaseline;
         private bool _confirmedBaseline;
         private uint _lastReceivedId;
@@ -107,13 +108,23 @@ namespace ProjectCore.GameCore
         {
             if (_flashRenderer == null || _shakeTarget == null) return;
 
-            _block ??= new MaterialPropertyBlock();
-            _flashRenderer.GetPropertyBlock(_block);
-            _block.SetFloat(FlashAmountProperty, FlashAmount);
-            _flashRenderer.SetPropertyBlock(_block);
+            if (!Mathf.Approximately(_appliedFlashAmount, FlashAmount) || float.IsNaN(_appliedFlashAmount))
+            {
+                _block ??= new MaterialPropertyBlock();
+                _flashRenderer.GetPropertyBlock(_block);
+                _block.SetFloat(FlashAmountProperty, FlashAmount);
+                _flashRenderer.SetPropertyBlock(_block);
+                _appliedFlashAmount = FlashAmount;
+            }
 
-            _shakeTarget.localPosition = _baseLocalPosition + (Vector3)ShakeOffset;
-            if (_animator != null) _animator.speed = IsHitstopActive ? 0f : 1f;
+            // The target position is owned by others (clips, spawn); it is written only while shaking
+            // and once more when the shake ends to restore the base.
+            bool shaking = ShakeOffset.sqrMagnitude > 0f;
+            if (shaking || _positionDisplaced)
+            {
+                _shakeTarget.localPosition = _baseLocalPosition + (Vector3)ShakeOffset;
+                _positionDisplaced = shaking;
+            }
         }
     }
 }

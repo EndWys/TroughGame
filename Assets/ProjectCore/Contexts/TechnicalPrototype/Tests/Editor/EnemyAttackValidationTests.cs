@@ -235,7 +235,8 @@ namespace ProjectCore.TechnicalPrototype
             public Vector2 LastActionDirection;
             public uint ExecutionId;
 
-            public Fusion.TickTimer ActionTimer => default;
+            public Fusion.TickTimer ActionTimer =>
+                _actionTarget < 0 ? Fusion.TickTimer.None : TickTimerTestSupportTests.FromTarget(_actionTarget);
             public Fusion.TickTimer CooldownTimer => default;
             public bool IsCooldownFinished => _cooldownTarget < 0 || Tick >= _cooldownTarget;
             public int ActionRemainingTicks => _actionTarget < 0 ? 0 : Math.Max(0, _actionTarget - Tick);

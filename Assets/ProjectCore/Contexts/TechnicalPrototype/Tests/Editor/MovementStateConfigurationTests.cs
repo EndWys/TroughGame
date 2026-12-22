@@ -161,6 +161,7 @@ namespace ProjectCore.TechnicalPrototype
             public TickTimer DashCooldownTimer => throw new InvalidOperationException("Unexpected dash timer read.");
 
             public float TickDeltaSeconds => 1f / 60f;
+            public TickTimer EntityStateTimer => throw new InvalidOperationException("Unexpected timer read.");
             public int StateTimerRemainingTicks => throw new InvalidOperationException("Unexpected timer read.");
 
             public void StartStateTimerTicks(int durationTicks) =>

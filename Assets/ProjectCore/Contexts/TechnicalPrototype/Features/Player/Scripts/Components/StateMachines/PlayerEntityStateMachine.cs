@@ -16,7 +16,8 @@ namespace ProjectCore.TechnicalPrototype
             PlayerEntityState,
             BaseEntityState<PlayerEntityState, PlayerEntityPayload>,
             PlayerEntityPayload>,
-        ICombatActiveAttackAccessor
+        ICombatActiveAttackAccessor,
+        ICombatActionTimelineAccessor
     {
         [SerializeField] private PlayerIdleState _idleState;
         [SerializeField] private PlayerLocomotionState _locomotionState;
@@ -46,6 +47,18 @@ namespace ProjectCore.TechnicalPrototype
                 _attackState.Phase == ActionPhase.Active;
             profile = isActive ? _attackState.RunningProfile : null;
             return isActive;
+        }
+
+        public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
+        {
+            if (_stateData.CurrentState == PlayerEntityState.Attack)
+            {
+                return _attackState.TryGetRunningTimeline(out timing, out endTick);
+            }
+
+            timing = default;
+            endTick = 0;
+            return false;
         }
 
         [Inject]

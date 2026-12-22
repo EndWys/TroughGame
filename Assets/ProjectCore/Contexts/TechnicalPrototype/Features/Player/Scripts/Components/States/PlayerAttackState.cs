@@ -31,6 +31,22 @@ namespace ProjectCore.TechnicalPrototype
         public ActionPhase Phase =>
             TryGetRunning(out int slot) ? Evaluate(slot).Phase : ActionPhase.None;
 
+        /// <summary>Timing of the running execution and the target tick of the state timer; false if none runs.</summary>
+        public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
+        {
+            timing = default;
+            endTick = 0;
+
+            if (!TryGetRunning(out int slot) || !_entityStateTimerMutator.EntityStateTimer.IsRunning)
+            {
+                return false;
+            }
+
+            timing = _timings[slot];
+            endTick = _entityStateTimerMutator.EntityStateTimer.TargetTick.Value;
+            return true;
+        }
+
         public string GetLabel(int index)
         {
             return index >= 0 && index < _attackSet.Slots.Count

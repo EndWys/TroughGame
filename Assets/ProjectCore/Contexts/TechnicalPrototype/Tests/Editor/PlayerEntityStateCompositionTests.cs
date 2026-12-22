@@ -134,6 +134,38 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void AttackTimelineIsTheRunningProfileWithTheTimerEndTick()
+        {
+            _idle.Init();
+            _attack.Init();
+            _stateData.ChangeState(PlayerEntityState.Attack);
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+
+            _selection.SelectedAttackIndex = 1;
+            _buffer.AttackBuffered = true;
+            _attack.Enter();
+            _timer.TargetTick = 500;
+            _selection.SelectedAttackIndex = 0;
+
+            Assert.That(_machine.TryGetRunningTimeline(out ActionTimingData timing, out int endTick), Is.True);
+            // The running profile (slot 1, 0.25 + 0.15 + 0.35 s) wins over the current selection.
+            Assert.That(timing.PreparationTicks, Is.EqualTo(15));
+            Assert.That(timing.ActiveTicks, Is.EqualTo(9));
+            Assert.That(timing.RecoveryTicks, Is.EqualTo(21));
+            Assert.That(endTick, Is.EqualTo(500));
+
+            _timer.TargetTick = -1;
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+
+            _timer.TargetTick = 500;
+            _attack.Exit();
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+
+            _stateData.ChangeState(PlayerEntityState.Idle);
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+        }
+
+        [Test]
         public void AttackChainsAndCancelsOnlyInsideTheRecoveryWindow()
         {
             _idle.Init();
@@ -501,6 +533,9 @@ namespace ProjectCore.TechnicalPrototype
         {
             public bool IsStateTimerFinished { get; set; }
             public int StateTimerRemainingTicks { get; set; }
+            public int TargetTick = -1;
+            public Fusion.TickTimer EntityStateTimer =>
+                TargetTick < 0 ? Fusion.TickTimer.None : TickTimerTestSupportTests.FromTarget(TargetTick);
             public float TickDeltaSeconds => 1f / 60f;
             public void StartStateTimer(float durationSeconds) { }
             public void StartStateTimerTicks(int durationTicks) { StateTimerRemainingTicks = durationTicks; }

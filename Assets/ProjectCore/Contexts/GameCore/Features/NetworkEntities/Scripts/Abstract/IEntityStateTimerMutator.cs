@@ -1,3 +1,5 @@
+using Fusion;
+
 namespace ProjectCore.GameCore
 {
     public interface IEntityStateTimerMutator : IEntityStateTimerAccessor
@@ -7,6 +9,8 @@ namespace ProjectCore.GameCore
         void StartStateTimerTicks(int durationTicks);
 
         void StopStateTimer();
+
+        TickTimer EntityStateTimer { get; }
 
         int StateTimerRemainingTicks { get; }
 

@@ -86,7 +86,7 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(feedbackObject.FindProperty("_flashRenderer").objectReferenceValue,
                 Is.SameAs(visual.GetComponent<SpriteRenderer>()));
             Assert.That(feedbackObject.FindProperty("_shakeTarget").objectReferenceValue, Is.SameAs(visual));
-            Assert.That(feedbackObject.FindProperty("_animator").objectReferenceValue != null, Is.EqualTo(hasAnimator));
+            Assert.That(feedbackObject.FindProperty("_animator"), Is.Null);
             Assert.That(visual.GetComponent<SpriteRenderer>().sharedMaterial,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(MaterialPath)));
 

@@ -13,6 +13,9 @@ namespace ProjectCore.GameCore
         private ICombatInvulnerabilityAccessor _invulnerability;
         private ICombatHitReaction _hitReaction;
 
+        /// <summary>Death duration in simulation ticks, compiled on every peer; the despawn timer and the death clip use it.</summary>
+        public int DeathTicks { get; private set; }
+
         [Inject]
         private void Construct(
             ICombatHealthMutator health,
@@ -50,7 +53,7 @@ namespace ProjectCore.GameCore
             {
                 Health = health,
                 DeathTimer = health == 0
-                    ? TickTimer.CreateFromSeconds(ParentNetworkBehaviour.Runner, _config.DeathSeconds)
+                    ? TickTimer.CreateFromTicks(ParentNetworkBehaviour.Runner, DeathTicks)
                     : TickTimer.None,
             });
             _hitReaction.RegisterReceivedHit(health == 0);
@@ -63,6 +66,7 @@ namespace ProjectCore.GameCore
                 throw new InvalidOperationException("Combat health requires an injected health state.");
 
             CombatHealthValidation.Validate(_config);
+            DeathTicks = CombatHealthValidation.CompileDeathTicks(_config, ParentNetworkBehaviour.Runner.DeltaTime);
 
             if (HasHostAuthority)
                 _health.SetCombatHealth(new CombatHealthStateModel { Health = _config.MaxHealth });

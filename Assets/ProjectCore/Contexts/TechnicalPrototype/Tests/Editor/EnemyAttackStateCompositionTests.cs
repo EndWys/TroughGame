@@ -263,6 +263,31 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void MachineExposesTheRunningTimelineOnlyInAttackAndDash()
+        {
+            InitStates();
+            _idle.Tick(AttackPayload(Vector2.right));
+            _stateData.ChangeState(EnemyEntityState.Attack);
+            _attack.Tick = 5;
+
+            Assert.That(_machine.TryGetRunningTimeline(out ActionTimingData timing, out int endTick), Is.True);
+            Assert.That(timing.TotalTicks, Is.EqualTo(42));
+            Assert.That(endTick, Is.EqualTo(5 - 5 + 42));
+
+            _stateData.ChangeState(EnemyEntityState.Dash);
+            _attack.BeginAttackTimeline(75);
+            Assert.That(_machine.TryGetRunningTimeline(out timing, out endTick), Is.True);
+            Assert.That(timing.TotalTicks, Is.EqualTo(75));
+            Assert.That(endTick, Is.EqualTo(5 + 75));
+
+            _attack.EndAttackTimeline();
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+
+            _stateData.ChangeState(EnemyEntityState.Locomotion);
+            Assert.That(_machine.TryGetRunningTimeline(out _, out _), Is.False);
+        }
+
+        [Test]
         public void MachineStatesIncludeAttackAndDash()
         {
             Assert.That(

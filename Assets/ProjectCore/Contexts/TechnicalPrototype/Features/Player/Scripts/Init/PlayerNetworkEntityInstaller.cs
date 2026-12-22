@@ -25,6 +25,9 @@ namespace ProjectCore.TechnicalPrototype
             Container.Bind<ICombatActiveAttackAccessor>()
                 .FromInstance(_entityStateMachine)
                 .AsSingle();
+            Container.Bind<ICombatActionTimelineAccessor>()
+                .FromInstance(_entityStateMachine)
+                .AsSingle();
 
             Container.BindInterfacesAndSelfTo<TransformMovementBodyComponent>()
                 .FromInstance(_movementBody)

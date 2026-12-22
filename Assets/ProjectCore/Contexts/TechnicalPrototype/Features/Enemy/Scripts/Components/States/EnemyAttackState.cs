@@ -13,7 +13,8 @@ namespace ProjectCore.TechnicalPrototype
     /// </summary>
     public sealed class EnemyAttackState :
         BaseEntityState<EnemyEntityState, EnemyEntityPayload>,
-        IEnemyActionPhaseAccessor
+        IEnemyActionPhaseAccessor,
+        ICombatActionTimelineAccessor
     {
         private IEnemyAttackStateMutator _attackState;
         private ICombatActionMutator _combatAction;
@@ -22,6 +23,20 @@ namespace ProjectCore.TechnicalPrototype
         private ActionTimingData _timing;
 
         public CombatActionProfileConfig ActionProfile => _actionProfile;
+
+        public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
+        {
+            timing = _timing;
+            endTick = 0;
+
+            if (_timing.TotalTicks <= 0 || !_attackState.ActionTimer.IsRunning)
+            {
+                return false;
+            }
+
+            endTick = _attackState.ActionTimer.TargetTick.Value;
+            return true;
+        }
 
         public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
 

@@ -19,6 +19,8 @@ namespace ProjectCore.GameCore
             _state = state ?? throw new ArgumentNullException(nameof(state));
         }
 
+        public int HitstunTicks => _timing.HitstunTicks;
+
         public void RegisterReceivedHit(bool isLethal)
         {
             if (!IsComponentAvailable || !HasHostAuthority) return;

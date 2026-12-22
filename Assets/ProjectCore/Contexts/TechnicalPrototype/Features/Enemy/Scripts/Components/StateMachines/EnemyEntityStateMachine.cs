@@ -16,7 +16,8 @@ namespace ProjectCore.TechnicalPrototype
         EnemyEntityState,
         BaseEntityState<EnemyEntityState, EnemyEntityPayload>,
         EnemyEntityPayload>,
-        ICombatActiveAttackAccessor
+        ICombatActiveAttackAccessor,
+        ICombatActionTimelineAccessor
     {
         [SerializeField] private EnemyIdleState _idleState;
         [SerializeField] private EnemyLocomotionState _locomotionState;
@@ -56,6 +57,20 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             profile = null;
+            return false;
+        }
+
+        public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
+        {
+            if (_stateData.CurrentState is EnemyEntityState.Attack or EnemyEntityState.Dash &&
+                TryGetActionState(out IEnemyActionPhaseAccessor action) &&
+                action is ICombatActionTimelineAccessor timeline)
+            {
+                return timeline.TryGetRunningTimeline(out timing, out endTick);
+            }
+
+            timing = default;
+            endTick = 0;
             return false;
         }
 

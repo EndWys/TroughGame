@@ -317,7 +317,6 @@ namespace ProjectCore.Template
             bool sawFlash = false;
             bool sawShake = false;
             bool sawHitstop = false;
-            bool animatorFrozenDuringHitstop = false;
 
             void Sample()
             {
@@ -327,7 +326,6 @@ namespace ProjectCore.Template
                 if (playerFeedback.IsHitstopActive)
                 {
                     sawHitstop = true;
-                    animatorFrozenDuringHitstop |= Mathf.Approximately(playerAnimator.speed, 0f);
                 }
             }
 
@@ -367,7 +365,6 @@ namespace ProjectCore.Template
             Assert.That(sawFlash, Is.True);
             Assert.That(sawShake, Is.True);
             Assert.That(sawHitstop, Is.True);
-            Assert.That(animatorFrozenDuringHitstop, Is.True);
 
             // Re-rendering the same counters must not replay the feedback.
             for (int i = 0; i < 5; i++)
@@ -382,6 +379,7 @@ namespace ProjectCore.Template
             Assert.That(enemyFeedback.ShakeOffset, Is.EqualTo(Vector2.zero));
             Assert.That(enemyVisual.localPosition, Is.EqualTo(enemyVisualPosition));
             Assert.That(playerFeedback.IsHitstopActive, Is.False);
+            // The feedback no longer writes Animator.speed: hitstop is held by the animation clock.
             Assert.That(playerAnimator.speed, Is.EqualTo(1f));
             Assert.That(playerAnimator.transform.localPosition, Is.EqualTo(playerVisualPosition));
 
