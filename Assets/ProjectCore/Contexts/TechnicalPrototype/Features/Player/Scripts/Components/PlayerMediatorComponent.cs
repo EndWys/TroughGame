@@ -18,6 +18,11 @@ namespace ProjectCore.TechnicalPrototype
 
         protected override void OnInitialize()
         {
+            if (_playerAnimatorComponent == null || _animationClock == null)
+            {
+                throw new InvalidOperationException("Player mediator requires the player animator component and the animation clock.");
+            }
+
             _handlers = new List<Action<HandlerPayload>>
             {
                 HandleEntityStateChanged,
@@ -28,13 +33,22 @@ namespace ProjectCore.TechnicalPrototype
         protected override void OnClientRender()
         {
             _playerAnimatorComponent.SetAttackClip(_animationClock.ActionClipIndex);
-            _playerAnimatorComponent.SetClipTime(_currentState switch
+            // Outside the combat states the last clip time is kept, so the state being blended out
+            // during a transition keeps its last frame instead of flashing frame 000 (MS-04-REV-001).
+            switch (_currentState)
             {
-                PlayerEntityState.Attack => _animationClock.ActionTime,
-                PlayerEntityState.Hitstun => _animationClock.HitTime,
-                PlayerEntityState.Dead => _animationClock.DeathTime,
-                _ => 0f,
-            });
+                case PlayerEntityState.Attack:
+                    _playerAnimatorComponent.SetClipTime(_animationClock.ActionTime);
+                    break;
+
+                case PlayerEntityState.Hitstun:
+                    _playerAnimatorComponent.SetClipTime(_animationClock.HitTime);
+                    break;
+
+                case PlayerEntityState.Dead:
+                    _playerAnimatorComponent.SetClipTime(_animationClock.DeathTime);
+                    break;
+            }
         }
 
         protected override void OnResetLocalRuntime()

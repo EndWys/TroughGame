@@ -15,7 +15,7 @@ git:
 rework:
   round: 0
 
-stage: review
+stage: verification
 status: in_progress
 current_subtask: FEAT-015
 current_milestone: MS-04
@@ -285,7 +285,19 @@ milestones:
     base_commit: abe673b
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
-    review: {status: pending, round: 0}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-04-REV-001: {summary: 'Вспышка кадра 000 при выходе игрока из Attack/Hitstun/Dead: ActionTime сбрасывался в 0 во время перехода 0,05 с', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: вариант A, время клипа пишется только в Attack/Hitstun/Dead (PlayerMediatorComponent.OnClientRender)'}
+        MS-04-REV-002: {summary: 'Порядок членов: публичные свойства до [Inject] в CombatAnimationClockComponent, CombatHealthBarComponent, EnemyAnimatorComponent, CombatHealthComponent', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-04-REV-003: {summary: 'TickTimerTestSupportTests — хелпер с суффиксом фикстуры, собирает TickTimer рефлексией', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-04-REV-004: {summary: 'PlayerMediatorComponent не проверял _animationClock; логика CombatAnimationClockComponent без EditMode-покрытия', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: проверка ссылок в OnInitialize добавлена; EditMode часов отложен, покрытие — PlayMode на verification'}
+      network_review: 'не проводился: Fusion-состояние, RPC и input не менялись (подтверждено reviewer); чтение в Render проверяется сетевыми CASE на verification'
+      fix_checks:
+        - {name: 'validate-unity Compile и EditMode', status: passed, source: 'координатор: 143/143; первый вызов exit 6 (Editor не принял запуск тестов после компиляции), повтор прошёл'}
+        - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+        - {name: 'git diff --check', status: passed, source: 'координатор'}
     verification: {status: pending}
     base_commit: 74bf3b9
   MS-05: # последний сетевой milestone: профиль standard
