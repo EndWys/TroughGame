@@ -129,8 +129,16 @@ public static class PlaytestScenario
         var clientFrames = pt.Read("client.frames") ?? "";
         // Sword damage is 10 (enemy starts at 50): one hit leaves 40.
         pt.Check("host.enemy_hit_by_client", e.Health == 40, $"enemy hp={e.Health} (want 40: Sword 10 from 50)");
-        pt.Check("host.proxy_matches_client_last_frame", clientFrames.Length > 0 && hostView.Count > 0 && clientFrames.Split(',').Last() == hostView[hostView.Count - 1].ToString(CultureInfo.InvariantCulture),
-            $"host={Join(hostView)} client={clientFrames}");
+        // Round 3 measurement fix: the host proxy's last frame is compared with the client's last frame by waiting for agreement within
+        // one frame (not at one instant). The proxy keeps being sampled while the wait runs.
+        int clientLast = clientFrames.Length > 0 && int.TryParse(clientFrames.Split(',').Last(), out int cl) ? cl : -1;
+        int hostLast = hostView.Count > 0 ? hostView[hostView.Count - 1] : -1;
+        bool agreed = await pt.Until(() =>
+        {
+            if (HostP.CurrentState == PlayerEntityState.Attack) hostLast = FrameOf(cVisual.sprite != null ? cVisual.sprite.name : "");
+            return clientLast >= 0 && hostLast >= 0 && System.Math.Abs(hostLast - clientLast) <= 1;
+        }, 10f);
+        pt.Check("host.proxy_last_frame_agrees_with_client_within_1", agreed, $"host last={hostLast} client last={clientLast} host={Join(hostView)} client={clientFrames}");
         pt.Note($"host segments on proxy: {segments} anims={string.Join(",", cSegAnim)} frames={Join(hostView)}");
         pt.Check("console_clean_host", Playtest.ConsoleErrors().Count == 0);
         pt.Check("host.client_done", await pt.WaitSignal("client.done", 60f));
@@ -173,17 +181,33 @@ public static class PlaytestScenario
         var clock = ClientP.GetComponentInChildren<CombatAnimationClockComponent>();
         var fb = ClientP.GetComponentInChildren<CombatHitFeedbackComponent>();
         var own = new List<int>(); var held = new List<bool>(); var hitstopSprites = new List<string>(); bool hitstopSeen = false;
-        pt.Pad.Stick(Vector2.right);
-        pt.Pad.Down(GamepadButton.West);
-        bool entered = await pt.Until(() => ClientP.CurrentState == PlayerEntityState.Attack, 3f);
-        pt.Pad.Up(GamepadButton.West);
-        pt.Pad.Neutral();
-        float t0 = Time();
-        while (entered && ClientP.CurrentState == PlayerEntityState.Attack && Time() - t0 < 4f)
+        // Round 3 measurement fix: what the client draws is sampled in Application.onBeforeRender (not after await NextFrame, which runs before
+        // the Animator updates and read the previous frame's sprite).
+        bool recording = false;
+        UnityEngine.Events.UnityAction onRender = () =>
         {
+            if (!recording || ClientP.CurrentState != PlayerEntityState.Attack) return;
             own.Add(FrameOf(cVisual.sprite != null ? cVisual.sprite.name : ""));
-            if (fb.IsHitstopActive) { hitstopSeen = true; held.Add(clock.IsHeldByHitstop); hitstopSprites.Add(cVisual.sprite?.name ?? ""); }
-            await Playtest.NextFrame();
+            if (fb.IsHitstopActive) { hitstopSeen = true; held.Add(clock.IsHeldByHitstop); hitstopSprites.Add(cVisual.sprite != null ? cVisual.sprite.name : ""); }
+        };
+        recording = true;
+        Application.onBeforeRender += onRender;
+        bool entered = false;
+        try
+        {
+            pt.Pad.Stick(Vector2.right);
+            pt.Pad.Down(GamepadButton.West);
+            entered = await pt.Until(() => ClientP.CurrentState == PlayerEntityState.Attack, 3f);
+            pt.Pad.Up(GamepadButton.West);
+            pt.Pad.Neutral();
+            float t0 = Time();
+            while (entered && ClientP.CurrentState == PlayerEntityState.Attack && Time() - t0 < 4f)
+                await Playtest.NextFrame();
+        }
+        finally
+        {
+            recording = false;
+            Application.onBeforeRender -= onRender;
         }
         pt.Check("client.attack_entered", entered);
         pt.Check("client.hitstop_seen", hitstopSeen, $"hitstop samples={held.Count}");

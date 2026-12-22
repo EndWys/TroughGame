@@ -15,10 +15,10 @@ git:
 rework:
   round: 0
 
-stage: review
+stage: architecture
 status: in_progress
-current_subtask: FEAT-013
-current_milestone: MS-04
+current_subtask: FEAT-016
+current_milestone: MS-05
 
 results:
   requirements:
@@ -207,7 +207,7 @@ subtasks:
       - {name: 'validate-unity Compile и EditMode после исправления CASE-042', status: passed, source: 'координатор: 211/211'}
       - {name: 'Validate-Architecture Strict и git diff --check после исправления', status: passed, source: 'координатор: 0 errors'}
   FEAT-016:
-    architecture: {status: pending}
+    architecture: {status: in_progress}
     implementation: {status: pending}
   FEAT-018:
     architecture: {status: pending}
@@ -294,7 +294,7 @@ milestones:
   MS-04:
     subtasks: [FEAT-013, FEAT-015]
     review:
-      status: pending
+      status: agent_passed
       round: 2
       developer_authorized_rounds: 'Разработчик 22.12.2026: «Да, попытка 2» — исправление открытого P2 и ещё один раунд ревью сверх лимита Automatic (Milestone Rework попытка 2 из 2)'
       extra_round_after_rework: 'третий проход unity-code-reviewer по 6e01d31..53b118a нашёл открытый P2 MS-04-REV-007; лимит 2 раунда Automatic исчерпан — обязательная остановка'
@@ -308,6 +308,8 @@ milestones:
         MS-04-REV-007: {summary: 'Запоздавший hitstop прошлого удара у клиента-владельца поднимает время новой атаки в цепочке сразу до контактного кадра, замах пропадает (CombatAnimationClockComponent.cs:74-80)', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3 после Milestone Rework; вывод из кода, сетью не воспроизведён'}
         MS-04-REV-008: {summary: 'Запрет отката сравнивает только ExecutionId; при смене ActionId под тем же ExecutionId новый клип показывает время старого', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
         MS-04-REV-009: {summary: 'Архитектура FEAT-013 не описывает подъём до контактного кадра и запрет отката; нет EditMode-тестов этих случаев', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
+        MS-04-REV-010: {summary: 'Фрагмент «Часы в Render и hitstop» в architecture.md FEAT-013 потерял присваивания ActionClipIndex', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд после попытки 2; координатор исправил текст'}
+      round_after_rework_2: '99013c5..2688be2: REV-007/008/009 устранены, открытых P0-P2 нет (unity-code-reviewer)'
       round_2: 'a501baf и 1de0cf3 приняты; опасности Reset до Initialize в других компонентах MS-04 нет'
       network_review: 'не проводился: Fusion-состояние, RPC и input не менялись (подтверждено reviewer); чтение в Render проверяется сетевыми CASE на verification'
       fix_checks:
@@ -315,24 +317,25 @@ milestones:
         - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
         - {name: 'git diff --check', status: passed, source: 'координатор'}
     verification:
-      status: pending
+      status: agent_passed
       profile: ideal
+      rework_2: 'CASE-041 agent_passed; CASE-039 и CASE-044 inconclusive → developer; PlayMode CombatAnimationPlayModeTests 7/7, CombatHitReactionPlayModeTests 5/5 (reused); playtest 5 из 6 вызовов'
       round_1_blocker: 'Обязательная остановка: PlayMode-прогон дал project_changed (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, отличаются только окончания строк); бюджет вызовов playtest исчерпан (18/18); 4 новых PlayMode-теста и 4 кейса упали'
       cases:
         CASE-038: {owner: agent, expected: 'Три атаки игрока: клип, кадры по фазам, кадр Active, след, масштаб как Idle', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-038/20261222-102018-a791be'}
-        CASE-039: {owner: agent, expected: 'Атака врага с когтями и facing; рывок Dash Enemy: AttackDash, след только на кадрах Active, направление; tint', status: agent_failed, input_level: I3, actual: 'rework, 2 прогона: всё прошло, кроме dash_frames_cover_0_5 (выбраны кадры 0,1,2,5); вероятно, синхронный скриншот в цикле опроса пропускает кадры 3-4 (в раунде 1 без него покрытие 0..5 было полным)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-130019-03b375; .ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-130144-4579e9'}
+        CASE-039: {owner: developer, expected: 'Атака врага с когтями и facing; рывок Dash Enemy: AttackDash, кадры 0..5, след только на Active 002-003, направление; tint. Судить: читаемость рывка и следа', status: pending_developer, actual: 'агент inconclusive (rework 2, два прогона с разными отказами): прогон 1 пропустил кадр 003 при выборке; прогон 2 — кадры 0..5, след только на 002-003, движение 2,4, facing по направлению, tint прошли, не снят второй скриншот рывка. Скриншот атаки и первого рывка просмотрен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-132910-5676bc; .ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-133102-9ea1d8'}
         CASE-040: {owner: agent, expected: 'Hit затем Idle; смерть врага 000..004 и исчезновение; мёртвый игрок держит 004', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-040/20261222-102622-5adc09'}
-        CASE-041: {owner: agent, expected: 'Hitstop держит контактный кадр атакующего, длительность атаки в тиках не меняется', status: agent_failed, input_level: I1, actual: 'rework, 2 прогона: длительность без удара 33 тика, с ударом 36 (Sword по архитектуре 36); на первом кадре hitstop виден 001, затем держится 002', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-130250-277295; .ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-130823-306e98'}
+        CASE-041: {owner: agent, expected: 'Hitstop держит контактный кадр атакующего, длительность атаки в тиках не меняется', status: agent_passed, input_level: I1, actual: 'rework 2: замер через onBeforeRender и IAfterTick: Sword ровно 36 тиков с ударом и без; все удерживаемые кадры hitstop, включая первый, контактные 002/003. Прежние провалы были ошибками замера сценария', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-132801-fc836e'}
         CASE-042: {owner: agent, expected: 'Полоски HP полные, короче после удара с левым краем, 0 при смерти, исчезают с объектом', status: agent_passed, input_level: I3, actual: 'после исправления 1de0cf3; два прежних прогона agent_failed (заливка 0)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-042/20261222-104204-2bd14e'}
         CASE-043: {owner: agent, expected: 'Красный hurtbox, вспышка и тряска при попадании (скриншот)', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-043/20261222-103122-841bb4'}
-        CASE-044: {owner: agent, expected: 'Сеть: кадры атак Host на прокси клиента; атака клиента, hitstop владельца, свои кадры не идут назад', status: inconclusive, input_level: I1, actual: 'rework: прогоны дали разные исходы. Во 2-м прошли сегменты, монотонность своих кадров клиента, HP 40, замирание спрайта; упало сравнение последнего кадра прокси (4 против 5) в одной точке без ожидания сходимости. В 1-м спрайт сменился один раз в начале hitstop (003→004)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-130348-48361a; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-130624-f6073d'}
+        CASE-044: {owner: developer, expected: 'Сеть (Host+клиент): кадры атак Host на прокси клиента; атака клиента, hitstop владельца, свои кадры не идут назад. Судить: на каком кадре клиент-владелец замирает при hitstop', status: pending_developer, actual: 'агент inconclusive (rework 2): прогон 2 — все проверки прошли (сегменты 5/7/5, монотонность, HP 40, замирание); прогон 1 — последний кадр прокси Host 3 против 5 у клиента. Наблюдение: у клиента-владельца hitstop замирает на кадре 004/005 (Recovery), а не на контактном 002/003 — подтверждение удара приходит от Host с задержкой (как MS-03-VER-001); по обновлённой архитектуре замирает текущий кадр', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133233-76331a; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133601-1b2d37'}
         CASE-045: {owner: agent, expected: 'Сеть: полоски HP совпадают на пирах; смерть врага 000..004 на клиенте', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-045/ideal/20261222-104946-d7f848'}
         CASE-046: {owner: developer, expected: 'Поздний вход: мёртвый игрок сразу на кадре смерти 004, полоски показывают текущее HP', status: pending_developer, actual: 'агентский прогон невозможен: _baseline.cs проверяется после входа и видит мёртвого игрока', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-105447-0a919b'}
         CASE-047: {owner: developer, expected: 'Вид полоски HP (высота 1,2, размер, цвета) и читаемость над игроком и врагами', status: pending_developer}
       playmode: 'CombatAnimationPlayModeTests 2/4 (упали SoloChainedAttackRestartsTheClipFromTheFirstFrame, SoloEachAttackShowsItsOwnClipFrames... на AttackSpin: кадр 3 вместо 2), EnemyCombatAnimationPlayModeTests 2/3 (рывок не начался), CombatHealthBarPlayModeTests 0/1 (не дождался состояния), регрессия CombatHitReaction 5/5, PlayerAttackSelection 4/4, PlayerEntityState 5/5, EnemyAttack 9/9, EnemyEntityState 3/3, CombatDamage 4/4'
       rework_1: 'PlayMode: CombatAnimationPlayModeTests 7/7 (reused), CombatHealthBarPlayModeTests 1/1, CombatHitReactionPlayModeTests 5/5; playtest 6 из 8 вызовов'
       first_run: 'прерван, недействителен (project_changed из-за коммита координатора 1de0cf3, см. process-history)'
-    models: {reviewer: sonnet/high, playtester: haiku, playtest_calls: 18, playtest_reruns: 9}
+    models: {reviewer: sonnet/high, playtester: haiku, playtest_calls: 29, playtest_reruns: 13} # 18 раунд 1, 6 rework 1, 5 rework 2
     base_commit: 74bf3b9
   MS-05: # последний сетевой milestone: профиль standard
     subtasks: [FEAT-016, FEAT-018]
@@ -341,5 +344,5 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Milestone Rework MS-04, попытка 2 из 2: исправить MS-04-REV-007/008/009, смену кадра 001→002 в начале hitstop и разницу 33/36 тиков атаки; поправить сценарии CASE-039 (скриншот вне цикла) и CASE-044 (сравнение после сходимости); раунд ревью; playtest CASE-039/041/044.'
-  authorization: 'Разработчик 22.12.2026: «Да, попытка 2».'
+  description: 'MS-05: архитектура FEAT-016 (unity-planner), затем реализация FEAT-016 и FEAT-018, ревью и сетевая verification (профиль standard); затем manual_check со всеми pending_developer.'
+  authorization: 'Automatic; developer playtest один раз на manual_check в конце плана (checkpoint снят 20.12.2026).'

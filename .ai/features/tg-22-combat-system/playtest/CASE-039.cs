@@ -141,7 +141,9 @@ public static class PlaytestScenario
         // Architecture (FEAT-013): AttackDash is P 0-1 (squat), A 2-3 (lunge, the only Trail frames), R 4-5 (recovery, Trail off).
         // The Trail is enabled on the Active frames only, while the root moves; it is not on during the whole dash.
         var dSprites = new List<string>(); var dFacing = new List<string>(); var dTrailOn = new List<bool>(); var dPos = new List<Vector3>();
-        bool dSeen = false, shotB = false; string shotBPath = null; float tEndB = Time() + 20f; int shotBFrame = -1;
+        // Round 3 measurement fix: no capture inside the sampling loop. A render-frame stall from a capture lets the Animator skip a sprite
+        // frame (run 1: 002 -> 004, frame 003 never sampled). The screenshot is taken in pass 2 below, after this loop.
+        bool dSeen = false; float tEndB = Time() + 20f;
         while (Time() < tEndB)
         {
             if (d.CurrentEntityState == EnemyEntityState.Dash)
@@ -149,15 +151,18 @@ public static class PlaytestScenario
                 dSeen = true;
                 string sNow = dVisual.sprite?.name ?? "";
                 dSprites.Add(sNow); dFacing.Add(Dir(dAnim.FacingDirection)); dTrailOn.Add(dTrail.enabled); dPos.Add(d.transform.position);
-                // Screenshot during the FIRST dash's Active frames (Trail on): capture in this loop, not in a later pass.
-                if (!shotB && dTrail.enabled && sNow.StartsWith("Sprite_Enemy_AttackDash_"))
-                {
-                    shotB = true; shotBFrame = FrameOf(sNow); shotBPath = await pt.CaptureScreen("CASE-039_dash_enemy_active");
-                }
             }
             else if (dSeen) break;
             await Playtest.NextFrame();
         }
+        // Pass 2 (screenshot only, samples not used): once the first dash is over, the Dash Enemy goes back to the free spot and the
+        // Game view is captured at its next dash's Trail frame (the AI stays active, as in pass 1).
+        await pt.Until(() => d.CurrentEntityState != EnemyEntityState.Dash && d.CurrentEntityState != EnemyEntityState.Attack, 4f);
+        d.transform.position = spot;
+        Physics2D.SyncTransforms();
+        bool shotB = await pt.Until(() => d.CurrentEntityState == EnemyEntityState.Dash && dTrail.enabled, 10f);
+        string shotBPath = shotB ? await pt.CaptureScreen("CASE-039_dash_enemy_active") : null;
+        shotB = shotBPath != null;
         while (dSprites.Count > 0 && !dSprites[0].StartsWith("Sprite_Enemy_AttackDash_")) { dSprites.RemoveAt(0); dFacing.RemoveAt(0); dTrailOn.RemoveAt(0); dPos.RemoveAt(0); }
         pt.Check("B.dash_seen", dSeen, $"samples={dSprites.Count}");
         var dFrames = dSprites.Select(FrameOf).ToList();
@@ -174,7 +179,7 @@ public static class PlaytestScenario
         string moveDir = Dir(new Vector2(moved.x, moved.y));
         pt.Check("B.facing_follows_dash_direction", dFacing.Count > 0 && dFacing.All(f => f == moveDir) && dSprites.All(s => s.Contains("_" + moveDir + "_")),
             $"move={moveDir} facing={string.Join(",", dFacing.Distinct())}");
-        pt.Check("B.dash_screenshot_taken", shotB, shotBPath ?? "no dash sample with trail");
+        pt.Check("B.dash_screenshot_taken", shotB && shotBPath != null, shotBPath ?? "no dash sample with trail, or the file was not written");
 
         // C) Tint.
         pt.Check("C.dash_enemy_tint_differs_from_enemy", !ColorEq(dashColor, shortColor), $"enemy={shortColor} dash={dashColor}");

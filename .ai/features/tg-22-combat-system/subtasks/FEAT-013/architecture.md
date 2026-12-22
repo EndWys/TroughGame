@@ -162,10 +162,16 @@ protected override void OnClientRender()
 
     if (_timeline.TryGetRunningTimeline(out ActionTimingData timing, out int endTick) &&
         _config.TryGetClip(action.ActionId, out CombatAnimationClipData clip))
+    {
         _shown = CombatAnimationClockUtility.Evaluate(_shown, action.ExecutionId, action.ActionId, timing,
             RenderTick - (endTick - timing.TotalTicks), _feedback.IsHitstopActive, clip);
+        ActionClipIndex = clip.AnimatorClipIndex;
+    }
     else
+    {
         _shown = default;   // nothing is carried over a gap
+        ActionClipIndex = 0;
+    }
 
     // CombatAnimationClockUtility.Evaluate (MS-04 rework):
     // bool same = executionId == shown.ExecutionId && actionId == shown.ActionId;
