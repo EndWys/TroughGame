@@ -10,8 +10,11 @@ namespace ProjectCore.TechnicalPrototype
     {
         [Header("COLLEAGUES")]
         [SerializeField] private PlayerAnimatorComponent _playerAnimatorComponent;
+        [SerializeField] private CombatAnimationClockComponent _animationClock;
 
         private List<Action<HandlerPayload>> _handlers;
+        // Local presentation copy of the replicated state, taken from the state change payload.
+        private PlayerEntityState _currentState;
 
         protected override void OnInitialize()
         {
@@ -22,9 +25,22 @@ namespace ProjectCore.TechnicalPrototype
             };
         }
 
+        protected override void OnClientRender()
+        {
+            _playerAnimatorComponent.SetAttackClip(_animationClock.ActionClipIndex);
+            _playerAnimatorComponent.SetClipTime(_currentState switch
+            {
+                PlayerEntityState.Attack => _animationClock.ActionTime,
+                PlayerEntityState.Hitstun => _animationClock.HitTime,
+                PlayerEntityState.Dead => _animationClock.DeathTime,
+                _ => 0f,
+            });
+        }
+
         protected override void OnResetLocalRuntime()
         {
             _handlers = null;
+            _currentState = PlayerEntityState.Idle;
         }
 
         public void Notify(HandlerPayload payload)
@@ -52,15 +68,23 @@ namespace ProjectCore.TechnicalPrototype
                 return;
             }
 
-            switch (entityStateChangedPayload.CurrentEntityState)
+            _currentState = entityStateChangedPayload.CurrentEntityState;
+            switch (_currentState)
             {
                 case PlayerEntityState.Idle:
-                // No attack presentation yet; the idle clip stands in for it.
-                case PlayerEntityState.Attack:
-                // No death or hit reaction presentation yet either.
-                case PlayerEntityState.Dead:
-                case PlayerEntityState.Hitstun:
                     _playerAnimatorComponent.PlayIdle();
+                    break;
+
+                case PlayerEntityState.Attack:
+                    _playerAnimatorComponent.PlayAttack();
+                    break;
+
+                case PlayerEntityState.Hitstun:
+                    _playerAnimatorComponent.PlayHit();
+                    break;
+
+                case PlayerEntityState.Dead:
+                    _playerAnimatorComponent.PlayDeath();
                     break;
 
                 case PlayerEntityState.Locomotion:

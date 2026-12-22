@@ -30,6 +30,7 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
         [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
         [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
+        [SerializeField] private CombatAnimationClockComponent _combatAnimationClockComponent;
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
         [FormerlySerializedAs("_movementStateMachine")]
@@ -299,6 +300,7 @@ namespace ProjectCore.TechnicalPrototype
                 _combatHealthComponent,
                 _combatHurtboxComponent,
                 _combatHitFeedbackComponent,
+                _combatAnimationClockComponent,
                 _inputSourceComponent,
                 _playerMediatorComponent,
                 _entityStateMachine,

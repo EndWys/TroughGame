@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87456c06e83e7eb40b35ddedbf686248, type: 3}
+  m_Name: Config_TechnicalPrototype_Player_Animation
+  m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatAnimationConfig
+  _actionClips:
+  - _actionId: 1
+    _animatorClipIndex: 1
+    _preparationFrames: 2
+    _activeFrames: 2
+    _recoveryFrames: 2
+  - _actionId: 2
+    _animatorClipIndex: 2
+    _preparationFrames: 2
+    _activeFrames: 4
+    _recoveryFrames: 2
+  - _actionId: 3
+    _animatorClipIndex: 3
+    _preparationFrames: 2
+    _activeFrames: 2
+    _recoveryFrames: 2
+  _hitFrames: 2
+  _deathFrames: 5
+  _deathClipPortion: 0.75

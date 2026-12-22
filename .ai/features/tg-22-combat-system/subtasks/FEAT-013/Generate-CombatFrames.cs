@@ -12,7 +12,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using ProjectCore.GameCore;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 public static class GenerateCombatFrames
@@ -690,6 +692,25 @@ public static class GenerateCombatFrames
         return Finish("PlayerHit", "Hit", results, false);
     }
 
+    // Whole-sprite warp into a 2048 canvas whose centre is the source centre, so a lying body is never clipped.
+    private const int Wide = 2048;
+    private static readonly StringBuilder Extra = new StringBuilder();
+    private static Color[] WarpWide(Color[] source, Vector2 pivot, float angle, Vector2 shift, float dark)
+    {
+        var result = new Color[Wide * Wide];
+        float rad = angle * Mathf.Deg2Rad, cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
+        int off = (Wide - Size) / 2;
+        for (int y = 0; y < Wide; y++)
+        for (int x = 0; x < Wide; x++)
+        {
+            float ox = x - off - shift.x - pivot.x, oy = y - off - shift.y - pivot.y;
+            Color c = Sample(source, pivot.x + ox * cos + oy * sin, pivot.y - ox * sin + oy * cos);
+            if (c.a <= 0f) continue;
+            result[y * Wide + x] = new Color(c.r * dark, c.g * dark, c.b * dark, c.a);
+        }
+        return result;
+    }
+
     public static string PlayerDeath()
     {
         var results = new ActionResult[4];
@@ -700,26 +721,290 @@ public static class GenerateCombatFrames
             float back = Mathf.Cos(DirAngle[d] * Mathf.Deg2Rad) >= 0 ? -1f : 1f;
             Vector2 pivot = V(r.FootX, r.Lowest);
             int idleBottom = LowestOpaque(r.Idle);
-            float[] angles = { 15f, 35f, 60f, 78f, 86f }, sag = { 0f, 2f, 5f, 9f, 13f }, dark = { 1f, 0.95f, 0.88f, 0.8f, 0.7f }, slide = { 8f, 20f, 36f, 50f, 60f };
+            int off = (Wide - Size) / 2;
+            float[] angles = { 15f, 35f, 60f, 78f, 86f }, sag = { 0f, 2f, 5f, 9f, 13f }, dark = { 1f, 0.95f, 0.88f, 0.8f, 0.7f };
+            float[] centring = { 0f, 0f, 0f, 0.5f, 1f };
             for (int f = 0; f < 5; f++)
             {
-                Color[] frame = Warp(r.Idle, pivot, back * angles[f], V(back * slide[f], -sag[f]), dark[f], 1f);
+                Color[] wide = WarpWide(r.Idle, pivot, back * angles[f], V(0f, -sag[f]), dark[f]);
+                int minX = Wide, maxX = -1, maxY = -1;
+                for (int y = 0; y < Wide; y++)
+                for (int x = 0; x < Wide; x++)
+                    if (wide[y * Wide + x].a > 0.02f) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+                // Keep the feet where they stand while the body fits; the last frames centre the corpse on the root.
+                float centreShift = Size / 2f - ((minX + maxX) / 2f - off);
+                int dx = Mathf.RoundToInt(centreShift * centring[f]);
+                int fix = 0;
+                if (minX - off + dx < 6) fix = 6 - (minX - off + dx);
+                else if (maxX - off + dx > Size - 7) fix = Size - 7 - (maxX - off + dx);
+                dx += fix;
                 // The lying body must not sink under the ground line of Idle: lift it so its lowest row matches.
-                int over = LowestOpaque(frame) - idleBottom;
-                if (over > 0) frame = Translate(frame, 0, -over);
-                // Rotation around the feet throws the body out of the canvas: slide it back just enough to fit.
-                int min = Size, max = -1;
+                int dy = Mathf.Min(0, idleBottom - (maxY - off));
+                var frame = new Color[Size * Size];
                 for (int y = 0; y < Size; y++)
                 for (int x = 0; x < Size; x++)
-                    if (frame[y * Size + x].a > 0.02f) { if (x < min) min = x; if (x > max) max = x; }
-                int fix = min < 6 ? 6 - min : (max > Size - 7 ? Size - 7 - max : 0);
-                if (fix != 0) frame = Translate(frame, fix, 0);
+                {
+                    int sx = x + off - dx, sy = y + off - dy;
+                    if (sx >= 0 && sx < Wide && sy >= 0 && sy < Wide) frame[y * Size + x] = wide[sy * Wide + sx];
+                }
                 a.Frames.Add(frame);
                 a.TrailIndex.Add(-1);
                 a.Active.Add(false);
+                Extra.AppendLine(string.Format("Death {0} f{1}: bbox x {2}..{3} (width {4}), dx {5}", DirNames[d], f, minX - off + dx, maxX - off + dx, maxX - minX, dx));
             }
         }
         return Finish("PlayerDeath", "Death", results, false);
+    }
+
+    // ---------------------------------------------------------------- player integration (step 3)
+    // Entries: Clips (20 player clips), Controllers (player controller states), Config (Config_TechnicalPrototype_Player_Animation),
+    // Prefab (player prefab: clock, Trail, references). Each is idempotent.
+
+    private const string ClipsDir = Root + "Animations/Clips/";
+    private const string ControllerPath = Root + "Animations/AnimatorController_Player_Movement.controller";
+    private const string ConfigPath = Root + "Configs/Config_TechnicalPrototype_Player_Animation.asset";
+    private const string PrefabPath = Root + "Prefabs/Prefab_Player_NetworkEntity.prefab";
+    private const float ClipRate = 12f;
+
+    // Action, frame count, trail folder suffix, trail frame count and per-frame trail index (-1: no trail).
+    private static readonly string[] PlayerActions = { "AttackSword", "AttackSpin", "AttackIce", "Hit", "Death" };
+    private static readonly int[] PlayerFrameCounts = { 6, 8, 6, 2, 5 };
+    private static readonly int[][] PlayerTrailIndex =
+    {
+        new[] { -1, -1, 0, 1, 2, -1 },
+        new[] { -1, -1, 0, 1, 2, 3, 4, -1 },
+        new[] { -1, -1, 0, 1, 2, -1 },
+        null,
+        null
+    };
+    private static readonly int[] PlayerTrailCounts = { 3, 5, 3, 0, 0 };
+
+    private static Sprite LoadSprite(string path)
+    {
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null) throw new InvalidOperationException("Missing sprite " + path);
+        return sprite;
+    }
+
+    public static string Clips()
+    {
+        var report = new StringBuilder();
+        Directory.CreateDirectory(Path.GetFullPath(ClipsDir));
+        for (int a = 0; a < PlayerActions.Length; a++)
+        for (int d = 0; d < 4; d++)
+        {
+            string action = PlayerActions[a], dir = DirNames[d];
+            int frames = PlayerFrameCounts[a];
+            string path = ClipsDir + "Animation_Player_" + action + "_" + dir + ".anim";
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            bool isNew = clip == null;
+            if (isNew) clip = new AnimationClip();
+            else clip.ClearCurves();
+            clip.frameRate = ClipRate;
+            clip.wrapMode = WrapMode.Once;
+            clip.name = "Animation_Player_" + action + "_" + dir;
+
+            // One key per frame: Unity adds one frame to the length of a sprite clip, so the clip length is frames / rate
+            // and frame f owns the normalized range [f / frames, (f + 1) / frames).
+            var keys = new ObjectReferenceKeyframe[frames];
+            for (int f = 0; f < frames; f++)
+                keys[f] = new ObjectReferenceKeyframe
+                {
+                    time = f / ClipRate,
+                    value = LoadSprite(string.Format("{0}{1}{2}/Sprite_Player_{1}_{2}_{3:D3}.png", FramesRoot, action, dir, f))
+                };
+            AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
+
+            int[] trailIndex = PlayerTrailIndex[a];
+            if (trailIndex != null)
+            {
+                string trail = action + "Trail";
+                int trailCount = PlayerTrailCounts[a];
+                var trailKeys = new ObjectReferenceKeyframe[frames];
+                var enabled = new AnimationCurve();
+                for (int f = 0; f < frames; f++)
+                {
+                    int index = trailIndex[f];
+                    int shown = Mathf.Clamp(index, 0, trailCount - 1);
+                    trailKeys[f] = new ObjectReferenceKeyframe
+                    {
+                        time = f / ClipRate,
+                        value = LoadSprite(string.Format("{0}{1}{2}/Sprite_Player_{1}_{2}_{3:D3}.png", FramesRoot, trail, dir, shown))
+                    };
+                    enabled.AddKey(new Keyframe(f / ClipRate, index >= 0 ? 1f : 0f));
+                }
+                for (int k = 0; k < enabled.length; k++)
+                {
+                    AnimationUtility.SetKeyLeftTangentMode(enabled, k, AnimationUtility.TangentMode.Constant);
+                    AnimationUtility.SetKeyRightTangentMode(enabled, k, AnimationUtility.TangentMode.Constant);
+                }
+                AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("Trail", typeof(SpriteRenderer), "m_Sprite"), trailKeys);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Trail", typeof(SpriteRenderer), "m_Enabled"), enabled);
+                // The trail is drawn in front of the body for the south directions and behind it for the north ones.
+                var order = new AnimationCurve(new Keyframe(0f, d < 2 ? 11f : 9f));
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Trail", typeof(SpriteRenderer), "m_SortingOrder"), order);
+            }
+
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = false;
+            settings.loopBlend = false;
+            settings.startTime = 0f;
+            settings.stopTime = frames / ClipRate;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+
+            if (isNew) AssetDatabase.CreateAsset(clip, path);
+            else EditorUtility.SetDirty(clip);
+            report.AppendLine(string.Format("{0}: {1} frames, length {2:0.###}s{3}", clip.name, frames, clip.length, isNew ? " (new)" : ""));
+        }
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return report.ToString();
+    }
+
+    private static Vector2 BlendPosition(int d)
+    {
+        switch (d)
+        {
+            case 0: return new Vector2(1f, -1f);  // SouthEast
+            case 1: return new Vector2(-1f, -1f); // SouthWest
+            case 2: return new Vector2(-1f, 1f);  // NorthWest
+            default: return new Vector2(1f, 1f);  // NorthEast
+        }
+    }
+
+    public static string Controllers()
+    {
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        if (controller == null) throw new InvalidOperationException("Missing controller " + ControllerPath);
+        if (!controller.parameters.Any(p => p.name == "AttackClip")) controller.AddParameter("AttackClip", AnimatorControllerParameterType.Int);
+        if (!controller.parameters.Any(p => p.name == "ActionTime")) controller.AddParameter("ActionTime", AnimatorControllerParameterType.Float);
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+
+        // Rebuild only the new states; Idle, Locomotion and Dodge are never touched.
+        foreach (ChildAnimatorState child in machine.states.ToArray())
+        {
+            if (Array.IndexOf(PlayerActions, child.state.name) < 0) continue;
+            foreach (AnimatorStateTransition t in machine.anyStateTransitions.ToArray())
+                if (t.destinationState == child.state) machine.RemoveAnyStateTransition(t);
+            if (child.state.motion is BlendTree oldTree) AssetDatabase.RemoveObjectFromAsset(oldTree);
+            machine.RemoveState(child.state);
+        }
+
+        for (int a = 0; a < PlayerActions.Length; a++)
+        {
+            string action = PlayerActions[a];
+            AnimatorState state = machine.AddState(action, new Vector3(520f, 140f + a * 60f, 0f));
+            state.writeDefaultValues = true;
+            state.timeParameterActive = true;
+            state.timeParameter = "ActionTime";
+            var tree = new BlendTree { name = action + " Directional", blendType = BlendTreeType.SimpleDirectional2D, blendParameter = "DirectionX", blendParameterY = "DirectionY", useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, controller);
+            for (int d = 0; d < 4; d++)
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(ClipsDir + "Animation_Player_" + action + "_" + DirNames[d] + ".anim");
+                if (clip == null) throw new InvalidOperationException("Run Clips first: missing clip " + action + " " + DirNames[d]);
+                tree.AddChild(clip, BlendPosition(d));
+            }
+            state.motion = tree;
+
+            AnimatorStateTransition transition = machine.AddAnyStateTransition(state);
+            transition.hasExitTime = false;
+            transition.hasFixedDuration = true;
+            transition.duration = 0f;
+            transition.offset = 0f;
+            transition.canTransitionToSelf = false;
+            transition.interruptionSource = TransitionInterruptionSource.None;
+            if (a < 3)
+            {
+                transition.AddCondition(AnimatorConditionMode.Equals, (int)3, "MovementState");
+                transition.AddCondition(AnimatorConditionMode.Equals, a + 1, "AttackClip");
+            }
+            else
+            {
+                transition.AddCondition(AnimatorConditionMode.Equals, action == "Death" ? 4 : 5, "MovementState");
+            }
+        }
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return "controller states: " + string.Join(", ", machine.states.Select(s => s.state.name));
+    }
+
+    public static string Config()
+    {
+        var config = AssetDatabase.LoadAssetAtPath<CombatAnimationConfig>(ConfigPath);
+        if (config == null)
+        {
+            config = ScriptableObject.CreateInstance<CombatAnimationConfig>();
+            AssetDatabase.CreateAsset(config, ConfigPath);
+        }
+        var serialized = new SerializedObject(config);
+        SerializedProperty clips = serialized.FindProperty("_actionClips");
+        int[][] values = { new[] { 1, 1, 2, 2, 2 }, new[] { 2, 2, 2, 4, 2 }, new[] { 3, 3, 2, 2, 2 } };
+        clips.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++)
+        {
+            SerializedProperty element = clips.GetArrayElementAtIndex(i);
+            element.FindPropertyRelative("_actionId").intValue = values[i][0];
+            element.FindPropertyRelative("_animatorClipIndex").intValue = values[i][1];
+            element.FindPropertyRelative("_preparationFrames").intValue = values[i][2];
+            element.FindPropertyRelative("_activeFrames").intValue = values[i][3];
+            element.FindPropertyRelative("_recoveryFrames").intValue = values[i][4];
+        }
+        serialized.FindProperty("_hitFrames").intValue = 2;
+        serialized.FindProperty("_deathFrames").intValue = 5;
+        serialized.FindProperty("_deathClipPortion").floatValue = 0.75f;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(config);
+        AssetDatabase.SaveAssets();
+        return "config written: " + ConfigPath;
+    }
+
+    public static string Prefab()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            var config = AssetDatabase.LoadAssetAtPath<CombatAnimationConfig>(ConfigPath);
+            if (config == null) throw new InvalidOperationException("Run Config first");
+            var clock = root.GetComponent<CombatAnimationClockComponent>();
+            if (clock == null) clock = root.AddComponent<CombatAnimationClockComponent>();
+            var so = new SerializedObject(clock);
+            so.FindProperty("_config").objectReferenceValue = config;
+            so.FindProperty("_health").objectReferenceValue = root.GetComponentInChildren<CombatHealthComponent>();
+            so.FindProperty("_hitReaction").objectReferenceValue = root.GetComponentInChildren<CombatHitReactionComponent>();
+            so.FindProperty("_feedback").objectReferenceValue = root.GetComponentInChildren<CombatHitFeedbackComponent>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var entity = new SerializedObject(root.GetComponent<ProjectCore.TechnicalPrototype.PlayerNetworkEntityComponent>());
+            entity.FindProperty("_combatAnimationClockComponent").objectReferenceValue = clock;
+            entity.ApplyModifiedPropertiesWithoutUndo();
+            var mediator = new SerializedObject(root.GetComponentInChildren<ProjectCore.TechnicalPrototype.PlayerMediatorComponent>());
+            mediator.FindProperty("_animationClock").objectReferenceValue = clock;
+            mediator.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform visual = root.transform.Find("Visual");
+            Transform trail = visual.Find("Trail");
+            if (trail == null)
+            {
+                var go = new GameObject("Trail");
+                trail = go.transform;
+                trail.SetParent(visual, false);
+            }
+            trail.localPosition = new Vector3(0f, -2.6667f, 0f);
+            trail.localRotation = Quaternion.identity;
+            trail.localScale = Vector3.one;
+            var renderer = trail.GetComponent<SpriteRenderer>();
+            if (renderer == null) renderer = trail.gameObject.AddComponent<SpriteRenderer>();
+            renderer.enabled = false;
+            renderer.sortingOrder = 11;
+            renderer.sprite = null;
+            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            return "prefab saved";
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     // ---------------------------------------------------------------- output
@@ -769,7 +1054,8 @@ public static class GenerateCombatFrames
         }
         AssetDatabase.SaveAssets();
         string sheet = SaveContactSheet(entry, results);
-        return string.Format("entry {0}: {1} PNG written, sheet {2}\n{3}", entry, created.Count, sheet, report);
+        string extra = Extra.ToString(); Extra.Length = 0;
+        return string.Format("entry {0}: {1} PNG written, sheet {2}\n{3}{4}", entry, created.Count, sheet, report, extra);
     }
 
     private static void ApplyImport(string sourcePath, string path, float pixelsPerUnit)
@@ -832,12 +1118,12 @@ public static class GenerateCombatFrames
                     if (active)
                     {
                         bool on = false;
-                        if (a.Shape == 'S') on = Mathf.Abs(Mathf.Abs(cx - 433f * 0.7071f * Mathf.Sign(dir.x)) + Mathf.Abs(cy - 433f * 0.7071f * Mathf.Sign(dir.y)) - 377f) < step;
+                        if (a.Shape == 'S') on = Mathf.Abs(Mathf.Max(Mathf.Abs(cx - 433f * 0.7071f * Mathf.Sign(dir.x)), Mathf.Abs(cy - 433f * 0.7071f * Mathf.Sign(dir.y))) - 267f) < step; // box 0.8 x 0.8, rotation 45 + facing 45 = axis aligned
                         else if (a.Shape == 'C') on = Mathf.Abs(Mathf.Sqrt(cx * cx + cy * cy) - 600f) < step;
                         else if (a.Shape == 'I')
                         {
                             float along = cx * dir.x + cy * dir.y, perp = Mathf.Abs(cx * dir.y - cy * dir.x);
-                            on = along > 67f && along < 1133f && Mathf.Abs(perp - 85f) < step;
+                            on = along > 67f && along < 1133f && Mathf.Abs(perp - 100f) < step;
                         }
                         if (on) c = Color.red;
                     }

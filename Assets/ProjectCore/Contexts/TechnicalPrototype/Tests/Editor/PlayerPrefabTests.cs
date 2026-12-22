@@ -70,6 +70,9 @@ namespace ProjectCore.TechnicalPrototype
                 playerMediator.FindProperty("_playerAnimatorComponent")
                     .objectReferenceValue,
                 Is.Not.Null);
+            Assert.That(
+                playerMediator.FindProperty("_animationClock").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<CombatAnimationClockComponent>()));
             Assert.That(prefab.GetComponent<CameraTargetComponent>(), Is.Not.Null);
             Assert.That(prefab.GetComponent<TargetableNetworkEntityComponent>(), Is.Not.Null);
             Assert.That(prefab.GetComponent<PlayerInputSourceComponent>(), Is.Not.Null);
@@ -133,6 +136,8 @@ namespace ProjectCore.TechnicalPrototype
                 Is.EqualTo(1 << LayerMask.NameToLayer("LevelCollision")));
             Assert.That(prefab.GetComponent<Rigidbody>(), Is.Null);
             Assert.That(prefab.GetComponent<Rigidbody2D>(), Is.Null);
+            Assert.That(playerEntity.FindProperty("_combatAnimationClockComponent").objectReferenceValue,
+                Is.SameAs(prefab.GetComponent<CombatAnimationClockComponent>()));
             Assert.That(prefab.transform.childCount, Is.EqualTo(2));
             Assert.That(prefab.transform.GetChild(0).name, Is.EqualTo("Visual"));
             Assert.That(prefab.transform.GetChild(1).name, Is.EqualTo("Movement"));
@@ -151,6 +156,22 @@ namespace ProjectCore.TechnicalPrototype
                 Is.SameAs(animator));
             Assert.That(serializedPlayerAnimator.FindProperty("_positionSource"), Is.Null);
 
+            // The attack trail is a hidden child of Visual drawn in front of it, centred on the entity root.
+            Transform trail = visual.Find("Trail");
+            Assert.That(trail, Is.Not.Null);
+            SpriteRenderer trailRenderer = trail.GetComponent<SpriteRenderer>();
+            Assert.That(trailRenderer, Is.Not.Null);
+            Assert.That(trailRenderer.enabled, Is.False);
+            Assert.That(trailRenderer.sortingOrder, Is.EqualTo(11));
+            Assert.That(trailRenderer.sortingOrder, Is.GreaterThan(visual.GetComponent<SpriteRenderer>().sortingOrder));
+            Assert.That(trail.localPosition.x, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(trail.localPosition.y, Is.EqualTo(-2.6667f).Within(0.001f));
+            Assert.That(trail.localScale, Is.EqualTo(Vector3.one));
+            Assert.That(
+                prefab.transform.TransformPoint(Vector3.zero).y,
+                Is.EqualTo(trail.position.y).Within(0.001f),
+                "Trail must sit on the entity root so that its reach matches the hitbox.");
+
             SerializedObject locomotionState = new(movement.GetComponent<PlayerLocomotionState>());
             Assert.That(
                 locomotionState.FindProperty("_locomotionMovementConfig")
@@ -166,7 +187,12 @@ namespace ProjectCore.TechnicalPrototype
         public void PlayerAnimationAssetsHaveExpectedSetup()
         {
             string framesPath = AnimationsPath + "/Frames";
-            string[] textureGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { framesPath });
+            // Idle, Walk and Dodge frames; the combat frames (FEAT-013) are checked by PlayerCombatAnimationAssetTests.
+            string[] textureGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { framesPath })
+                .Where(guid => System.Text.RegularExpressions.Regex.IsMatch(
+                    System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(guid)),
+                    "^Sprite_Player_(Idle|Walk|Dodge)_"))
+                .ToArray();
             Assert.That(textureGuids, Has.Length.EqualTo(87));
 
             foreach (string textureGuid in textureGuids)
@@ -204,7 +230,7 @@ namespace ProjectCore.TechnicalPrototype
             string[] clipGuids = AssetDatabase.FindAssets(
                 "t:AnimationClip",
                 new[] { AnimationsPath + "/Clips" });
-            Assert.That(clipGuids, Has.Length.EqualTo(12));
+            Assert.That(clipGuids, Has.Length.EqualTo(32));
 
             foreach (string clipGuid in clipGuids)
             {
@@ -225,9 +251,12 @@ namespace ProjectCore.TechnicalPrototype
                 AnimationsPath + "/AnimatorController_Player_Movement.controller");
             Assert.That(controller, Is.Not.Null);
             Assert.That(controller.parameters.Select(parameter => parameter.name),
-                Is.EquivalentTo(new[] { "MovementState", "DirectionX", "DirectionY" }));
+                Is.EquivalentTo(new[] { "MovementState", "DirectionX", "DirectionY", "AttackClip", "ActionTime" }));
             Assert.That(controller.layers[0].stateMachine.states.Select(state => state.state.name),
-                Is.EquivalentTo(new[] { "Idle", "Locomotion", "Dodge" }));
+                Is.EquivalentTo(new[]
+                {
+                    "Idle", "Locomotion", "Dodge", "AttackSword", "AttackSpin", "AttackIce", "Hit", "Death",
+                }));
         }
 
         private static bool HasComponentNamed(GameObject gameObject, string componentTypeName)
