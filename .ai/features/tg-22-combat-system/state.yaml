@@ -16,7 +16,8 @@ rework:
   round: 0
 
 stage: verification
-status: in_progress
+status: blocked
+blocker: 'Verification MS-04: project_changed в PlayMode (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, только окончания строк), бюджет playtest 18/18 исчерпан, упали 4 новых PlayMode-теста и CASE-039/041/044, CASE-046 несовместим с _baseline.cs. Нужно решение разработчика о доработке и новом бюджете.'
 current_subtask: FEAT-015
 current_milestone: MS-04
 
@@ -289,18 +290,38 @@ milestones:
     subtasks: [FEAT-013, FEAT-015]
     review:
       status: agent_passed
-      round: 1
+      round: 2
       findings:
         MS-04-REV-001: {summary: 'Вспышка кадра 000 при выходе игрока из Attack/Hitstun/Dead: ActionTime сбрасывался в 0 во время перехода 0,05 с', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: вариант A, время клипа пишется только в Attack/Hitstun/Dead (PlayerMediatorComponent.OnClientRender)'}
         MS-04-REV-002: {summary: 'Порядок членов: публичные свойства до [Inject] в CombatAnimationClockComponent, CombatHealthBarComponent, EnemyAnimatorComponent, CombatHealthComponent', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
         MS-04-REV-003: {summary: 'TickTimerTestSupportTests — хелпер с суффиксом фикстуры, собирает TickTimer рефлексией', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
         MS-04-REV-004: {summary: 'PlayerMediatorComponent не проверял _animationClock; логика CombatAnimationClockComponent без EditMode-покрытия', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: проверка ссылок в OnInitialize добавлена; EditMode часов отложен, покрытие — PlayMode на verification'}
+        MS-04-REV-005: {summary: 'Тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout обращается к полям и методам через ?. и пройдёт вакуумно при переименовании', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2'}
+        MS-04-REV-006: {summary: 'PlayerMediatorComponent.OnResetLocalRuntime не сбрасывает время клипа после REV-001; после respawn первый кадр Attack/Hit может взять устаревшее время', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2; не правилось, пока шёл playtest'}
+      round_2: 'a501baf и 1de0cf3 приняты; опасности Reset до Initialize в других компонентах MS-04 нет'
       network_review: 'не проводился: Fusion-состояние, RPC и input не менялись (подтверждено reviewer); чтение в Render проверяется сетевыми CASE на verification'
       fix_checks:
         - {name: 'validate-unity Compile и EditMode', status: passed, source: 'координатор: 143/143; первый вызов exit 6 (Editor не принял запуск тестов после компиляции), повтор прошёл'}
         - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
         - {name: 'git diff --check', status: passed, source: 'координатор'}
-    verification: {status: pending}
+    verification:
+      status: blocked
+      profile: ideal
+      blocker: 'Обязательная остановка: PlayMode-прогон дал project_changed (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, отличаются только окончания строк); бюджет вызовов playtest исчерпан (18/18); 4 новых PlayMode-теста и 4 кейса упали'
+      cases:
+        CASE-038: {owner: agent, expected: 'Три атаки игрока: клип, кадры по фазам, кадр Active, след, масштаб как Idle', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-038/20261222-102018-a791be'}
+        CASE-039: {owner: agent, expected: 'Атака врага с когтями и facing; рывок Dash Enemy с AttackDash, следом и направлением; tint', status: agent_failed, input_level: I3, actual: 'атака, рывок (кадры 0..5, корень 2,42) и tint прошли; упали trail_on_during_dash (ожидание шире архитектуры: след только в Active) и второй скриншот (логика сценария)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-104318-69daad'}
+        CASE-040: {owner: agent, expected: 'Hit затем Idle; смерть врага 000..004 и исчезновение; мёртвый игрок держит 004', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-040/20261222-102622-5adc09'}
+        CASE-041: {owner: agent, expected: 'Hitstop держит кадр атакующего, длительность атаки не меняется', status: agent_failed, input_level: I1, actual: 'удержание кадра и продолжение прошли; длительность: замер по кадрам рендера 34 против 36, замер по таймеру сломан сценарием', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-104435-a442df'}
+        CASE-042: {owner: agent, expected: 'Полоски HP полные, короче после удара с левым краем, 0 при смерти, исчезают с объектом', status: agent_passed, input_level: I3, actual: 'после исправления 1de0cf3; два прежних прогона agent_failed (заливка 0)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-042/20261222-104204-2bd14e'}
+        CASE-043: {owner: agent, expected: 'Красный hurtbox, вспышка и тряска при попадании (скриншот)', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-043/20261222-103122-841bb4'}
+        CASE-044: {owner: agent, expected: 'Сеть: кадры атак Host на прокси клиента; атака клиента и hitstop владельца', status: agent_failed, input_level: I1, actual: 'кадры сегментов монотонны на обоих пирах; упали ожидание урона 45 (Sword наносит 10, ошибка сценария) и определение имени клипа на клиенте (other); в первом прогоне кадры 2,1,0 у своей атаки клиента', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-044/ideal/20261222-104713-74f57b; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-105134-0f4550'}
+        CASE-045: {owner: agent, expected: 'Сеть: полоски HP совпадают на пирах; смерть врага 000..004 на клиенте', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-045/ideal/20261222-104946-d7f848'}
+        CASE-046: {owner: agent, expected: 'Поздний вход: мёртвый игрок сразу на 004, текущие доли HP', status: inconclusive, input_level: I3, actual: 'setup_failed: _baseline.cs проверяется после входа и видит мёртвого игрока; кейс несовместим с baseline', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-105447-0a919b'}
+        CASE-047: {owner: developer, expected: 'Вид полоски HP (высота 1,2, размер, цвета) и читаемость над игроком и врагами', status: pending_developer}
+      playmode: 'CombatAnimationPlayModeTests 2/4 (упали SoloChainedAttackRestartsTheClipFromTheFirstFrame, SoloEachAttackShowsItsOwnClipFrames... на AttackSpin: кадр 3 вместо 2), EnemyCombatAnimationPlayModeTests 2/3 (рывок не начался), CombatHealthBarPlayModeTests 0/1 (не дождался состояния), регрессия CombatHitReaction 5/5, PlayerAttackSelection 4/4, PlayerEntityState 5/5, EnemyAttack 9/9, EnemyEntityState 3/3, CombatDamage 4/4'
+      first_run: 'прерван, недействителен (project_changed из-за коммита координатора 1de0cf3, см. process-history)'
+    models: {reviewer: sonnet/high, playtester: haiku, playtest_calls: 18, playtest_reruns: 9}
     base_commit: 74bf3b9
   MS-05: # последний сетевой milestone: профиль standard
     subtasks: [FEAT-016, FEAT-018]
@@ -308,6 +329,6 @@ milestones:
     verification: {status: pending}
 
 next_action:
-  owner: agent
-  description: 'MS-04 начат: architecture FEAT-013 (unity-planner). Видимые факты из CASE-017/018/037 (hurtbox краснеет, враг исчезает, hit flash и shake) агент проверяет скриншотами на verification MS-04 отдельными кейсами, разработчику остаётся ощущение и читаемость.'
-  authorization: 'Разработчик 22.12.2026: «Продолжай фичу tg-22-combat-system, начинай MS-04 /unity-feature-development-v2 в авто режиме».'
+  owner: developer
+  description: 'Решить по verification MS-04: вернуть окончания строк PanelSettings, доработать упавшие PlayMode-тесты и сценарии (Milestone Rework FEAT-013/FEAT-015, попытка 1 из 2) с новым бюджетом playtest; CASE-046 — передать разработчику или сделать исключение в _baseline.cs.'
+  authorization: 'Разработчик 22.12.2026: «Продолжай в авто режиме ... пока не появится блокеров или важных решений».'
