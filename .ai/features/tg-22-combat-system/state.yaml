@@ -433,4 +433,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'PR 24 влит (3bd4346), фича завершена. Решить, публиковать ли ветку feature/tg-22-records с итоговыми записями.'
+  description: 'PR 24 влит (3bd4346), фича завершена; итоговые записи опубликованы в PR 25. Действий по фиче не осталось.'
