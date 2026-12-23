@@ -96,13 +96,15 @@ exit $exitCode
         @{ Scenario = 'reload-on-recompile'; Open = $true; Status = 'passed'; Exit = 0; Calls = 3 },
         @{ Scenario = 'closed-test-run'; Open = $true; Status = 'not_completed'; Exit = 6; Calls = 1 },
         @{ Scenario = 'reload-before-tests'; Open = $false; Status = 'not_completed'; Exit = 6; Calls = 1 },
-        @{ Scenario = 'editor-gone'; Open = $false; Status = 'editor_unavailable'; Exit = 4; Calls = 1 }
+        @{ Scenario = 'editor-gone'; Open = $false; Status = 'editor_unavailable'; Exit = 4; Calls = 1 },
+        # An open Editor that never answers: 5 s allow three waits of 2 s, then the run gives up.
+        @{ Scenario = 'editor-gone'; Open = $true; Status = 'editor_unavailable'; Exit = 4; Calls = 4; Timeout = '5' }
     )) {
         Remove-Item -LiteralPath (Join-Path $testRoot 'test-run-started'), (Join-Path $testRoot 'reload-calls') -ErrorAction SilentlyContinue
         $env:TROUGH_WORKFLOW_TEST_SCENARIO = $case.Scenario
         $editorLock = [IO.File]::Open($editorLockPath, 'OpenOrCreate', 'ReadWrite', 'None')
         if (-not $case.Open) { $editorLock.Dispose() }
-        try { $validation = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '30') }
+        try { $validation = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', $(if ($case.ContainsKey('Timeout')) { $case.Timeout } else { '30' })) }
         finally { $editorLock.Dispose() }
         $calls = @(Get-Content -LiteralPath (Join-Path $testRoot 'reload-calls')).Count
         $result = $validation.Output | ConvertFrom-Json

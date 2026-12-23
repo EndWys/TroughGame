@@ -7,8 +7,8 @@ disable-model-invocation: true
 # Whole-Feature Acceptance V2
 
 Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
-adds only the acceptance stage specifics. The stage answers in chat; its only subagent
-is `unity-acceptance`.
+adds only the acceptance stage specifics. The stage answers in chat; its subagents
+are `unity-acceptance` and, for the Source Recheck, `notion-requirements`.
 
 ## Inputs
 
@@ -20,7 +20,7 @@ review or playtest.
 
 When the requirements have a Notion source, the coordinator re-reads it once, before
 the final developer playtest list is presented (Automatic: before `manual_check`; Manual: at the start of
-this stage). It dispatches `notion-requirements` with the
+this stage; Manual S: before the milestone verification response that carries the list). It dispatches `notion-requirements` with the
 [intake skill](../notion-feature-requirements/SKILL.md), the source IDs from
 `requirements.md` and the question "current rules and acceptance criteria of these
 pages and their tasks", then compares the answer with `requirements.md` and

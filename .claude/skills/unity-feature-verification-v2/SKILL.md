@@ -73,6 +73,9 @@ to clarify a failure.
 
 ## Final Developer Playtest
 
+Before the list, in every mode and class, the coordinator runs the
+[Source Recheck](../unity-feature-acceptance-v2/SKILL.md#source-recheck) when the requirements have a Notion source.
+
 At `manual_check` (Automatic) or the start of `acceptance` (Manual) the coordinator
 lists every `pending_developer` case of the feature, grouped by scene or setup, each
 with starting conditions, actions and what to judge, plus what the agent verified and

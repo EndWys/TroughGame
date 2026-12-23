@@ -33,8 +33,8 @@ if ($Filter -and $Filter.Contains('|')) {
 $projectRoot = if ($ProjectRoot) { [System.IO.Path]::GetFullPath($ProjectRoot) } else { [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) }
 # A test run that is still going after this long has hung in every recorded case (normal runs take about a minute).
 $testTimeoutSeconds = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 300 }
-# How long one command waits for an open Editor that is reloading scripts (a reload took up to about 40 s).
-$editorReloadSeconds = [Math]::Min($TimeoutSeconds, 120)
+# How long the whole run may wait for an open Editor that is reloading scripts (a reload took up to about 40 s).
+$script:reloadSecondsLeft = [Math]::Min($TimeoutSeconds, 120)
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
 }
@@ -291,15 +291,15 @@ function Test-EditorProcessOpen {
 function Invoke-PipelineCommandWhenReady {
     param([string]$Label, [string[]]$CommandArguments, [switch]$RetryClosedConnection)
 
-    $readyDeadline = (Get-Date).AddSeconds($editorReloadSeconds)
     while ($true) {
         $command = Invoke-PipelineCommand -Label $Label -CommandArguments $CommandArguments
         if ($command.ExitCode -eq 0) { return $command }
         $cliError = Get-FirstCliError -Envelope $command.Envelope
         $isReloading = (Get-PropertyValue -Object $cliError -Name 'code') -eq 'EDITOR_NOT_RUNNING' -or
             ($RetryClosedConnection -and [string](Get-PropertyValue -Object $cliError -Name 'message') -match 'closed the connection')
-        if (-not $isReloading -or (Get-Date) -ge $readyDeadline -or -not (Test-EditorProcessOpen)) { return $command }
+        if (-not $isReloading -or $script:reloadSecondsLeft -le 0 -or -not (Test-EditorProcessOpen)) { return $command }
         Start-Sleep -Seconds 2
+        $script:reloadSecondsLeft -= 2
     }
 }
 

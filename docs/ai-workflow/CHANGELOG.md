@@ -4,7 +4,7 @@
 
 - Before the final developer playtest the coordinator re-reads the feature's Notion sources through
   `notion-requirements` and shows the developer any difference from the accepted requirements.
-- `validate-unity.ps1` waits up to 120 s for an open Editor that is reloading scripts instead of failing. An
+- `validate-unity.ps1` waits up to 120 s per run for an open Editor that is reloading scripts instead of failing. An
   Editor is open when it holds `Temp/UnityLockfile`; without it the script still fails at once. A test run whose
   connection was closed is not repeated, because it may have started.
 - Rework playtests run only cases with a stated link to the changed behavior, once per round.
