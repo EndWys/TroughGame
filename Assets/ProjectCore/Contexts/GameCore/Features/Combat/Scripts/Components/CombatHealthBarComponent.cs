@@ -20,16 +20,16 @@ namespace ProjectCore.GameCore
         // captured once from the authored prefab and restored only after it was captured.
         private bool _hasFullLayout;
 
-        /// <summary>Health applied to the fill; -1 until the first Render.</summary>
-        public int DisplayedHealth { get; private set; } = -1;
-
-        public float DisplayedFraction { get; private set; } = 1f;
-
         [Inject]
         private void Construct(ICombatHealthAccessor healthState)
         {
             _healthState = healthState ?? throw new ArgumentNullException(nameof(healthState));
         }
+
+        /// <summary>Health applied to the fill; -1 until the first Render.</summary>
+        public int DisplayedHealth { get; private set; } = -1;
+
+        public float DisplayedFraction { get; private set; } = 1f;
 
         protected override void OnInitialize()
         {

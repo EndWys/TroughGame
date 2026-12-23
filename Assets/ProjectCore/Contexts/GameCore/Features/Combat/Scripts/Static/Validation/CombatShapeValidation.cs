@@ -32,7 +32,7 @@ namespace ProjectCore.GameCore
                 case CombatShapeType.Box when boxDimensions.x > 0f && boxDimensions.y > 0f:
                     return;
                 default:
-                    throw new ArgumentException("A supported shape with positive used dimensions is required.", parameterName);
+                    throw new ArgumentException(CombatShapeErrors.UnsupportedShape, parameterName);
             }
         }
 
@@ -45,7 +45,7 @@ namespace ProjectCore.GameCore
         private static void ValidateFinite(float value, string parameterName)
         {
             if (float.IsNaN(value) || float.IsInfinity(value))
-                throw new ArgumentException("Shape values must be finite.", parameterName);
+                throw new ArgumentException(CombatShapeErrors.NonFiniteValue, parameterName);
         }
     }
 }

@@ -5,14 +5,14 @@ using System.Linq;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
+using ProjectCore.Template;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     /// <summary>
     /// Enemy part of the FEAT-013 combat animation checks (Solo). The frame shown is read from the SpriteRenderer of

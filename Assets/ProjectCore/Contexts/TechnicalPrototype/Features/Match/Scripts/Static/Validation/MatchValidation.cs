@@ -8,27 +8,27 @@ namespace ProjectCore.TechnicalPrototype
         {
             if (config == null)
             {
-                throw new InvalidOperationException("Match enemy spawn config must be configured.");
+                throw new InvalidOperationException(MatchErrors.MissingSpawnConfig);
             }
 
             if (!IsFinite(config.FirstSpawnDelaySeconds) || config.FirstSpawnDelaySeconds < 0f)
             {
-                throw new InvalidOperationException("Match first spawn delay must be non-negative.");
+                throw new InvalidOperationException(MatchErrors.NegativeFirstSpawnDelay);
             }
 
             if (!IsFinite(config.SpawnIntervalSeconds) || config.SpawnIntervalSeconds <= 0f)
             {
-                throw new InvalidOperationException("Match spawn interval must be positive.");
+                throw new InvalidOperationException(MatchErrors.NonPositiveSpawnInterval);
             }
 
             if (config.DashEnemyEveryNth < 0)
             {
-                throw new InvalidOperationException("Match Dash Enemy period must be non-negative.");
+                throw new InvalidOperationException(MatchErrors.NegativeDashPeriod);
             }
 
             if (config.MaxAliveEnemies < 0)
             {
-                throw new InvalidOperationException("Match alive enemy limit must be non-negative.");
+                throw new InvalidOperationException(MatchErrors.NegativeAliveLimit);
             }
         }
 

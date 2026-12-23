@@ -8,9 +8,9 @@ namespace ProjectCore.GameCore
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (config.MaxHealth <= 0)
-                throw new ArgumentException($"Health config '{config.name}' must have positive max health.", nameof(config));
+                throw new ArgumentException(CombatHealthErrors.NonPositiveMaxHealth(config.name), nameof(config));
             if (!(config.DeathSeconds >= 0f) || float.IsInfinity(config.DeathSeconds))
-                throw new ArgumentException($"Health config '{config.name}' must have a nonnegative death time.", nameof(config));
+                throw new ArgumentException(CombatHealthErrors.InvalidDeathTime(config.name), nameof(config));
         }
 
         /// <summary>Death duration in ticks, rounded up like the action timings.</summary>

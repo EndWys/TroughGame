@@ -13,12 +13,10 @@ namespace ProjectCore.TechnicalPrototype
             ActionTimingData timing = ValidateProfile(config.AttackProfile, config.name, tickDeltaSeconds);
 
             if (float.IsNaN(config.TriggerDistance) || config.TriggerDistance <= 0f)
-                throw new InvalidOperationException(
-                    $"Short attack config '{config.name}' must have a positive trigger distance.");
+                throw new InvalidOperationException(EnemyAttackErrors.InvalidTriggerDistance(config.name));
 
             if (CountTicks(config.CooldownSeconds, tickDeltaSeconds) < timing.TotalTicks)
-                throw new InvalidOperationException(
-                    $"Short attack config '{config.name}' cooldown must not be shorter than the action.");
+                throw new InvalidOperationException(EnemyAttackErrors.ShortAttackCooldownTooShort(config.name));
 
             return timing;
         }
@@ -42,15 +40,13 @@ namespace ProjectCore.TechnicalPrototype
 
             if (timing.ActiveTicks != flightTicks)
                 throw new InvalidOperationException(
-                    $"Dash attack '{profile.name}' Active ({timing.ActiveTicks} ticks) must equal the flight of '{owner}' ({flightTicks} ticks).");
+                    EnemyAttackErrors.ActiveDiffersFromFlight(profile.name, timing.ActiveTicks, owner, flightTicks));
 
             if (dash.Speed * tickDeltaSeconds > 2f * profile.Hitbox.Radius)
-                throw new InvalidOperationException(
-                    $"Dash attack '{profile.name}' hitbox diameter must cover the dash step of '{owner}'.");
+                throw new InvalidOperationException(EnemyAttackErrors.HitboxSmallerThanDashStep(profile.name, owner));
 
             if (CountTicks(dash.CooldownSeconds, tickDeltaSeconds) < timing.TotalTicks)
-                throw new InvalidOperationException(
-                    $"Dash '{owner}' cooldown must not be shorter than the attack action.");
+                throw new InvalidOperationException(EnemyAttackErrors.DashCooldownTooShort(owner));
 
             return timing;
         }
@@ -66,16 +62,15 @@ namespace ProjectCore.TechnicalPrototype
             float tickDeltaSeconds)
         {
             if (profile == null)
-                throw new InvalidOperationException($"Enemy attack of '{owner}' requires an action profile.");
+                throw new InvalidOperationException(EnemyAttackErrors.MissingProfile(owner));
 
             ActionTimingData timing = CombatActionProfileValidation.CompileTiming(profile, tickDeltaSeconds);
 
             if (profile.Hitbox.ShapeType != CombatShapeType.Circle)
-                throw new InvalidOperationException($"Enemy attack profile '{profile.name}' must use a circle hitbox.");
+                throw new InvalidOperationException(EnemyAttackErrors.HitboxMustBeCircle(profile.name));
 
             if (timing.HasRecoveryCancelWindow)
-                throw new InvalidOperationException(
-                    $"Enemy attack profile '{profile.name}' must not define a recovery cancel window.");
+                throw new InvalidOperationException(EnemyAttackErrors.RecoveryCancelWindowNotAllowed(profile.name));
 
             return timing;
         }

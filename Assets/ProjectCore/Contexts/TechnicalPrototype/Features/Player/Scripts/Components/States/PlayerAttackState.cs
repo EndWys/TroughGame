@@ -22,6 +22,25 @@ namespace ProjectCore.TechnicalPrototype
         private IPlayerAttackSelectionAccessor _selection;
         private ActionTimingData[] _timings;
 
+        [Inject]
+        private void Construct(
+            IInputBufferController inputBufferController,
+            IEntityStateTimerMutator entityStateTimerMutator,
+            ICombatActionMutator combatAction,
+            IPlayerInputStateAccessor inputState,
+            IPlayerFacingDirectionMutator facing,
+            IMovementBodyVelocityMutator body,
+            IPlayerAttackSelectionAccessor selection)
+        {
+            _inputBufferController = inputBufferController;
+            _entityStateTimerMutator = entityStateTimerMutator;
+            _combatAction = combatAction;
+            _inputState = inputState;
+            _facing = facing;
+            _body = body;
+            _selection = selection;
+        }
+
         public int SlotCount => _attackSet.Slots.Count;
 
         /// <summary>Profile of the running execution, resolved by the networked action id; null outside one.</summary>
@@ -52,25 +71,6 @@ namespace ProjectCore.TechnicalPrototype
             return index >= 0 && index < _attackSet.Slots.Count
                 ? PlayerAttackSetValidation.GetLabel(_attackSet.Slots[index])
                 : "?";
-        }
-
-        [Inject]
-        private void Construct(
-            IInputBufferController inputBufferController,
-            IEntityStateTimerMutator entityStateTimerMutator,
-            ICombatActionMutator combatAction,
-            IPlayerInputStateAccessor inputState,
-            IPlayerFacingDirectionMutator facing,
-            IMovementBodyVelocityMutator body,
-            IPlayerAttackSelectionAccessor selection)
-        {
-            _inputBufferController = inputBufferController;
-            _entityStateTimerMutator = entityStateTimerMutator;
-            _combatAction = combatAction;
-            _inputState = inputState;
-            _facing = facing;
-            _body = body;
-            _selection = selection;
         }
 
         public override void Enter()

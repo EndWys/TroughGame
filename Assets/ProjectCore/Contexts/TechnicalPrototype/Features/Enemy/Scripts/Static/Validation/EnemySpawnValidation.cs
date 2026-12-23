@@ -14,13 +14,13 @@ namespace ProjectCore.TechnicalPrototype
             if (count < 1 || count > MaxWaveCount)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(count), count, $"Enemy wave count must be between 1 and {MaxWaveCount}.");
+                    nameof(count), count, EnemySpawnErrors.WaveCountOutOfRange(MaxWaveCount));
             }
 
             if (dashEveryNth < 0)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(dashEveryNth), dashEveryNth, "Dash enemy interval must not be negative.");
+                    nameof(dashEveryNth), dashEveryNth, EnemySpawnErrors.NegativeDashInterval);
             }
         }
 
@@ -28,7 +28,7 @@ namespace ProjectCore.TechnicalPrototype
         {
             if (!enemyPrefab.IsValid)
             {
-                throw new InvalidOperationException($"{enemyName} prefab must be configured.");
+                throw new InvalidOperationException(EnemySpawnErrors.MissingPrefab(enemyName));
             }
         }
 
@@ -36,15 +36,14 @@ namespace ProjectCore.TechnicalPrototype
         {
             if (spawnPoints == null || spawnPoints.Length == 0)
             {
-                throw new InvalidOperationException("At least one enemy spawn point must be configured.");
+                throw new InvalidOperationException(EnemySpawnErrors.MissingSpawnPoints);
             }
 
             foreach (Transform spawnPoint in spawnPoints)
             {
                 if (spawnPoint == null)
                 {
-                    throw new InvalidOperationException(
-                        "Enemy spawn points must not contain null references.");
+                    throw new InvalidOperationException(EnemySpawnErrors.NullSpawnPoint);
                 }
             }
         }

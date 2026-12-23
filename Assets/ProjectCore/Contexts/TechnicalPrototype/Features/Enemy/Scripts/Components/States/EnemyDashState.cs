@@ -25,7 +25,25 @@ namespace ProjectCore.TechnicalPrototype
         private CombatActionProfileConfig _actionProfile;
         private ActionTimingData _timing;
 
+        [Inject]
+        private void Construct(
+            IEnemyDashStateMutator dashStateMutator,
+            IEnemyAttackStateMutator attackState,
+            ICombatActionMutator combatAction,
+            IMovementBodyVelocityMutator body)
+        {
+            _attackState = attackState ?? throw new ArgumentNullException(nameof(attackState));
+            _combatAction = combatAction ?? throw new ArgumentNullException(nameof(combatAction));
+            _body = body ?? throw new ArgumentNullException(nameof(body));
+            _dashStateMutator = dashStateMutator ??
+                throw new ArgumentNullException(nameof(dashStateMutator));
+        }
+
         public CombatActionProfileConfig ActionProfile => _actionProfile;
+
+        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+
+        private int ElapsedTicks => _timing.TotalTicks - _attackState.ActionRemainingTicks;
 
         public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
         {
@@ -41,31 +59,17 @@ namespace ProjectCore.TechnicalPrototype
             return true;
         }
 
-        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
-
-        private int ElapsedTicks => _timing.TotalTicks - _attackState.ActionRemainingTicks;
-
         /// <summary>Called by the ability before <see cref="BaseProcessorsBasedMonoBehaviourState{T,P}.Init"/>.</summary>
         public void ApplyAttackProfile(CombatActionProfileConfig profile)
         {
             _actionProfile = profile;
         }
 
-        [Inject]
-        private void Construct(
-            IEnemyDashStateMutator dashStateMutator,
-            IEnemyAttackStateMutator attackState,
-            ICombatActionMutator combatAction,
-            IMovementBodyVelocityMutator body)
+        public override void Enter()
         {
-            _attackState = attackState ?? throw new ArgumentNullException(nameof(attackState));
-            _combatAction = combatAction ?? throw new ArgumentNullException(nameof(combatAction));
-            _body = body ?? throw new ArgumentNullException(nameof(body));
-            _dashStateMutator = dashStateMutator ??
-                throw new ArgumentNullException(nameof(dashStateMutator));
+            // The body still moves in the transition tick, which already belongs to Preparation.
+            _body.Velocity = Vector2.zero;
         }
-
-        public override void Enter() { }
 
         public override EnemyEntityState Tick(EnemyEntityPayload payload)
         {

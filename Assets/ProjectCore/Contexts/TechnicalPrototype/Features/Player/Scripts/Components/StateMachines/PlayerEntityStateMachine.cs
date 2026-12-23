@@ -34,12 +34,31 @@ namespace ProjectCore.TechnicalPrototype
         private IStateDataMutator<PlayerEntityState> _stateData;
         private IPlayerAttackSelectionMutator _selection;
 
+        [Inject]
+        private void Construct(
+            IPlayerInputAccessor input,
+            IStateDataMutator<PlayerEntityState> stateData,
+            ICombatHealthAccessor health,
+            ICombatHitReactionAccessor hitReaction,
+            IPlayerAttackSelectionMutator selection)
+        {
+            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
+            _selection = selection ?? throw new ArgumentNullException(nameof(selection));
+            _health = health ?? throw new ArgumentNullException(nameof(health));
+            _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
+            _input = input ?? throw new ArgumentNullException(nameof(input));
+        }
+
         public ActionPhase CurrentActionPhase => _stateData.CurrentState switch
         {
             PlayerEntityState.Dodge => _dodgeState.Phase,
             PlayerEntityState.Attack => _attackState.Phase,
             _ => ActionPhase.None,
         };
+
+        public string SelectedAttackLabel => _attackState.GetLabel(_selection.SelectedAttackIndex);
+
+        protected override PlayerEntityState InitialState => PlayerEntityState.Idle;
 
         public bool TryGetActiveAttack(out CombatActionProfileConfig profile)
         {
@@ -60,25 +79,6 @@ namespace ProjectCore.TechnicalPrototype
             endTick = 0;
             return false;
         }
-
-        [Inject]
-        private void Construct(
-            IPlayerInputAccessor input,
-            IStateDataMutator<PlayerEntityState> stateData,
-            ICombatHealthAccessor health,
-            ICombatHitReactionAccessor hitReaction,
-            IPlayerAttackSelectionMutator selection)
-        {
-            _hitReaction = hitReaction ?? throw new ArgumentNullException(nameof(hitReaction));
-            _selection = selection ?? throw new ArgumentNullException(nameof(selection));
-            _health = health ?? throw new ArgumentNullException(nameof(health));
-            _stateData = stateData ?? throw new ArgumentNullException(nameof(stateData));
-            _input = input ?? throw new ArgumentNullException(nameof(input));
-        }
-
-        public string SelectedAttackLabel => _attackState.GetLabel(_selection.SelectedAttackIndex);
-
-        protected override PlayerEntityState InitialState => PlayerEntityState.Idle;
 
         public override Dictionary<
             PlayerEntityState,

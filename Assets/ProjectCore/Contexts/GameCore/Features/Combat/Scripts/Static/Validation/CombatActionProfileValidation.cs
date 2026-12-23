@@ -8,11 +8,10 @@ namespace ProjectCore.GameCore
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (config.ActionId == 0)
-                throw new ArgumentException(
-                    $"Action profile '{config.name}' must have a nonzero gameplay ID.", nameof(config));
+                throw new ArgumentException(CombatActionProfileErrors.ZeroActionId(config.name), nameof(config));
 
             if (config.Damage < 1 || config.Damage > byte.MaxValue)
-                throw new ArgumentException($"Action profile '{config.name}' damage must be within 1..255.", nameof(config));
+                throw new ArgumentException(CombatActionProfileErrors.DamageOutOfRange(config.name), nameof(config));
             CombatShapeValidation.ValidateSettings(config.Hitbox);
 
             return ActionTimingValidation.Compile(config.PreparationSeconds, config.ActiveSeconds,

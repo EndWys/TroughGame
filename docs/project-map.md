@@ -59,6 +59,7 @@ ProjectContextInstaller registers persistent features
 Tests use existing `Template/Tests/Editor/ProjectCore.Tests.Editor.asmdef` and
 `Template/Tests/Play/ProjectCore.Tests.Play.asmdef`. GameCore and
 TechnicalPrototype Editor tests reference the Editor assembly through `.asmref`.
+TechnicalPrototype Play tests reference the Play assembly the same way.
 Place new fixtures in the owning context's `Tests/Editor` or `Tests/Play`;
 do not introduce an assembly definition. Startup tests use Preloader.
 

@@ -5,14 +5,14 @@ using System.Linq;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
+using ProjectCore.Template;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     public sealed class EnemyAttackPlayModeTests
     {
@@ -275,6 +275,7 @@ namespace ProjectCore.Template
             EnemyEntityState previous = enemy.CurrentEntityState;
             var healthChanges = new List<int>();
             int lastHealth = player.Health;
+            Vector3 beforeDash = enemy.transform.position;
 
             yield return RunTickSequence(() =>
             {
@@ -284,6 +285,11 @@ namespace ProjectCore.Template
                 {
                     healthChanges.Add(lastHealth - player.Health);
                     lastHealth = player.Health;
+                }
+
+                if (current != EnemyEntityState.Dash && ticks.Count == 0)
+                {
+                    beforeDash = enemy.transform.position;
                 }
 
                 if (current == EnemyEntityState.Dash)
@@ -307,6 +313,8 @@ namespace ProjectCore.Template
             }, () => leftDash, timeoutSeconds: 25f);
 
             Assert.That(ticks.Count, Is.EqualTo(DashAttackTotalTicks));
+            // The transition tick already belongs to Preparation, so the approach speed must not move the body.
+            Assert.That(Vector3.Distance(beforeDash, ticks[0].Root), Is.LessThan(1e-3f));
             Assert.That(ticks.All(tick => tick.ActionId == DashAttackActionId), Is.True);
 
             int[] hitboxIndexes = Enumerable.Range(0, ticks.Count).Where(i => ticks[i].HasHitbox).ToArray();

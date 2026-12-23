@@ -15,22 +15,25 @@ namespace ProjectCore.TechnicalPrototype
         private IInputBufferController _inputBufferController;
         private IEntityStateTimerMutator _entityStateTimerMutator;
         private ICombatInvulnerabilityMutator _invulnerability;
+        private IMovementBodyVelocityMutator _body;
         private ActionTimingData _timing;
-
-        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
-
-        private int ElapsedTicks => _timing.TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;
 
         [Inject]
         private void Construct(
             IInputBufferController inputBufferController,
             IEntityStateTimerMutator entityStateTimerMutator,
-            ICombatInvulnerabilityMutator invulnerability)
+            ICombatInvulnerabilityMutator invulnerability,
+            IMovementBodyVelocityMutator body)
         {
+            _body = body ?? throw new ArgumentNullException(nameof(body));
             _invulnerability = invulnerability;
             _inputBufferController = inputBufferController;
             _entityStateTimerMutator = entityStateTimerMutator;
         }
+
+        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+
+        private int ElapsedTicks => _timing.TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;
 
         public override void Enter()
         {
@@ -47,6 +50,8 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Dodge state entered without a pending Dodge command.");
             }
 
+            // The body still moves in the transition tick, which already belongs to Preparation.
+            _body.Velocity = Vector2.zero;
             _entityStateTimerMutator.StartStateTimerTicks(_timing.TotalTicks);
             // The whole window is scheduled up front, so it does not depend on the entity tick order.
             _invulnerability.StartInvulnerability(_timing.PreparationTicks, _timing.ActiveTicks);

@@ -22,7 +22,22 @@ namespace ProjectCore.TechnicalPrototype
         private CombatActionProfileConfig _actionProfile;
         private ActionTimingData _timing;
 
+        [Inject]
+        private void Construct(
+            IEnemyAttackStateMutator attackState,
+            ICombatActionMutator combatAction,
+            IMovementBodyVelocityMutator body)
+        {
+            _attackState = attackState ?? throw new ArgumentNullException(nameof(attackState));
+            _combatAction = combatAction ?? throw new ArgumentNullException(nameof(combatAction));
+            _body = body ?? throw new ArgumentNullException(nameof(body));
+        }
+
         public CombatActionProfileConfig ActionProfile => _actionProfile;
+
+        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+
+        private int ElapsedTicks => _timing.TotalTicks - _attackState.ActionRemainingTicks;
 
         public bool TryGetRunningTimeline(out ActionTimingData timing, out int endTick)
         {
@@ -38,25 +53,10 @@ namespace ProjectCore.TechnicalPrototype
             return true;
         }
 
-        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
-
-        private int ElapsedTicks => _timing.TotalTicks - _attackState.ActionRemainingTicks;
-
         /// <summary>Called by the ability before <see cref="BaseProcessorsBasedMonoBehaviourState{T,P}.Init"/>.</summary>
         public void ApplyAttackProfile(CombatActionProfileConfig profile)
         {
             _actionProfile = profile;
-        }
-
-        [Inject]
-        private void Construct(
-            IEnemyAttackStateMutator attackState,
-            ICombatActionMutator combatAction,
-            IMovementBodyVelocityMutator body)
-        {
-            _attackState = attackState ?? throw new ArgumentNullException(nameof(attackState));
-            _combatAction = combatAction ?? throw new ArgumentNullException(nameof(combatAction));
-            _body = body ?? throw new ArgumentNullException(nameof(body));
         }
 
         public override void Enter()

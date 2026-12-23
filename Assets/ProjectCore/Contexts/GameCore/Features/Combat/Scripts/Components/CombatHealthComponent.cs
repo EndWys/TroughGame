@@ -13,9 +13,6 @@ namespace ProjectCore.GameCore
         private ICombatInvulnerabilityAccessor _invulnerability;
         private ICombatHitReaction _hitReaction;
 
-        /// <summary>Death duration in simulation ticks, compiled on every peer; the despawn timer and the death clip use it.</summary>
-        public int DeathTicks { get; private set; }
-
         [Inject]
         private void Construct(
             ICombatHealthMutator health,
@@ -26,6 +23,9 @@ namespace ProjectCore.GameCore
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _invulnerability = invulnerability;
         }
+
+        /// <summary>Death duration in simulation ticks, compiled on every peer; the despawn timer and the death clip use it.</summary>
+        public int DeathTicks { get; private set; }
 
         public CombatTeam Team => _config.Team;
 

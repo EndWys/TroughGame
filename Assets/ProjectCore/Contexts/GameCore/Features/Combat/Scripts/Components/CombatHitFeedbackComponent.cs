@@ -26,6 +26,12 @@ namespace ProjectCore.GameCore
         private float _shakeElapsed;
         private float _hitstopElapsed;
 
+        [Inject]
+        private void Construct(ICombatHitReactionAccessor reaction)
+        {
+            _reaction = reaction ?? throw new ArgumentNullException(nameof(reaction));
+        }
+
         public float FlashAmount { get; private set; }
 
         public Vector2 ShakeOffset { get; private set; }
@@ -35,12 +41,6 @@ namespace ProjectCore.GameCore
         public int ReceivedFeedbackCount { get; private set; }
 
         public int HitstopFeedbackCount { get; private set; }
-
-        [Inject]
-        private void Construct(ICombatHitReactionAccessor reaction)
-        {
-            _reaction = reaction ?? throw new ArgumentNullException(nameof(reaction));
-        }
 
         protected override void OnInitialize()
         {

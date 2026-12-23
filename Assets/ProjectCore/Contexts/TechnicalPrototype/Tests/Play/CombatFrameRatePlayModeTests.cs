@@ -2,12 +2,11 @@ using System;
 using System.Collections;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     public sealed class CombatFrameRatePlayModeTests : BaseCombatSoloPlayModeTests
     {

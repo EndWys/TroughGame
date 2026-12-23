@@ -28,18 +28,18 @@ namespace ProjectCore.TechnicalPrototype
         private Vector2 _anchor;
         private bool _hasAnchor;
 
-        public EnemyEntityState CurrentState { get; private set; }
-
-        public Vector2 FacingDirection { get; private set; } = DefaultFacing;
-
-        public float ClipTime { get; private set; }
-
         [Inject]
         private void Construct(IStateDataAccessor<EnemyEntityState> state, ICombatActionAccessor action)
         {
             _state = state ?? throw new ArgumentNullException(nameof(state));
             _action = action ?? throw new ArgumentNullException(nameof(action));
         }
+
+        public EnemyEntityState CurrentState { get; private set; }
+
+        public Vector2 FacingDirection { get; private set; } = DefaultFacing;
+
+        public float ClipTime { get; private set; }
 
         protected override void OnInitialize()
         {

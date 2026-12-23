@@ -401,6 +401,17 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void DodgeEnterStopsTheBodyBeforePreparation()
+        {
+            _dodge.Init();
+            _body.Velocity = Vector2.one;
+
+            _dodge.Enter();
+
+            Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
         public void InvalidDodgeConfigThrowsWithConfigNameOnInit()
         {
             SetField(_dodgeConfig, "_durationSeconds", 0f);

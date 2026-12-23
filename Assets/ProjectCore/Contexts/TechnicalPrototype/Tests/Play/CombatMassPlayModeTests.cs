@@ -5,12 +5,12 @@ using System.Linq;
 using System.Threading;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
+using ProjectCore.Template;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.TestTools;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     public sealed class CombatMassPlayModeTests : BaseCombatSoloPlayModeTests
     {

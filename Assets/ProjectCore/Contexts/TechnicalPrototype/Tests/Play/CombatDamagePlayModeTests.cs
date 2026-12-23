@@ -6,14 +6,14 @@ using System.Reflection;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
+using ProjectCore.Template;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     public sealed class CombatDamagePlayModeTests
     {

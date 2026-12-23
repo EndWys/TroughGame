@@ -22,6 +22,19 @@ namespace ProjectCore.GameCore
         private ICombatHitReactionAccessor _reactionState;
         private CombatAnimationFrameData _shown;
 
+        [Inject]
+        private void Construct(
+            ICombatActionTimelineAccessor timeline,
+            ICombatActionAccessor action,
+            ICombatHealthAccessor healthState,
+            ICombatHitReactionAccessor reactionState)
+        {
+            _timeline = timeline ?? throw new ArgumentNullException(nameof(timeline));
+            _action = action ?? throw new ArgumentNullException(nameof(action));
+            _healthState = healthState ?? throw new ArgumentNullException(nameof(healthState));
+            _reactionState = reactionState ?? throw new ArgumentNullException(nameof(reactionState));
+        }
+
         public float RenderTick { get; private set; }
 
         public float ActionTime => _shown.ActionTime;
@@ -35,19 +48,6 @@ namespace ProjectCore.GameCore
         public float DeathTime { get; private set; }
 
         public bool IsHeldByHitstop => _shown.IsHeldByHitstop;
-
-        [Inject]
-        private void Construct(
-            ICombatActionTimelineAccessor timeline,
-            ICombatActionAccessor action,
-            ICombatHealthAccessor healthState,
-            ICombatHitReactionAccessor reactionState)
-        {
-            _timeline = timeline ?? throw new ArgumentNullException(nameof(timeline));
-            _action = action ?? throw new ArgumentNullException(nameof(action));
-            _healthState = healthState ?? throw new ArgumentNullException(nameof(healthState));
-            _reactionState = reactionState ?? throw new ArgumentNullException(nameof(reactionState));
-        }
 
         protected override void OnInitialize()
         {

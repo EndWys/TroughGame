@@ -6,14 +6,14 @@ using System.Reflection;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
-using ProjectCore.TechnicalPrototype;
+using ProjectCore.Template;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
 
-namespace ProjectCore.Template
+namespace ProjectCore.TechnicalPrototype
 {
     public sealed class PlayerEntityStatePlayModeTests
     {
@@ -76,6 +76,9 @@ namespace ProjectCore.Template
             bool lockedDuringDodge = true;
             Vector3 dodgeStart = default;
             Vector3 dodgeEnd = default;
+            Vector3 beforeDodge = default;
+            const int walkTicks = 10;
+            int walked = 0;
             var states = new List<PlayerEntityState>();
 
             yield return RunTickSequence(() =>
@@ -88,7 +91,8 @@ namespace ProjectCore.Template
                 switch (step)
                 {
                     case 0:
-                        if (player.CurrentState != PlayerEntityState.Locomotion)
+                        // The Dodge must interrupt a real walk, not its first tick.
+                        if (player.CurrentState != PlayerEntityState.Locomotion || ++walked < walkTicks)
                         {
                             break;
                         }
@@ -120,8 +124,15 @@ namespace ProjectCore.Template
                         step = 3;
                         break;
                 }
+
+                if (step < 2)
+                {
+                    beforeDodge = player.transform.position;
+                }
             }, () => step == 3);
 
+            // The transition tick already belongs to Preparation, so the walk speed must not move the body.
+            Assert.That(Vector3.Distance(beforeDodge, dodgeStart), Is.LessThan(1e-3f));
             Assert.That(states.Contains(PlayerEntityState.Locomotion), Is.True);
             int dodgeIndex = states.IndexOf(PlayerEntityState.Dodge);
             Assert.That(dodgeIndex, Is.GreaterThan(0));

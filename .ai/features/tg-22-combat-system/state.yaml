@@ -13,7 +13,7 @@ git:
   branch: feature/tg-27-combat-system # папка фичи и ID остаются tg-22-combat-system
   base: d04b32aa9edeffdec84f85d392535d6f50c0224c # origin/main; tg-22 влита merge-коммитом 40bf132
   pr: https://github.com/EndWys/TroughGame/pull/23
-  pr_review: 'unity-pr-reviewer 23.12.2026 на b610f60: открытых P0-P2 нет, 5 замечаний P3: PR-23-REV-001 скорость не обнуляется при входе в Dodge и рывок (один тик сдвига), 002 папки ActionTiming*, 003 тексты ошибок в *Validation, 004 порядок членов, 005 PlayMode-тесты боя в Template. CI checks passed. Решение по замечаниям за разработчиком'
+  pr_review: 'unity-pr-reviewer 23.12.2026 на b610f60: открытых P0-P2 нет, 5 замечаний P3: PR-23-REV-001 скорость не обнуляется при входе в Dodge и рывок (один тик сдвига), 002 папки ActionTiming*, 003 тексты ошибок в *Validation, 004 порядок членов, 005 PlayMode-тесты боя в Template. CI checks passed. Разработчик 23.12.2026: «Исправить REV-001», затем «мелкие правки по кодстайлу PR-23-REV-002 и дальше тоже стоит исправить». Повторная проверка: 001, 003, 004, 005 закрыты, 002 отозвано (CONTEXT002 запрещает Static в Scripts контекста), новых находок нет. EditMode 859/859; PlayMode 315/317: сторонний Zenject TestScene и плавающий SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown (в тесте враг не начал рывок; такой же провал был 22.12 до правок, в отдельных прогонах 3/3 passed, причина не выяснена); Strict 0 errors'
 rework:
   round: 0
 
@@ -404,4 +404,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Решить по P3 замечаниям PR 23 (что исправить до merge) и выполнить merge. Затем отдельный вопрос о notion_finalization.'
+  description: 'Выполнить merge PR 23. Затем отдельный вопрос о notion_finalization.'

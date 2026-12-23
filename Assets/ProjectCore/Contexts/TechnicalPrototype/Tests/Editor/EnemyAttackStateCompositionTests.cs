@@ -352,6 +352,17 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void DashEnterStopsTheBodyBeforePreparation()
+        {
+            InitStates();
+            _body.Velocity = Vector2.one;
+
+            _dashState.Enter();
+
+            Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
         public void DashExitEndsDashActionAndTimeline()
         {
             InitStates();
