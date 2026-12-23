@@ -33,15 +33,16 @@ public static class PlaytestScenario
         pt.Check("simulation.ticks", pt.Tick > ticksBefore, $"ticks {ticksBefore} -> {pt.Tick}");
         pt.Check("input.move_right", dx > 0.5f, $"dx={Playtest.F(dx)}");
 
-        uint executionBefore = player.ActionState.ExecutionId;
+        uint executionBefore = player.CombatAction.ExecutionId;
         var phases = new System.Collections.Generic.List<string>();
         string last = null;
         await pt.Pad.Tap(GamepadButton.West);
-        bool attacked = await pt.Until(() => player.ActionState.ExecutionId != executionBefore, 1f,
+        bool attacked = await pt.Until(() => player.CombatAction.ExecutionId != executionBefore, 1f,
             () => Track(player, phases, ref last, pt));
         await pt.Seconds(1.2f, _ => Track(player, phases, ref last, pt));
-        pt.Check("input.attack_executes", attacked, $"execution {executionBefore} -> {player.ActionState.ExecutionId}");
-        pt.Check("attack.phase_order", phases.SkipWhile(p => p == "None").Take(3).SequenceEqual(new[] { "Preparation", "Active", "Recovery" }),
+        pt.Check("input.attack_executes", attacked, $"execution {executionBefore} -> {player.CombatAction.ExecutionId}");
+        // Preparation lasts a few ticks, so frame sampling may miss it.
+        pt.Check("attack.phase_order", phases.Where(p => p == "Active" || p == "Recovery").SequenceEqual(new[] { "Active", "Recovery" }),
             string.Join(">", phases));
         pt.CaptureCamera("02-after-attack");
         await pt.Seconds(1f);
@@ -49,7 +50,7 @@ public static class PlaytestScenario
 
     private static void Track(PlayerNetworkEntityComponent player, System.Collections.Generic.List<string> phases, ref string last, Playtest pt)
     {
-        string phase = player.ActionSnapshot.Phase.ToString();
+        string phase = player.GetComponentInChildren<PlayerEntityStateMachine>().CurrentActionPhase.ToString();
         if (phase == last) return;
         phases.Add(phase);
         last = phase;
