@@ -529,6 +529,16 @@ namespace ProjectCore.TechnicalPrototype
                 {
                     Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Hitstun));
                     Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 20)), Is.True);
+                    Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 3)), Is.True);
+                    Assert.That(enemy.CombatHitReaction.ReceivedHitstopTicks, Is.EqualTo(20),
+                        "A weaker hit of the same tick does not replace the longer hitstop.");
+                }
+
+                if (dt == 34)
+                {
+                    Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 0)), Is.True);
+                    Assert.That(enemy.CombatHitReaction.ReceivedHitstopTicks, Is.EqualTo(0),
+                        "A hit of a later tick brings its own hitstop.");
                 }
             }, () =>
             {

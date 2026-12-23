@@ -29,7 +29,12 @@ namespace ProjectCore.GameCore
             CombatHitReactionStateModel state = _state.CombatHitReaction;
 
             state.ReceivedHitId++;
-            state.ReceivedHitstopTicks = impact.HitstopTicks;
+            // Of several hits in one tick the longest hitstop counts, whatever their order.
+            int tick = runner.Tick;
+            state.ReceivedHitstopTicks = state.ReceivedHitTick == tick
+                ? Math.Max(state.ReceivedHitstopTicks, impact.HitstopTicks)
+                : impact.HitstopTicks;
+            state.ReceivedHitTick = tick;
             bool protectionOver = !state.ProtectionTimer.IsRunning || state.ProtectionTimer.Expired(runner);
             if (!isLethal && protectionOver)
             {
