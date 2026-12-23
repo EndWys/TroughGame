@@ -12,6 +12,8 @@ checkpoints:
 git:
   branch: feature/tg-27-combat-system # папка фичи и ID остаются tg-22-combat-system
   base: d04b32aa9edeffdec84f85d392535d6f50c0224c # origin/main; tg-22 влита merge-коммитом 40bf132
+  pr: https://github.com/EndWys/TroughGame/pull/23
+  pr_review: 'unity-pr-reviewer 23.12.2026 на b610f60: открытых P0-P2 нет, 5 замечаний P3: PR-23-REV-001 скорость не обнуляется при входе в Dodge и рывок (один тик сдвига), 002 папки ActionTiming*, 003 тексты ошибок в *Validation, 004 порядок членов, 005 PlayMode-тесты боя в Template. CI checks passed. Решение по замечаниям за разработчиком'
 rework:
   round: 0
 
@@ -401,6 +403,5 @@ milestones:
     models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 20, playtest_reruns: 9}
 
 next_action:
-  owner: agent
-  description: 'git-flow publish: push, PR в main, unity-pr-review, запись PR. Затем отдельный вопрос о notion_finalization.'
-  authorization: 'Разработчик 23.12.2026: «Отложить, публикуем».'
+  owner: developer
+  description: 'Решить по P3 замечаниям PR 23 (что исправить до merge) и выполнить merge. Затем отдельный вопрос о notion_finalization.'
