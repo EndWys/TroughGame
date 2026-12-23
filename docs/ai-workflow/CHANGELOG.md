@@ -8,7 +8,8 @@
   `state-closed.yaml` before the next milestone starts. The validator and `state-check` check both files as one record
   and warn when a finished milestone was not moved. Existing completed features are not migrated.
 - Reason: the hand-filled cost values of the combat feature could not be compared; its `state.yaml` grew to 81 KB and
-  was re-read after each compaction. On a copy of it the move leaves 22 KB.
+  was re-read after each compaction. On a copy of it the moves leave 36 KB: the
+  last milestone stays in `state.yaml`.
 
 ## Fewer False Stops: XL, Line Endings, agent-guard — 2026-12-23
 
@@ -20,7 +21,8 @@
 - The playtest driver ignores a tracked file whose line endings alone changed (`project_check.line_ending_only`) and
   names the changed files in `project_changed`. A content change still stops.
 - `agent-guard` follows `cd`, expands temp variables and variables set in the same command, skips here-document bodies
-  and allows `gh run view|list`. Role limits are unchanged.
+  and allows `gh run view|list`. A `cd` or variable that ended or may not have happened does not count.
+- The smoke scenario compiles again after the combat member renames.
 - Reason: the developer cancelled the XL stops in the combat feature; the old delegation and PlayMode rules did not
   match practice; one milestone stopped on a line-ending rewrite; the guard refused commands that wrote only to temp.
 

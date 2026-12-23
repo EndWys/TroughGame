@@ -164,6 +164,9 @@ exit $exitCode
     [IO.File]::WriteAllText((Join-Path $projectRoot '.gitattributes'), "* text=auto`n")
     [IO.File]::WriteAllText($settingsFile, "a: 1`r`nb: 2`r`n")
     [IO.File]::WriteAllText($codeFile, "one`r`n")
+    # a Cyrillic name and a name that is also a git pattern (this script stays ASCII)
+    $specialFiles = @((-join [char[]](0x0444, 0x0430, 0x0439, 0x043B)), 'List[1]') | ForEach-Object { Join-Path $projectRoot "Assets/$_.asset" }
+    foreach ($file in $specialFiles) { [IO.File]::WriteAllText($file, "a: 1`r`n") }
     Invoke-SnapshotGit add .
     Invoke-SnapshotGit commit -m one
     $before = Get-ProjectSnapshot
@@ -173,6 +176,13 @@ exit $exitCode
     [IO.File]::WriteAllText($settingsFile, "a: 1`nb: 3`n")
     $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
     Assert-True (-not $check.unchanged -and (Get-ProjectChangeText -Check $check -During 'playtest') -match 'Panel Settings\.asset') "Content change with new line endings missed: $($check | ConvertTo-Json)"
+    foreach ($file in $specialFiles) { [IO.File]::WriteAllText($file, "a: 1`n") }
+    $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
+    Assert-True (@($check.line_ending_only).Count -eq 2 -and @($check.changed_files).Count -eq 1) "Line-ending rewrite of special names not recognized: $($check | ConvertTo-Json)"
+    foreach ($file in $specialFiles) { [IO.File]::WriteAllText($file, "a: 2`n") }
+    $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
+    Assert-True (@($check.line_ending_only).Count -eq 0 -and @($check.changed_files).Count -eq 3) "Content change of special names missed: $($check | ConvertTo-Json)"
+    foreach ($file in $specialFiles) { [IO.File]::WriteAllText($file, "a: 1`r`n") }
     $check = Get-ProjectCheck -Before (Get-ProjectSnapshot) -After $before
     Assert-True (-not $check.unchanged) 'A reverted change was missed'
     [IO.File]::WriteAllText($settingsFile, "a: 1`r`nb: 2`r`n")

@@ -342,17 +342,22 @@ function Get-StartSceneProblem {
 # content change: it is listed separately and does not count as a project change.
 function Get-ProjectSnapshot {
     $ErrorActionPreference = 'Continue' # git warnings on stderr are not failures
-    $git = @('-c', "safe.directory=$($projectRoot -replace '\\','/')", '-c', 'core.quotepath=off', '-c', 'core.safecrlf=false', '-C', $projectRoot)
+    $git = @('-c', "safe.directory=$($projectRoot -replace '\\','/')", '-c', 'core.quotepath=off', '-c', 'core.safecrlf=false', '-C', $projectRoot, '--literal-pathspecs')
+    # git prints file names in UTF-8; the console code page would garble other letters than Latin ones
+    $encoding = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
     $lines = @()
     $lineEndingOnly = @()
     foreach ($line in @(& git @git status --porcelain --untracked-files=all --ignored -- Assets ProjectSettings Packages 2>$null)) {
         if ($line -match '^ M "?(.+?)"?$') {
             $path = $Matches[1]
             & git @git diff --quiet --ignore-cr-at-eol -- $path 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { $lineEndingOnly += $path; continue }
+            # a name git does not find also gives exit code 0, so the file must exist
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $projectRoot $path))) { $lineEndingOnly += $path; continue }
         }
         $lines += $line
     }
+    try { [Console]::OutputEncoding = $encoding } catch { }
     return [pscustomobject]@{ Lines = $lines; LineEndingOnly = $lineEndingOnly }
 }
 

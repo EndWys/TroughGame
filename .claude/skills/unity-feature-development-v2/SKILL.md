@@ -192,8 +192,10 @@ and when needed `state-closed.yaml`, `decisions.md`, `process-history.md` and
   the finished milestone's checks, findings and case results, deferred `P3` included, to
   `state-closed.yaml`; statuses, commits, open findings and `pending_developer` cases
   stay. Do not read `state-closed.yaml` on resume; read it for the coverage check, the
-  list of deferred findings or a returned case. A new result of a closed case or finding
-  goes to `state.yaml` under the same ID and replaces the closed one.
+  list of deferred findings, the retrospective and a returned case or milestone. When a
+  closed milestone is reopened, number new findings after its highest closed ID. A new
+  result of a closed case or finding goes to `state.yaml` as the full entry under the
+  same ID and replaces the closed one.
 - **Decisions:** `decisions.md` from the [decision template](templates/decisions.md),
   only for a significant accepted product or design decision.
 - **Process history:** `process-history.md` from the

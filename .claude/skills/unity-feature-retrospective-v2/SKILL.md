@@ -13,8 +13,8 @@ including `process-history.md`.
 ## Inputs
 
 `.ai/features/<feature>/process-history.md` (primary source, written by the
-coordinator), `run-card.md` when present (costs, repeated stages, what review and agent playtest
-caught), the compact workflow outcomes, explicit developer feedback and the
+coordinator), `state.yaml` and, when present, `state-closed.yaml` (what review and agent
+playtest caught, repeated stages) and `run-card.md`, explicit developer feedback and the
 sources the history references. The subject is the process, not the game code.
 
 ## Task

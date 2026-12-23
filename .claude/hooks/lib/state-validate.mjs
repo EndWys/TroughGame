@@ -425,7 +425,7 @@ export function validateState(s, { folder, own = s } = {}) {
   const workMs = GATE_STAGES.includes(s.stage) ? String(curMs) : milestoneOf(String(cur));
   if (BUILD_STAGES.includes(s.stage) || GATE_STAGES.includes(s.stage)) {
     for (const id of msIds.slice(0, Math.max(msIds.indexOf(workMs), 0))) {
-      if (movable(own, id).length) warn(`milestones.${id}: finished; move its details with node ./Tools/AI/Close-Milestone.mjs ${s.feature} ${id}`);
+      if (movable(own, id).length) warn(`milestones.${id}: finished; move its details with node ./Tools/AI/Close-Milestone.mjs ${s.feature} ${id} (it skips entries written on one line: put them in block style first)`);
     }
   }
   if (BUILD_STAGES.includes(s.stage)) needClosed(Math.max(msIds.indexOf(milestoneOf(String(cur))), 0));

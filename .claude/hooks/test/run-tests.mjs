@@ -209,6 +209,24 @@ const cases = [
   ['agent-guard', 'allow', sh('mkdir -p .ai/features/f/playtest', as('unity-playtester'))],
   // agent-guard: the role limits stay
   ['agent-guard', 'deny', sh('mkdir -p .ai/features/f/other', as('unity-playtester'))],
+  // a `cd` or variable that no longer applies, or may not have happened
+  ...[
+    '(cd /tmp && ls); rm -rf Assets/Code', '(cd /tmp && ls) && rm Assets/x', '(cd /tmp && ls) > notes.txt', 'cd /tmp && ls; cd - && rm Assets/x',
+    'pushd /tmp; popd; rm Assets/x', 'cd /tmp; cd; rm Assets/x', 'cd /tmp | cat; rm Assets/x', 'cd /tmp & rm Assets/x', 'cd /tmp && ls & rm Assets/x',
+    'cd /tmp/missing-dir || true; rm Assets/x', 'cd /tmp/missing-dir; rm Assets/x', 'cd /tmp && ls || rm Assets/x', 'false && cd /tmp; rm Assets/x',
+    'if false; then cd /tmp; fi; rm Assets/x', 'if false; then cd /tmp; else echo x > notes.txt; fi', 'x=$(cd /tmp; ls); rm Assets/x', 'f() { cd /tmp; }; rm Assets/x',
+    'S=/tmp; S=$(git rev-parse --show-toplevel); echo x > $S/n.txt', 'S=Assets; false && S=/tmp; echo x > $S/n.txt', 'S=/tmp; unset S; echo x > $S/n.txt',
+    'S=/tmp; declare S=Assets; echo x > $S/n.txt', 'git ls-files | while read S; do echo x > $S; done', 'ls > >(tee notes.txt)', '(rm Assets/x)',
+    ". /dev/stdin <<'EOF'\nrm Assets/x\nEOF",
+  ].map((c) => ['agent-guard', 'deny', sh(c, as('unity-code-reviewer'))]),
+  ['agent-guard', 'deny', sh('cd $env:TEMP; Pop-Location; Remove-Item Assets/x', as('unity-code-reviewer'), 'PowerShell')],
+  ['agent-guard', 'deny', sh('(cd .ai/features/f/playtest && ls); echo x > notes.txt', as('unity-playtester'))],
+  ['agent-guard', 'deny', sh('(cd /tmp && ls); echo x > .ai/features/f/state.yaml', as('unity-implementer'))],
+  ...[
+    'cd /tmp; echo x > a.txt', 'cd /tmp || exit 1; echo x > a.txt', 'mkdir -p /tmp/new-dir && cd /tmp/new-dir; echo x > a.txt', '(cd /tmp && echo x > a.txt)',
+    'cd /tmp && git diff > a.txt && rm a.txt', 'S=/tmp; for f in a b; do echo $f > $S/$f.txt; done > /dev/null', 'cd /tmp\nn=$(ls | wc -l); echo $n > a.txt',
+    'if [ -d /tmp/x ]; then S=/tmp/x; echo x > $S/a.txt; fi', 'awk "{ if (a > 3) print }" x.txt; cat a.txt &&\n cat b.txt > /tmp/c.txt',
+  ].map((c) => ['agent-guard', 'allow', sh(c, as('unity-code-reviewer'))]),
   ['agent-guard', 'deny', sh('gh run rerun 475', as('unity-pr-reviewer'))],
   ['agent-guard', 'deny', sh('gh run cancel 475', as('unity-pr-reviewer'))],
   ['agent-guard', 'deny', sh('S=Assets; git diff > $S/x.txt', as('unity-code-reviewer'))],
