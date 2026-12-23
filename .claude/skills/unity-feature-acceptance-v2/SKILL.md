@@ -57,14 +57,13 @@ If Notion cannot be read, report the recheck as `unavailable` and continue.
    required work separated from deferred items. *(S)*
 4. **Developer decision:** accept the whole feature or name behavior to correct; with
    gaps, ask only for the missing result or scope decision. In the same message ask
-   whether to publish the branch (push, PR into `main`, PR review) and, only when a run
-   card is due and the app usage tool is missing, for the current `/usage` values. *(S)*
+   whether to publish the branch (push, PR into `main`, PR review). *(S)*
 
 ## Independent Coverage and Modes
 
 For classes M, L and XL the coordinator may dispatch the read-only `unity-acceptance`
-subagent with this skill's path, `requirements.md`, `feature-plan.md` and the state
-file; it returns the coverage table built from recorded facts only. Class S skips the
+subagent with this skill's path, `requirements.md`, `feature-plan.md`, `state.yaml` and,
+when present, `state-closed.yaml`; it returns the coverage table built from recorded facts only. Class S skips the
 subagent. Manual S: the verification response of the single milestone also carries the
 final developer playtest and the coverage table; one developer answer records
 verification, the developer cases and acceptance. Automatic S: a short coverage table

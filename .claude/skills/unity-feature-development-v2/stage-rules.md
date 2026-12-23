@@ -12,7 +12,7 @@ rules (Git, push/PR, Notion, Editor, checks) stay in `AGENTS.md`.
   ID with the developer before choosing a destination.
 - Missing accepted input or an unresolved material choice: report the exact gap and
   return `blocked`; do not guess, choose another task or rewrite an earlier document.
-- The coordinator alone writes `state.yaml`, `decisions.md` and `process-history.md`,
+- The coordinator alone writes `state.yaml`, `state-closed.yaml`, `decisions.md` and `process-history.md`,
   selects tasks and starts stages. A stage returns its result and never starts,
   prescribes or skips another stage. A change to accepted requirements, scope,
   ownership or contracts goes back to the coordinator for a developer decision.

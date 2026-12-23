@@ -74,14 +74,16 @@ denies push to `main`, branch deletion, force and `reset --hard` as a fallback f
 | `agent-guard` | keeps reviewer/acceptance read-only (Unity CLI: read-only queries only), planner in plan/architecture documents, playtester in playtest files and `Invoke-Playtest.ps1`, implementer out of commits and state, `notion-finalizer` and `notion-gd` in receipts |
 | `notion-guard` | Notion MCP: any tool for the main session and `notion-gd`; `notion-finalizer` only search, fetch, queries, page updates and async checks; `notion-requirements` search/fetch; other subagents none |
 | `stage-gate` | current feature (folder named by the branch, else the latest updated state) in Manual mode before implementation: `Assets/` edits ask first, denied under `auto`, `acceptEdits`, `dontAsk` and `bypassPermissions` |
-| `state-check` | after an edit of `.ai/features/*/state.yaml`, validates it and returns errors to the agent |
+| `state-check` | after an edit of `.ai/features/*/state.yaml` or `state-closed.yaml`, validates both together and returns errors to the agent |
 | `session-start` | branch, uncommitted paths, active feature, mode, stage, next step, invalid state; the bugfix case of the current branch |
 | `rework-reminder` | at the final developer playtest (`manual_check` in Automatic, `acceptance` in Manual), routes remarks to rework |
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
 `node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
-wall and active time for the feature's `run-card.md` (class L/XL or on developer request, written before the retrospective).
+wall and active time; `run-card.md` is written only on developer request.
+`node ./Tools/AI/Close-Milestone.mjs <feature> <MS-ID>` moves a finished milestone's details from
+`state.yaml` to `state-closed.yaml`.
 `node ./Tools/AI/Validate-WorkflowState.mjs [feature]` checks state by hand: required fields,
 enums, stage order, subtask, milestone and case evidence, review rounds and rework escalation.
 Chat answers follow the project output style `.claude/output-styles/trough-plain.md`

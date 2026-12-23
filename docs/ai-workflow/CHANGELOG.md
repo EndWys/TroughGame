@@ -1,5 +1,15 @@
 # Workflow Version History
 
+## Less Record Keeping: Run Card on Request, Closed Milestones Apart — 2026-12-23
+
+- The coordinator no longer records start and end usage, permission mode or models per milestone. `run-card.md` is
+  written only on developer request, from a shorter template; `Run-Report.mjs` gives models, time and tokens.
+- `Tools/AI/Close-Milestone.mjs` moves a finished milestone's checks, findings and case results from `state.yaml` to
+  `state-closed.yaml` before the next milestone starts. The validator and `state-check` check both files as one record
+  and warn when a finished milestone was not moved. Existing completed features are not migrated.
+- Reason: the hand-filled cost values of the combat feature could not be compared; its `state.yaml` grew to 81 KB and
+  was re-read after each compaction. On a copy of it the move leaves 22 KB.
+
 ## Fewer False Stops: XL, Line Endings, agent-guard — 2026-12-23
 
 - Automatic adds no stops for class XL: no developer playtest after each milestone and no acceptance of each milestone's

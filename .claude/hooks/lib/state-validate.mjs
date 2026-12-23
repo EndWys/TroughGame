@@ -2,6 +2,9 @@
 // Includes a small YAML-subset parser for the compact state format: block mappings and lists,
 // flow {a: b} / [a, b], quoted and plain scalars, | and > block scalars. No YAML dependency.
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 // ---------- YAML subset ----------
 
 function stripComment(line) {
@@ -196,7 +199,7 @@ const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const empty = (v) => v === null || v === undefined || String(v).trim() === '';
 
 /** Returns { errors: string[], warnings: string[], schema } for parsed state. */
-export function validateState(s, { folder } = {}) {
+export function validateState(s, { folder, own = s } = {}) {
   const errors = []; const warnings = [];
   const err = (m) => errors.push(m); const warn = (m) => warnings.push(m);
   if (!isMap(s)) return { errors: ['state is not a mapping'], warnings, schema: null };
@@ -418,6 +421,13 @@ export function validateState(s, { folder } = {}) {
       }
     }
   };
+  // details of an earlier milestone belong in state-closed.yaml once a later one is in work (`own`: state.yaml alone)
+  const workMs = GATE_STAGES.includes(s.stage) ? String(curMs) : milestoneOf(String(cur));
+  if (BUILD_STAGES.includes(s.stage) || GATE_STAGES.includes(s.stage)) {
+    for (const id of msIds.slice(0, Math.max(msIds.indexOf(workMs), 0))) {
+      if (movable(own, id).length) warn(`milestones.${id}: finished; move its details with node ./Tools/AI/Close-Milestone.mjs ${s.feature} ${id}`);
+    }
+  }
   if (BUILD_STAGES.includes(s.stage)) needClosed(Math.max(msIds.indexOf(milestoneOf(String(cur))), 0));
   if (GATE_STAGES.includes(s.stage) && !empty(curMs) && msIds.includes(String(curMs))) needClosed(msIds.indexOf(String(curMs)));
   if (stageIdx > STAGES.indexOf('verification')) needClosed(msIds.length);
@@ -453,10 +463,64 @@ export function validateState(s, { folder } = {}) {
   return { errors, warnings, schema };
 }
 
-/** Parses and validates state text. */
-export function checkStateText(text, opts) {
+// ---------- closed milestones ----------
+
+const RESULT_KEYS = ['status', 'source', 'summary', 'round'];
+const KEEP = { subtasks: ['base_commit', 'commit'], milestones: ['subtasks', 'base_commit', 'commit'] };
+const staysOpen = { findings: (f) => f?.status === 'open', cases: (c) => !['agent_passed', 'passed'].includes(c?.status) };
+
+/** Paths (key arrays) of a milestone's and its subtasks' details that belong in state-closed.yaml. */
+export function movable(s, ms) {
+  const out = [];
+  const entry = (group, id) => {
+    const e = s?.[group]?.[id];
+    if (!isMap(e)) return;
+    for (const [k, v] of Object.entries(e)) {
+      if (KEEP[group].includes(k)) continue;
+      if (!SUBTASK_STAGES.includes(k)) { out.push([group, id, k]); continue; }
+      if (!isMap(v)) continue;
+      for (const [d, x] of Object.entries(v)) {
+        if (RESULT_KEYS.includes(d)) continue;
+        if (staysOpen[d] && isMap(x)) { for (const [i, item] of Object.entries(x)) if (!staysOpen[d](item)) out.push([group, id, k, d, i]); }
+        else out.push([group, id, k, d]);
+      }
+    }
+  };
+  const members = s?.milestones?.[ms]?.subtasks;
+  for (const f of Array.isArray(members) ? members : []) entry('subtasks', String(f));
+  entry('milestones', ms);
+  return out;
+}
+
+/** The full record: closed details with state.yaml on top. The same finding or case in state.yaml replaces the closed one. */
+export function mergeClosed(closed, state, key = '') {
+  if (Array.isArray(closed) && Array.isArray(state)) return [...closed, ...state];
+  if (!isMap(closed) || !isMap(state)) return state;
+  const out = { ...closed };
+  for (const [k, v] of Object.entries(state)) out[k] = k in closed && key !== 'findings' && key !== 'cases' ? mergeClosed(closed[k], v, k) : v;
+  return out;
+}
+
+/** Parses and validates state text; `closed` is the text of state-closed.yaml, when the feature has one. */
+export function checkStateText(text, { closed, ...opts } = {}) {
   let parsed;
   try { parsed = parseYaml(text); }
   catch (e) { return { errors: [`YAML: ${e.message}`], warnings: [], schema: null }; }
-  return validateState(parsed, opts);
+  if (closed === undefined || !isMap(parsed)) return validateState(parsed, opts);
+  const bad = (m) => ({ errors: [`state-closed.yaml: ${m}`], warnings: [], schema: null });
+  let old;
+  try { old = parseYaml(closed); } catch (e) { return bad(`YAML: ${e.message}`); }
+  if (String(old.feature) !== String(parsed.feature)) return bad(`feature "${old.feature}" does not match state.yaml`);
+  for (const k of Object.keys(old)) if (!['feature', 'subtasks', 'milestones'].includes(k)) return bad(`unexpected key ${k}`);
+  for (const g of ['subtasks', 'milestones']) {
+    for (const id of Object.keys(old[g] ?? {})) if (!isMap(parsed[g]?.[id])) return bad(`${g}.${id} is not in state.yaml`);
+  }
+  return validateState(mergeClosed(old, parsed), { ...opts, own: parsed });
+}
+
+/** Validates a state.yaml file together with the state-closed.yaml next to it. */
+export function checkStateFile(file) {
+  const dir = path.dirname(file); const closedFile = path.join(dir, 'state-closed.yaml');
+  const closed = fs.existsSync(closedFile) ? fs.readFileSync(closedFile, 'utf8') : undefined;
+  return checkStateText(fs.readFileSync(file, 'utf8'), { folder: path.basename(dir), closed });
 }

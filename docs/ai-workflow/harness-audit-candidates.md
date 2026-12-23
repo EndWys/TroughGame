@@ -1,7 +1,7 @@
 # Harness Audit: Removal and Simplification Candidates
 
 Audit of 2026-12-23 against [harness-audit-criteria.md](harness-audit-criteria.md).
-Applied on 2026-12-23: R1, R5, S4, S5 and S6 (see [CHANGELOG](CHANGELOG.md)); their line numbers are from before the
+Applied on 2026-12-23: R1, R2, R5, S3, S4, S5 and S6 (see [CHANGELOG](CHANGELOG.md)); their line numbers are from before the
 change. The other candidates are proposals.
 
 ## Evidence and limits
@@ -32,7 +32,7 @@ Ranked by expected benefit. Confidence is about the claim that nothing useful is
 | ID | Component | Where | Why (criterion) | What replaces it | Risk | Confidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | R1 | XL stops in Automatic: developer playtest after every milestone, acceptance of each milestone's first architecture | [coordinator](../../.claude/skills/unity-feature-development-v2/SKILL.md) lines 53-55 and 94, [verification](../../.claude/skills/unity-feature-verification-v2/SKILL.md) 55-56, [architecture](../../.claude/skills/unity-feature-architecture-v2/SKILL.md) 73-74, [README](README.md) 48-49 | A4, G2. It contradicts "no stops up to `manual_check`". The developer cancelled it on 2026-12-20 for tg-22; the rule text still holds it. | `checkpoints`, set by the developer when wanted | A wrong architecture is found later | high |
-| R2 | Cost ceremony: start and end usage, permission mode, `models` per milestone, the run card's hand-filled tables | coordinator 62-67, 177-180, 207-214; [run card template](../../.claude/skills/unity-feature-development-v2/templates/run-card.md) | B3. In tg-22 the run card holds only start values; MS-03 call counts are `unknown`. | `Run-Report.mjs` on request; it rebuilds the token tables from logs afterwards | Usage percent at start cannot be rebuilt | high |
+| R2 | Cost ceremony: start and end usage, permission mode, `models` per milestone, the run card's hand-filled tables | coordinator 62-67, 177-180, 207-214; [run card template](../../.claude/skills/unity-feature-development-v2/templates/run-card.md) | B3. The tg-22 run card was filled at the end, but its usage percentages span limit resets and show no cost, developer turns include service messages, and playtest call counts are `unknown` outside MS-04 and MS-05. | `Run-Report.mjs` on request; it rebuilds the token tables from logs afterwards | Usage percent at start cannot be rebuilt | high |
 | R3 | Retrospective as a stage with its own skill | [retrospective](../../.claude/skills/unity-feature-retrospective-v2/SKILL.md), coordinator 35-36, 101 | B3. The process fixes tg-23 to tg-28 came during the run from developer remarks; the tg-22 retrospective has not run yet. S and most M features already reduce it to one line. | At most three proposals in the final report; `process-history.md` stays | Fewer planned process reviews | medium |
 | R4 | `project-map.md` and `project-overview.md` | [map](../project-map.md), [overview](../project-overview.md) | A1, A3. They restate the code structure, are linked only from `docs/README.md`, and the map lists neither `Match` nor `NetworkSession`. | Code, `ARCHITECTURE_RULES.md`; move the startup chain there if it is missing | A reader loses a short introduction | medium |
 | R5 | Advice to switch the session from Opus to Sonnet | coordinator 68-69, README 61-62 | F1. Written before 5.6. The developer chooses the session model with `/model`. The Opus limit in `CLAUDE.md` stays. | nothing | none found | high |
@@ -76,5 +76,6 @@ Ranked by expected benefit. Confidence is about the claim that nothing useful is
 ## Order of work
 
 1. Corrections that need no comparison run: R1, R5, S4, S5, S6.
-2. One at a time, each compared on a real M or L feature: S1, S3, S2.
-3. After that: R2, R3, S7, S8, S9. R4, R6 and S10 at any time.
+2. One at a time, each compared on a real M or L feature: S1, S2. S3 and R2 change records only and were applied
+   without a comparison run.
+3. After that: R3, S7, S8, S9. R4, R6 and S10 at any time.

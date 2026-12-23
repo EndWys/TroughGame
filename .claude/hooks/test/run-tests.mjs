@@ -454,6 +454,48 @@ for (const [desc, text, want] of warnCases) {
   const { warnings } = checkStateText(text, { folder: 'demo' });
   if (!warnings.some((w) => want.test(w))) { stateFail++; console.log(`FAIL state warning (${desc}): ${warnings.join(' | ') || 'no warnings'}`); }
 }
+// state-closed.yaml: details of finished milestones, checked together with state.yaml.
+const NEXT = mod(MILESTONE,
+  ['stage: verification', 'stage: implementation'],
+  ['current_subtask: null\ncurrent_milestone: MS-01', 'current_subtask: FEAT-03\ncurrent_milestone: null'],
+  ['      status: in_progress\n      cases:\n', "      status: agent_passed\n      cases:\n        CASE-02: {owner: developer, status: pending_developer}\n"],
+  ['CASE-01: {status:', 'CASE-01: {owner: agent, status:'],
+  ['        MS-01-REV-001: {severity: P2, decision: fix, status: fixed}\n', "        MS-01-REV-001: {severity: P2, decision: fix, status: fixed}\n        MS-01-REV-002:\n          severity: P3\n          decision: defer\n          status: deferred\n          summary: 'Name isn''t clear: #1'\n"],
+  ['milestones:\n', '    checks:\n    - {name: validate-unity, status: passed}\n  FEAT-03:\n    architecture: {status: agent_passed}\n    implementation: {status: in_progress}\nmilestones:\n'],
+  ['next_action:', '  MS-02:\n    subtasks: [FEAT-03]\n    review: {status: pending, round: 0}\n    verification: {status: pending}\nnext_action:']);
+const CLOSED = 'feature: demo\nmilestones:\n  MS-01:\n    verification:\n      cases:\n        CASE-07: {owner: developer, status: pending_developer}\n';
+const closedCases = [
+  ['valid pair', NEXT, CLOSED, null],
+  ['closed file of another feature', NEXT, CLOSED.replace('demo', 'other'), /does not match state\.yaml/],
+  ['closed milestone unknown to state', NEXT, CLOSED.replace('MS-01', 'MS-09'), /MS-09 is not in state\.yaml/],
+  ['closed records follow the same rules', NEXT, CLOSED.replace('pending_developer', 'passed'), /CASE-07: passed needs/],
+  ['closed YAML error', NEXT, 'feature demo\n', /^state-closed\.yaml: YAML/],
+  ['a closed case still waits for the developer', mod(MANUAL, ['    checks:', '        CASE-07: {owner: developer, status: agent_failed}\n    checks:']), 'feature: demo\nsubtasks:\n  FEAT-01:\n    verification:\n      cases:\n        CASE-07: {status: passed}\n', /CASE-07: agent_failed needs an evidence/],
+];
+for (const [desc, text, closed, want] of closedCases) {
+  const { errors } = checkStateText(text, { folder: 'demo', closed });
+  if (want === null ? errors.length : !errors.some((e) => want.test(e))) { stateFail++; console.log(`FAIL closed state (${desc}): ${errors.join(' | ') || 'no errors'}`); }
+}
+{
+  const dir = path.join(ROOT, '.ai', 'features', 'demo');
+  const close = (ms) => spawnSync(process.execPath, [fileURLToPath(new URL('../../../Tools/AI/Close-Milestone.mjs', import.meta.url)), 'demo', ms], { encoding: 'utf8', env: { ...process.env, TROUGH_GUARD_ROOT: ROOT } });
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const expect = (desc, ok, info) => { if (!ok) { stateFail++; console.log(`FAIL Close-Milestone (${desc}): ${info}`); } };
+  const warned = (r) => r.warnings.some((w) => /Close-Milestone\.mjs demo MS-01/.test(w));
+  expect('warning before the move', warned(checkStateText(NEXT, { folder: 'demo' })), 'no warning');
+  feature('demo', NEXT.replace(/\n/g, '\r\n'));
+  const open = close('MS-02');
+  expect('unfinished milestone refused', open.status === 1 && !fs.existsSync(path.join(dir, 'state-closed.yaml')), open.stderr);
+  const first = close('MS-01'); const state = first.status === 0 ? read('state.yaml') : ''; const closed = first.status === 0 ? read('state-closed.yaml') : '';
+  expect('details moved, waiting case kept', first.status === 0 && !/REV-00|CASE-01|checks/.test(state) && /CASE-02/.test(state) && /REV-002/.test(closed) && !/CASE-02/.test(closed) && !/[^\r]\n/.test(state), `${first.stderr}${state}${closed}`);
+  const pair = checkStateText(state, { folder: 'demo', closed });
+  expect('no warning after the move', !pair.errors.length && !warned(pair), JSON.stringify(pair));
+  // a returned case: the new result in state.yaml replaces the closed one, also after a second close
+  feature('demo', state.replace('        CASE-02:', '        CASE-01: {owner: agent, status: agent_passed, input_level: I2, evidence: .ai/evidence/playtest/y}\r\n        CASE-02:'));
+  const again = close('MS-01');
+  expect('second close keeps the newer result', again.status === 0 && /playtest\/y/.test(read('state-closed.yaml')) && !/playtest\/x/.test(read('state-closed.yaml')) && /REV-002/.test(read('state-closed.yaml')), again.stderr);
+  resetFeatures();
+}
 const stateCheck = (p) => ({ hook_event_name: 'PostToolUse', tool_name: 'Edit', cwd: ROOT, tool_input: { file_path: p } });
 stateful.push(
   ['state-check blocks an invalid state edit', { f1: 'schema_version: 2\nworkflow: unity-feature-development-v2\nfeature: f1\nmode: auto\n' },
@@ -487,6 +529,6 @@ for (const [desc, feats, h, input, want] of stateful) {
 }
 for (const d of [ROOT, SPIKE_REPO, NO_REPO]) fs.rmSync(d, { recursive: true, force: true });
 fail += stateFail;
-const total = cases.length + stateful.length + stateCases.length + warnCases.length + 1;
+const total = cases.length + stateful.length + stateCases.length + closedCases.length + 5 + warnCases.length + 1;
 console.log(fail ? `${fail}/${total} hook and state cases failed` : `All ${total} hook and state cases passed`);
 process.exit(fail ? 1 : 0);

@@ -16,6 +16,8 @@
       "PowerShell(node ./Tools/AI/Validate-WorkflowState.mjs *)",
       "Bash(node ./Tools/AI/Run-Report.mjs *)",
       "PowerShell(node ./Tools/AI/Run-Report.mjs *)",
+      "Bash(node ./Tools/AI/Close-Milestone.mjs *)",
+      "PowerShell(node ./Tools/AI/Close-Milestone.mjs *)",
       "Bash(dotnet build ./ProjectCore.Runtime.csproj *)",
       "Bash(git status *)",
       "Bash(git diff *)",
