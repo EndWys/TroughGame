@@ -28,6 +28,8 @@ rework:
     - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors'}
     - {name: 'git diff --check', status: passed}
   commit: 3cc9eb0
+  pr: https://github.com/EndWys/TroughGame/pull/24
+  pr_review: 'unity-pr-reviewer 23.12.2026 на 55acdab: P0-P2 нет, 3 замечания P3. PR-24-REV-001 два попадания в один тик: длительность hitstop от последнего, а не от сильнейшего; PR-24-REV-002 у клиента-владельца цели при большой задержке замирание может начаться не на позе попадания (вывод из кода, прогоном не проверен); PR-24-REV-003 CASE-060 и CASE-061 пройдены до последних мелких правок кода — оговорка добавлена в описание PR. CI passed. Решение разработчика по 001 и 002 ожидается.'
   manual_check: 'Ответ разработчика 23.12.2026: «Всё в порядке» на hitstop цели, различие трёх атак и подсказку.'
   review: 'unity-code-reviewer 23.12.2026: REV-001 (P2), REV-002..004 (P3) исправлены и закрыты; повторно после правки позы — P0-P2 нет, REV-005 и REV-006 (P3) исправлены по предложению ревьюера, сами правки повторно не ревьюились.'
   playtest:
@@ -428,4 +430,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Разрешить публикацию ветки feature/tg-22-attack-reactions (push и PR в main). После merge — notion_finalization.'
+  description: 'Решить по PR-24-REV-001 и PR-24-REV-002, затем merge PR 24. После merge — notion_finalization.'
