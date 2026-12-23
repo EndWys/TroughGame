@@ -69,8 +69,9 @@ Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-stan
   runtime UI work; it cannot start a feature or bugfix workflow.
 - [unity-networking](.claude/skills/unity-networking/SKILL.md) is used for any work that adds
   or changes Fusion network code; it cannot start a feature or bugfix workflow.
-- Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md)
-  and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
+- Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md),
+  one read-only [Source Recheck](.claude/skills/unity-feature-acceptance-v2/SKILL.md#source-recheck)
+  of the same sources before the final developer playtest, and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
   Use the Notion subagents; during the feature workflow the main agent does not call
   Notion MCP. In `/notion-gd` work it may. Follow
   [Notion rules](docs/notion/README.md); do not publish process history

@@ -1,17 +1,18 @@
 # Notion and TroughGame
 
 Notion holds the game specification and the task board. The feature workflow touches
-it at exactly two points, each through its own subagent:
+it at exactly three points, each through a Notion subagent:
 
 | Point | Skill | Subagent | Work |
 | --- | --- | --- | --- |
 | `requirements`, Notion sources selected | [notion-feature-requirements](../../.claude/skills/notion-feature-requirements/SKILL.md) | `notion-requirements` | read-only intake |
+| once before the final developer playtest, requirements with a Notion source | [Source Recheck](../../.claude/skills/unity-feature-acceptance-v2/SKILL.md#source-recheck) | `notion-requirements` | read-only comparison with the accepted requirements |
 | `notion_finalization`, after whole-feature acceptance and an explicit "yes" | [notion-feature-finalization](../../.claude/skills/notion-feature-finalization/SKILL.md) | `notion-finalizer` | task/feature statuses and short accepted deltas |
 
 During the feature workflow the main agent does not call Notion MCP. Resume, planning,
 implementation, review, tests, bugfixes and retrospectives never call Notion; workflow
 progress is never published. A separate explicit Notion request from the developer is
-a separate task and does not widen these two points. Local architecture, code and
+a separate task and does not widen these three points. Local architecture, code and
 asset standards keep authority over anything a Notion page says.
 
 ## Game-Design Documentation

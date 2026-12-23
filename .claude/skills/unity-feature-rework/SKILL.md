@@ -33,7 +33,13 @@ Rework never starts a new workflow and never changes accepted scope by itself.
 3. After corrections, repeat only the affected checks: the relevant automated checks,
    an independent re-review of the changed code, an agent playtest of the affected
    `CASE-*` items by `unity-playtester` (re-running their existing scenarios), and those
-   developer cases, which return to the developer as `pending_developer`. Make one
+   developer cases, which return to the developer as `pending_developer`. Before the
+   playtest list each case with the changed behavior it checks; a case without such a
+   reason, or one that automated tests already cover, is not run. An affected agent
+   case covered by a test that passed in this round and exercises its expected behavior is
+   recorded `agent_passed` with that test as evidence; developer cases still return as
+   `pending_developer`. Each listed case runs once per round; repeat it only after a
+   failure or when later code changes that behavior. Make one
    scoped local commit per rework round under the active mode's commit rule.
 4. Increment the round once per developer feedback round (`rework.round` in state, or
    the round number in `case.md`).

@@ -6,8 +6,8 @@ Define read and verified-write procedures for separate Notion workers. Discover
 actual tools from the current connection; do not copy an API manual or assume another
 installation's capabilities. Use Notion MCP exclusively, not browser automation,
 web search or a separate HTTP client for Notion content. Apply these rules only within
-the [permitted Notion operations](README.md): the two feature operations and the
-`notion-gd` process.
+the [permitted Notion operations](README.md): the feature operations listed there
+and the `notion-gd` process.
 
 ## Reading and Preparation
 
@@ -37,7 +37,7 @@ For asynchronous writes retain operation/task ID and await final outcome before
 readback. Accepted request is not completed publication. On timeout/ambiguous failure
 fetch the target and compare the requested delta with current content/properties.
 Reconcile once, then return `partial`/`blocked` if uncertainty remains. Skip already
-applied edits. The two feature operations never create pages or tasks; `notion-gd` creates
+applied edits. The feature operations never create pages or tasks; `notion-gd` creates
 them within its gates. No operation appends audit markers.
 
 ## Limits and Recovery

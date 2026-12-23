@@ -1,6 +1,6 @@
 ---
 name: notion-feature-requirements
-description: Read-only intake of TroughGame feature requirements from Notion pages the developer selected, at the feature requirements stage. Dispatched to the notion-requirements subagent.
+description: Read-only intake of TroughGame feature requirements from Notion pages the developer selected, at the feature requirements stage and once more for the Source Recheck before the final developer playtest. Dispatched to the notion-requirements subagent.
 disable-model-invocation: true
 ---
 
@@ -8,8 +8,10 @@ disable-model-invocation: true
 
 ## Dispatch
 
-Used only at `requirements` when the developer selected Notion sources or asked for a
-new intake. The requirements stage dispatches the `notion-requirements` subagent with
+Used at `requirements` when the developer selected Notion sources or asked for a
+new intake, and once more for the
+[Source Recheck](../unity-feature-acceptance-v2/SKILL.md#source-recheck) of the same sources. The requirements stage
+(for the recheck, the coordinator) dispatches the `notion-requirements` subagent with
 this skill's absolute path, the repository root, the selected feature/source IDs, URLs
 or page titles and the specific questions. The main agent never calls Notion MCP; if
 delegation is unavailable, report `delegation_unavailable`.
@@ -40,4 +42,4 @@ delegation is unavailable, report `delegation_unavailable`.
 One concise packet: sources, requirements and criteria, blocking questions. Status
 `completed` only for a usable source-backed packet; otherwise `blocked` with the exact
 missing source, access or question. The local requirements accepted by the developer
-then own the contract; resume and later stages reuse it without Notion.
+then own the contract; resume and later stages reuse it without Notion, except the Source Recheck.

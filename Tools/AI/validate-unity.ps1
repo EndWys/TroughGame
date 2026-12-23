@@ -33,6 +33,8 @@ if ($Filter -and $Filter.Contains('|')) {
 $projectRoot = if ($ProjectRoot) { [System.IO.Path]::GetFullPath($ProjectRoot) } else { [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) }
 # A test run that is still going after this long has hung in every recorded case (normal runs take about a minute).
 $testTimeoutSeconds = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 300 }
+# How long the whole run may wait for an open Editor that is reloading scripts (a reload took up to about 40 s).
+$script:reloadSecondsLeft = [Math]::Min($TimeoutSeconds, 120)
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory
 }
@@ -273,6 +275,34 @@ function Invoke-PipelineCommand {
     return Invoke-UnityCli -Label $Label -Arguments $arguments
 }
 
+# The Editor holds this file open while it runs, also during a domain reload, when its Pipeline instance is gone.
+function Test-EditorProcessOpen {
+    $lockPath = Join-Path $projectRoot 'Temp/UnityLockfile'
+    if (-not (Test-Path -LiteralPath $lockPath)) { return $false }
+    try {
+        [System.IO.File]::Open($lockPath, 'Open', 'ReadWrite', 'None').Dispose()
+        return $false
+    }
+    catch { return ($_.Exception.GetBaseException() -is [System.IO.IOException]) }
+}
+
+# Repeats a command the reloading Editor could not receive. A closed connection leaves it unknown whether the
+# command ran, so it is repeated only with -RetryClosedConnection, for commands that are safe to run twice.
+function Invoke-PipelineCommandWhenReady {
+    param([string]$Label, [string[]]$CommandArguments, [switch]$RetryClosedConnection)
+
+    while ($true) {
+        $command = Invoke-PipelineCommand -Label $Label -CommandArguments $CommandArguments
+        if ($command.ExitCode -eq 0) { return $command }
+        $cliError = Get-FirstCliError -Envelope $command.Envelope
+        $isReloading = (Get-PropertyValue -Object $cliError -Name 'code') -eq 'EDITOR_NOT_RUNNING' -or
+            ($RetryClosedConnection -and [string](Get-PropertyValue -Object $cliError -Name 'message') -match 'closed the connection')
+        if (-not $isReloading -or $script:reloadSecondsLeft -le 0 -or -not (Test-EditorProcessOpen)) { return $command }
+        Start-Sleep -Seconds 2
+        $script:reloadSecondsLeft -= 2
+    }
+}
+
 function Get-FirstCliError {
     param([AllowNull()][object]$Envelope)
 
@@ -372,7 +402,7 @@ if ($Mode -ne 'Diagnose') {
     }
 }
 
-$pipelineStatus = Invoke-PipelineCommand -Label 'pipeline-editor-status' -CommandArguments @('editor status')
+$pipelineStatus = Invoke-PipelineCommandWhenReady -RetryClosedConnection -Label 'pipeline-editor-status' -CommandArguments @('editor status')
 if ($pipelineStatus.ExitCode -ne 0) {
     $cliError = Get-FirstCliError -Envelope $pipelineStatus.Envelope
     $errorCode = Get-PropertyValue -Object $cliError -Name 'code'
@@ -397,18 +427,18 @@ catch [System.IO.IOException] {
 }
 $script:recordOutcome = $true
 # A run whose script was stopped keeps going inside the Editor.
-$previousTests = Invoke-PipelineCommand -Label 'previous-test-status' -CommandArguments @('test status')
+$previousTests = Invoke-PipelineCommandWhenReady -RetryClosedConnection -Label 'previous-test-status' -CommandArguments @('test status')
 $previousStatus = [string](Get-PropertyValue -Object (Get-PipelinePayload -Envelope $previousTests.Envelope) -Name 'status')
 if ($previousStatus -in @('running', 'queued', 'starting')) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "The Editor is still running an earlier test run (status '$previousStatus'). Wait for it; if it does not finish, restart the Editor." -ResolvedMode 'connected_editor'
 }
 
-$autotick = Invoke-PipelineCommand -Label 'set-autotick' -CommandArguments @('editor set_auto_tick', '--enabled', 'true')
+$autotick = Invoke-PipelineCommandWhenReady -RetryClosedConnection -Label 'set-autotick' -CommandArguments @('editor set_auto_tick', '--enabled', 'true')
 if ($autotick.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Could not enable Pipeline auto-tick for the connected Editor.' -ResolvedMode 'connected_editor'
 }
 
-$recompileCommand = Invoke-PipelineCommand -Label 'recompile' -CommandArguments @('script recompile')
+$recompileCommand = Invoke-PipelineCommandWhenReady -RetryClosedConnection -Label 'recompile' -CommandArguments @('script recompile')
 if ($recompileCommand.ExitCode -ne 0) {
     # Compile errors left from an earlier attempt come back here as a failed result, not as a rejection.
     $recompilePayload = Get-PipelinePayload -Envelope $recompileCommand.Envelope
@@ -436,7 +466,8 @@ if (-not [string]::IsNullOrWhiteSpace($Filter)) {
     $testArguments += @('--filter', $Filter, '--filter-type', 'TestName')
 }
 
-$testRun = Invoke-PipelineCommand -Label "run-tests-$testMode" -CommandArguments $testArguments
+# Compilation reports completed before the domain reload, so the Editor may be unreachable here for a while.
+$testRun = Invoke-PipelineCommandWhenReady -Label "run-tests-$testMode" -CommandArguments $testArguments
 if ($testRun.ExitCode -ne 0) {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor did not accept the test run.' -ResolvedMode $testMode
 }

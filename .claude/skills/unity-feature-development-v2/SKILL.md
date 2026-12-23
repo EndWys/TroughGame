@@ -95,7 +95,7 @@ decision; there is no plan-update stage.
 | `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
 | `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
 | `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
-| `manual_check` | this skill | — | **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
+| `manual_check` | this skill | — | first the [Source Recheck](../unity-feature-acceptance-v2/SKILL.md#source-recheck) for Notion sources, then **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
 | `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | coverage summary, then developer decision |
 | `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and a separate explicit "yes" |
 | `retrospective` | `unity-feature-retrospective-v2` | developer decides proposals | short proposals in the final report, no stop, no self-editing of the process |
@@ -168,7 +168,7 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 | Network review pass | `unity-code-reviewer` with focus `network` | L/XL milestones that change Fusion networking: authority, RPCs, replicated state |
 | Agent playtest | `unity-playtester` | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
 | Coverage check | `unity-acceptance` | M/L/XL acceptance; not for S |
-| Notion intake | `notion-requirements` | requirements with a selected Notion source |
+| Notion intake | `notion-requirements` | requirements with a selected Notion source; Source Recheck before the final developer playtest |
 | Notion finalization | `notion-finalizer` | notion_finalization |
 | Pull request review | `unity-pr-reviewer` | after the PR is created by git-flow publish |
 
