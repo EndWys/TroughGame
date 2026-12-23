@@ -19,14 +19,16 @@ rework:
   branch: feature/tg-22-attack-reactions # новая ветка от origin/main 23598eb: PR 23 влит 23.12.2026
   source: 'Ответ разработчика 23.12.2026: «Да, доработать» на предложение привести реакции боя к карточкам Notion до записи статусов. Правила: DEC-009. Требования тикета были приняты без перечитывания Notion, поэтому это расширение scope, подтверждённое разработчиком.'
   remarks:
-    RW-01: {case: 'RQ-006, AC-009', quote: 'hitstop у цели', class: new, status: fixed}
-    RW-02: {case: 'RQ-006', quote: 'длительности по атакам', class: new, status: fixed}
-    RW-03: {case: 'RQ-014, AC-010', quote: 'подсказка при запрете замены', class: new, status: fixed}
+    RW-01: {case: 'RQ-006, AC-009', quote: 'hitstop у цели', class: new, status: confirmed}
+    RW-02: {case: 'RQ-006', quote: 'длительности по атакам', class: new, status: confirmed}
+    RW-03: {case: 'RQ-014, AC-010', quote: 'подсказка при запрете замены', class: new, status: confirmed}
   checks:
     - {name: 'EditMode', status: passed, source: '872/872, .ai/evidence/validation/20261223-120747-452-45f338f4-EditMode'}
     - {name: 'PlayMode полный', status: passed, source: '318/319, .ai/evidence/validation/20261223-121336-607-dcb24584-PlayMode; единственный провал — сторонний Zenject TestSceneContextEvents.TestScene (нет сцены в build settings)'}
     - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors'}
     - {name: 'git diff --check', status: passed}
+  commit: 3cc9eb0
+  manual_check: 'Ответ разработчика 23.12.2026: «Всё в порядке» на hitstop цели, различие трёх атак и подсказку.'
   review: 'unity-code-reviewer 23.12.2026: REV-001 (P2), REV-002..004 (P3) исправлены и закрыты; повторно после правки позы — P0-P2 нет, REV-005 и REV-006 (P3) исправлены по предложению ревьюера, сами правки повторно не ревьюились.'
   playtest:
     CASE-060: {expected: 'Solo: hitstun/hitstop трёх атак, кадры атакующего и цели замирают', status: agent_passed, evidence: '.ai/evidence/playtest/tg-22-combat-system/rework-1/CASE-060-retest/20261223-114628-bfff4f'}
@@ -426,4 +428,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Проверить руками hitstop цели, различие трёх атак и подсказку при запрете замены (rework round 1).'
+  description: 'Разрешить публикацию ветки feature/tg-22-attack-reactions (push и PR в main). После merge — notion_finalization.'
