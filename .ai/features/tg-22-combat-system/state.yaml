@@ -43,8 +43,8 @@ rework:
     - 'CASE-062 ideal: первое нажатие смены атаки сразу после входа клиента показалось (0 -> 1) и через 0,4 с откатилось к 0; следующие нажатия сработали. Причина не выяснена.'
     - 'Плавающие PlayMode-тесты Dash Enemy: появились до этой доработки, причина не выяснена; в последнем полном прогоне прошли.'
 
-stage: acceptance
-status: in_progress
+stage: complete
+status: complete
 current_subtask: FEAT-018
 current_milestone: MS-05
 
@@ -62,9 +62,12 @@ results:
     status: accepted
     source: 'Разработчик 23.12.2026: кадры NorthWest приемлемы для прототипа и приёмку не блокируют; непроверенное (сборка, кадр Restart в сети, H2, буфер в сети) проверяется позже; MS-05-VER-001 — «Отложить, публикуем». Coverage: unity-acceptance 23.12.2026, AC-002 и AC-007 закрыты PlayMode-тестами'
   notion_finalization:
-    status: pending
+    status: complete
+    source: 'Разработчик 23.12.2026: «Да, записать». notion-finalizer: completed, все страницы перечитаны'
+    summary: 'Done: фазы и hitbox, урон и смерть, реакции, слот и замена, тестовый выбор, два поведения противников. Review: три атаки (нет записанной проверки меча и укола на группе), placeholder-анимации (нет визуальных правил прототипа). «Боевая система» — Реализована, «Сменяемая базовая атака» — В работе (нет удара к курсору). Правила дописаны в карточки «Сменяемая базовая атака» и «Противники».'
   retrospective:
-    status: pending
+    status: complete
+    summary: 'RET-01 сверка карточек Notion перед acceptance; RET-02 ожидание компиляции в validate-unity.ps1; RET-03 выбор регрессионных кейсов в rework. Предложены разработчику, не внедрены.'
 
 subtasks:
   FEAT-002:
@@ -430,4 +433,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Выполнить merge PR 24. После merge — notion_finalization.'
+  description: 'PR 24 влит (3bd4346), фича завершена; итоговые записи опубликованы в PR 25. Действий по фиче не осталось.'
