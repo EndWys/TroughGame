@@ -30,6 +30,17 @@ $command = "$($args[1]) $($args[2])"
 $scenario = $env:TROUGH_WORKFLOW_TEST_SCENARIO
 if ($command -eq 'script recompile' -and $scenario -eq 'reject') { [Console]::Error.WriteLine('error: rejected'); exit 6 }
 if ($command -eq 'script recompile' -and $scenario -eq 'standing-compile-error') { @{ status = 'failed' } | ConvertTo-Json -Compress; [Console]::Error.WriteLine('error: compilation failed'); exit 6 }
+# A domain reload: the first two calls of the command find no Pipeline instance or lose the connection.
+$reloads = @{ 'reload-before-tests' = 'test run'; 'reload-on-recompile' = 'script recompile'; 'closed-test-run' = 'test run'; 'editor-gone' = 'editor status' }
+if ($reloads[$scenario] -eq $command) {
+    $calls = Join-Path $PSScriptRoot 'reload-calls'
+    Add-Content -LiteralPath $calls -Value $command
+    if ($scenario -eq 'editor-gone' -or @(Get-Content -LiteralPath $calls).Count -le 2) {
+        $reloadError = if ($scenario -in @('reload-on-recompile', 'closed-test-run')) { @{ code = 'COMMAND_FAILED'; message = 'the Editor closed the connection without answering' } } else { @{ code = 'EDITOR_NOT_RUNNING'; message = 'No Pipeline instance found' } }
+        @{ success = $false; data = $null; errors = @($reloadError) } | ConvertTo-Json -Compress -Depth 8
+        exit 12
+    }
+}
 $exitCode = 0
 $started = Join-Path $PSScriptRoot 'test-run-started'
 if ($command -eq 'test run') { Set-Content -LiteralPath $started -Value '1' }
@@ -77,6 +88,27 @@ exit $exitCode
         if ($case.ContainsKey('Detail')) { Assert-True ($result.details.message -eq $case.Detail) "Validation scenario lost the run error: $($case.Scenario)" }
     }
     $env:TROUGH_WORKFLOW_TEST_SCENARIO = 'pass'
+    # The Editor holds Temp/UnityLockfile while it is open; without it a missing Pipeline means no Editor.
+    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'Temp') -Force | Out-Null
+    $editorLockPath = Join-Path $fixtureRoot 'Temp/UnityLockfile'
+    foreach ($case in @(
+        @{ Scenario = 'reload-before-tests'; Open = $true; Status = 'passed'; Exit = 0; Calls = 3 },
+        @{ Scenario = 'reload-on-recompile'; Open = $true; Status = 'passed'; Exit = 0; Calls = 3 },
+        @{ Scenario = 'closed-test-run'; Open = $true; Status = 'not_completed'; Exit = 6; Calls = 1 },
+        @{ Scenario = 'reload-before-tests'; Open = $false; Status = 'not_completed'; Exit = 6; Calls = 1 },
+        @{ Scenario = 'editor-gone'; Open = $false; Status = 'editor_unavailable'; Exit = 4; Calls = 1 }
+    )) {
+        Remove-Item -LiteralPath (Join-Path $testRoot 'test-run-started'), (Join-Path $testRoot 'reload-calls') -ErrorAction SilentlyContinue
+        $env:TROUGH_WORKFLOW_TEST_SCENARIO = $case.Scenario
+        $editorLock = [IO.File]::Open($editorLockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+        if (-not $case.Open) { $editorLock.Dispose() }
+        try { $validation = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '30') }
+        finally { $editorLock.Dispose() }
+        $calls = @(Get-Content -LiteralPath (Join-Path $testRoot 'reload-calls')).Count
+        $result = $validation.Output | ConvertFrom-Json
+        Assert-True ($validation.ExitCode -eq $case.Exit -and $result.status -eq $case.Status -and $calls -eq $case.Calls) "Reload scenario failed: $($case.Scenario), Editor open: $($case.Open) (exit $($validation.ExitCode), calls $calls): $($validation.Output)"
+    }
+    $env:TROUGH_WORKFLOW_TEST_SCENARIO = 'pass'
     $lock = [IO.File]::Open((Join-Path $fixtureRoot '.ai/evidence/validate-unity.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
     try { $second = Invoke-Fixture 'validate-unity.ps1' @('-Mode', 'EditMode', '-UnityCliPath', $fakeCli, '-TimeoutSeconds', '5') }
     finally { $lock.Dispose() }
@@ -110,7 +142,7 @@ exit $exitCode
     Assert-Run 'another check' 'pass' $false 0 @('-Filter', 'Some.Tests')
     Assert-Run 'other filter fails' 'failed' $false 8 @('-Filter', 'Other.Tests')
     Assert-Run 'earlier pass after a failure elsewhere' 'pass' $false
-    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/concurrent/reuse).'
+    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/reload/concurrent/reuse).'
 }
 finally {
     if ($null -eq $previousScenario) { Remove-Item Env:TROUGH_WORKFLOW_TEST_SCENARIO -ErrorAction SilentlyContinue }

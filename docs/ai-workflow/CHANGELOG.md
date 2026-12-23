@@ -1,5 +1,16 @@
 # Workflow Version History
 
+## Source Recheck, Editor Reload Wait, Targeted Rework Playtest — 2026-12-23
+
+- Before the final developer playtest the coordinator re-reads the feature's Notion sources through
+  `notion-requirements` and shows the developer any difference from the accepted requirements.
+- `validate-unity.ps1` waits up to 120 s for an open Editor that is reloading scripts instead of failing. An
+  Editor is open when it holds `Temp/UnityLockfile`; without it the script still fails at once. A test run whose
+  connection was closed is not repeated, because it may have started.
+- Rework playtests run only cases with a stated link to the changed behavior, once per round.
+- Reason: in the combat feature the cards changed after intake and the difference surfaced only at Notion
+  finalization; two test runs failed during a domain reload; three regression cases were run or repeated needlessly.
+
 ## Playtest Reliability: State-Based Restart, Run Budget, Screenshots — 2026-12-21
 
 - A network batch no longer reuses one session blindly. After each scenario the driver reads `session_intact`

@@ -1,6 +1,6 @@
 ---
 name: notion-requirements
-description: Read-only Notion intake for TroughGame feature requirements. Use only at the requirements stage when the developer selected Notion sources; the only agent allowed to read Notion for requirements.
+description: Read-only Notion intake for TroughGame feature requirements. Use at the requirements stage when the developer selected Notion sources, and for the source recheck before the final developer playtest; the only agent allowed to read Notion for requirements.
 model: sonnet
 effort: low
 tools: Read, Grep, Glob, mcp__notion__notion-search, mcp__notion__notion-fetch

@@ -16,6 +16,24 @@ Feature ID, accepted `requirements.md` and `feature-plan.md`, relevant decisions
 the coordinator's recorded milestone review and playtest results. This is not another
 review or playtest.
 
+## Source Recheck
+
+When the requirements have a Notion source, the coordinator re-reads it once, before
+the final developer playtest list is presented (Automatic: before `manual_check`; Manual: at the start of
+this stage). It dispatches `notion-requirements` with the
+[intake skill](../notion-feature-requirements/SKILL.md), the source IDs from
+`requirements.md` and the question "current rules and acceptance criteria of these
+pages and their tasks", then compares the answer with `requirements.md` and
+`decisions.md`:
+
+- no difference: record it in one line in `state.yaml` (`results.acceptance.summary`);
+- a difference: show the developer both wordings with the delivered behavior and ask
+  whether to extend the scope now, plan a separate task or keep the accepted
+  requirement. The accepted requirements stay the contract until that answer; a changed
+  card alone changes nothing.
+
+If Notion cannot be read, report the recheck as `unavailable` and continue.
+
 ## Task
 
 1. Compare the delivered result with the accepted requirements and plan, using
