@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Validates feature workflow state files (.ai/features/<feature>/state.yaml).
+// Validates feature workflow state files (.ai/features/<feature>/state.yaml, together with state-closed.yaml).
 // Usage: node ./Tools/AI/Validate-WorkflowState.mjs [feature-name | path/to/state.yaml ...] [--json]
 // No arguments: every feature folder (folders starting with "_" are skipped).
 // Exit codes: 0 valid (warnings allowed), 1 errors found, 2 nothing to check or bad usage.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkStateText } from '../../.claude/hooks/lib/state-validate.mjs';
+import { checkStateFile } from '../../.claude/hooks/lib/state-validate.mjs';
 
 const root = process.env.TROUGH_GUARD_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
@@ -29,9 +29,8 @@ if (files.length === 0) { console.error('No state.yaml to check.'); process.exit
 
 const report = [];
 for (const file of files) {
-  const folder = path.basename(path.dirname(file));
   if (!fs.existsSync(file)) { report.push({ file, errors: ['file not found'], warnings: [] }); continue; }
-  const r = checkStateText(fs.readFileSync(file, 'utf8'), { folder });
+  const r = checkStateFile(file);
   report.push({ file: path.relative(root, file).replace(/\\/g, '/'), ...r });
 }
 const failed = report.filter((r) => r.errors.length).length;

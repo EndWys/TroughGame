@@ -1,5 +1,6 @@
 // Shared helpers for TroughGame hooks: project root, path normalisation, a small shell splitter
 // and hook output helpers. Adapted from pnn-claude-workflow/plugins/pnn-wp/hooks/lib/shell.mjs.
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -47,10 +48,12 @@ export function tokens(seg) {
 }
 
 // File targets of output redirections outside quotes; 2>&1 and null devices are ignored.
-export function redirectTargets(cmd) {
+// `posix`: a backslash escapes the next character (Bash tool); PowerShell paths keep it literal.
+export function redirectTargets(cmd, posix = false) {
   const out = []; let q = null;
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
+    if (posix && c === '\\' && q !== "'") { i++; continue; }
     if (q) { if (c === q) q = null; continue; }
     if (c === '"' || c === "'") { q = c; continue; }
     if (c !== '>') continue;
@@ -62,7 +65,7 @@ export function redirectTargets(cmd) {
     while (cmd[j] === ' ' || cmd[j] === '\t') j++;
     let t = '';
     if (cmd[j] === '"' || cmd[j] === "'") { const e = cmd.indexOf(cmd[j], j + 1); t = cmd.slice(j + 1, e < 0 ? undefined : e); j = e < 0 ? cmd.length : e + 1; }
-    else { while (j < cmd.length && !/[\s;|&<>]/.test(cmd[j])) t += cmd[j++]; }
+    else { while (j < cmd.length && !/[\s;|&<>)]/.test(cmd[j])) t += cmd[j++]; }
     i = j - 1;
     if (t && !/^(\/dev\/null|\$null|nul)$/i.test(t)) out.push(t);
   }
@@ -91,6 +94,162 @@ export function walkCommand(cmd, cwd, check) {
     if (['cd', 'set-location', 'pushd', 'sl'].includes(n) && tok[1]) { dir = resolveFrom(dir, tok[1]); continue; }
     const r = check(tok, dir);
     if (r) return r;
+  }
+  return null;
+}
+
+// Remove here-document bodies: they are data, not commands. A body fed to a shell stays, and so does a `<<` without
+// a closing line.
+export function stripHeredocs(cmd) {
+  const lines = cmd.split('\n'); const out = []; let q = null;
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n]; const ends = [];
+    out.push(line);
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '\\' && q !== "'") { i++; continue; }
+      if (q) { if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (!line.startsWith('<<', i)) continue;
+      if (line[i + 2] === '<') { i += 2; continue; }
+      const m = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2/.exec(line.slice(i));
+      if (m) { ends.push({ word: m[3], tabs: m[1] === '-' }); i += m[0].length - 1; }
+    }
+    if (!ends.length || /(^|[\s|;&(\/])(ba|z|da)?sh(\.exe)?(\s|$)|(powershell|pwsh)|(^\s*|[|;&({]\s*|\b(then|do|else)\s+)(\.|source|eval)\s/i.test(line)) continue;
+    for (const { word, tabs } of ends) {
+      const close = lines.findIndex((l, k) => k > n && (tabs ? l.replace(/^\t+/, '') : l).replace(/\r$/, '') === word);
+      if (close < 0) break;
+      n = close;
+    }
+  }
+  return out.join('\n');
+}
+
+// Simple commands with the operators around them (`&&`, `||`, `;`, `|`, `&`, newline), quotes respected.
+function parts(cmd, posix) {
+  const out = []; let text = ''; let q = null; let before = null;
+  const push = (op) => {
+    if (text.trim()) { out.push({ text: text.trim(), before, after: op }); before = op; } else if (op && op !== '\n') before ??= op;
+    text = '';
+  };
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (posix && c === '\\' && q !== "'") { text += cmd[i + 1] === '\n' ? ' ' : c + (cmd[i + 1] ?? ''); i++; continue; }
+    if (q) { text += c; if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") { q = c; text += c; continue; }
+    if (c === '&' && (cmd[i - 1] === '>' || cmd[i + 1] === '>')) { text += c; continue; }
+    if (c === '&' || c === '|') {
+      if (cmd[i + 1] === c) { push(c + c); i++; } else { push(c); if (c === '|' && cmd[i + 1] === '&') i++; }
+      continue;
+    }
+    if (c === ';' || c === '\n') { push(c); continue; }
+    text += c;
+  }
+  push(null);
+  return out;
+}
+
+// The text split at unquoted parentheses: [{ text, paren }], `paren` is the one that follows the text.
+function pieces(s) {
+  const out = []; let text = ''; let q = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\' && q !== "'") { text += c + (s[i + 1] ?? ''); i++; continue; }
+    if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c;
+    else if (c === '(' || c === ')') { out.push({ text, paren: c }); text = ''; continue; }
+    text += c;
+  }
+  out.push({ text, paren: null });
+  return out;
+}
+
+// Walk a command like the shell does: follow `cd`, expand variables assigned earlier in the same command and the
+// temp variables, skip here-document bodies. check({ tok, redirects, at, dir }) gets one simple command; at(path) is
+// the absolute path. Whatever may not have happened does not count: a `cd` or assignment ends with its subshell,
+// pipeline, background job or if/loop, and after a condition that may have failed. An unknown folder is the project
+// root and an unknown variable stays unresolved inside the project, so the callers' "temp only" rules refuse both.
+export function walkShell(cmd, cwd, posix, check) {
+  const tmp = os.tmpdir().replace(/\\/g, '/');
+  let st = { dir: cwd, env: posix ? { TEMP: tmp, TMP: tmp, TMPDIR: tmp } : {} };
+  const clone = (s) => ({ dir: s.dir, env: { ...s.env } });
+  const expand = (s) => (posix
+    ? s.replace(/\$\{(\w+)\}|\$(\w+)/g, (all, a, b) => (Object.hasOwn(st.env, a ?? b) ? st.env[a ?? b] : all))
+    : s.replace(/\$env:te?mp\b|\$\{env:te?mp\}/gi, () => tmp));
+  const at = (p) => {
+    let s = expand(String(p));
+    if (posix && /^\/tmp(\/|$)/.test(s)) s = tmp + s.slice(4); // Git Bash mounts the Windows temp folder there
+    return /^[$`~%]/.test(s) ? `${ROOT}/${s}` : resolveFrom(st.dir, s);
+  };
+  // Forget what differs from `from`: it may or may not have happened.
+  const settle = (from) => {
+    if (st.dir !== from.dir) st.dir = ROOT;
+    for (const k of Object.keys(st.env)) if (st.env[k] !== from.env[k]) delete st.env[k];
+  };
+  const stack = []; const made = new Set();
+  let list = { start: clone(st), certain: true, taint: false }; // the current `a && b || c` list
+  let frozen = false; // after a function definition: its body runs at an unknown time
+  const newList = () => { list = { start: clone(st), certain: true, taint: false }; };
+  const open = () => stack.push({ paren: true, st: clone(st), list: { ...list } });
+  const close = () => { if (stack.at(-1)?.paren) { const f = stack.pop(); st = f.st; list = { ...f.list, certain: false }; } };
+
+  // Effect of assignments, `read`, `for` and `cd`; returns true when the command cannot fail in practice.
+  const apply = (rest, inPipe) => {
+    const assigned = {}; let m; let s = rest;
+    while (posix && (m = /^(?:(?:export|local|declare|readonly|typeset)\s+(?:-\w+\s+)*)?([A-Za-z_]\w*)=("[^"]*"|'[^']*'|\S*)\s*/.exec(s))) {
+      assigned[m[1]] = /\$\(|`/.test(m[2]) ? null : expand(m[2].replace(/^(["'])(.*)\1$/s, '$2'));
+      s = s.slice(m[0].length);
+    }
+    const computed = Object.values(assigned).includes(null);
+    if (!inPipe) for (const [k, v] of Object.entries(assigned)) {
+      if (v === null) delete st.env[k];
+      else if (!s) { st.env[k] = v; if (!list.certain) list.taint = true; } // `A=x command` leaves A unchanged
+    }
+    if (posix && (m = /^(?:for|select|unset|read)\s+(.*)/s.exec(s))) for (const w of m[1].split(/\s+/)) delete st.env[w];
+    if (!s) return !computed;
+    const tok = tokens(s); const name = exe(tok[0]); const args = tok.slice(1);
+    if (name === 'mkdir') args.filter((a) => !a.startsWith('-')).forEach((a) => made.add(norm(at(a))));
+    if (inPipe || frozen) return false;
+    if (['popd', 'pop-location'].includes(name)) { st.dir = ROOT; return true; }
+    if (['cd', 'pushd', 'set-location', 'push-location', 'sl'].includes(name)) {
+      const target = args.find((a) => a === '-' || !a.startsWith('-'));
+      if (!target || target === '-') { st.dir = ROOT; return true; }
+      st.dir = at(target);
+      if (!list.certain || !(made.has(norm(st.dir)) || fs.existsSync(st.dir))) list.taint = true;
+      return true;
+    }
+    return ['mkdir', 'echo', 'set', 'true', ':'].includes(name);
+  };
+
+  const all = parts(posix ? stripHeredocs(cmd) : cmd, posix);
+  for (let n = 0; n < all.length; n++) {
+    const { text, before, after } = all[n];
+    const lead = posix ? /^[({!\s]*/.exec(text)[0] : '';
+    for (const c of lead) if (c === '(') open();
+    const body = text.slice(lead.length);
+    const word = posix ? /^\w+/.exec(body)?.[0] : null;
+    const top = stack.at(-1);
+    if (['fi', 'done', 'esac'].includes(word) && top && !top.paren) { stack.pop(); settle(top.st); newList(); }
+    if (['else', 'elif'].includes(word) && top && !top.paren) { st = clone(top.st); newList(); }
+    if (['if', 'for', 'while', 'until', 'case', 'select'].includes(word)) stack.push({ paren: false, st: clone(st) });
+    if (posix && /^(?:function\s+[\w-]+|[\w-]+\s*\(\s*\))/.test(body)) { frozen = true; st = { dir: ROOT, env: {} }; }
+
+    const split = posix ? pieces(body) : [{ text: body, paren: null }];
+    const redirects = (p) => [...redirectTargets(p.text, posix), ...(p.paren === '(' && /[^=-]>\s*$|^>\s*$/.test(p.text) ? ['>('] : [])];
+    let r = check({ tok: tokens(body), redirects: redirects(split[0]), at, dir: st.dir });
+    if (r) return r;
+    const inPipe = before === '|' || after === '|';
+    const sure = apply(body.replace(/^(?:(?:if|elif|while|until|do|then|else|time|!)\s+|[({]\s*)+/, ''), inPipe);
+    for (let i = 0; i < split.length; i++) {
+      if (i) { r = check({ tok: [], redirects: redirects(split[i]), at, dir: st.dir }); if (r) return r; }
+      if (split[i].paren === '(') open();
+      if (split[i].paren === ')') close();
+    }
+    if (frozen) { st = { dir: ROOT, env: {} }; continue; }
+    if (after === '&&') { if (!sure) list.certain = false; } else if (after === '||') {
+      // `list || exit`: past it everything before succeeded; otherwise the `cd` may be what failed
+      if (/^[({\s]*(exit|return)\b/.test(all[n + 1]?.text ?? '')) list.taint = false;
+      else { list.certain = false; if (st.dir !== list.start.dir) st.dir = ROOT; }
+    } else if (after === '&') { st = clone(list.start); newList(); } else if (after !== '|') { if (list.taint) settle(list.start); newList(); }
   }
   return null;
 }

@@ -70,5 +70,4 @@ Do not repeat the feature plan or generic checklists.
 ## Completion
 
 Read-only Unity CLI inspection is allowed; do not modify objects to test a design.
-Return the document, open blockers and acceptance basis. Automatic: class XL's first
-architecture of each milestone still waits for developer acceptance.
+Return the document, open blockers and acceptance basis.

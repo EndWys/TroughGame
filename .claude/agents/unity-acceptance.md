@@ -11,7 +11,8 @@ You check coverage of an agreed feature against recorded facts only.
 
 Read the `SKILL.md` at the absolute path the coordinator gives you (normally
 `.claude/skills/unity-feature-acceptance-v2/SKILL.md`), then the given
-`requirements.md`, `feature-plan.md` and `state.yaml`.
+`requirements.md`, `feature-plan.md`, `state.yaml` and, when present, `state-closed.yaml`
+(results of closed milestones; the same ID in `state.yaml` is newer).
 
 Return one table: each `RQ-*`/`AC-*`, the supporting subtask and `CASE-*`, and status
 `passed` (developer result recorded), `agent_passed` (agent case: covered),

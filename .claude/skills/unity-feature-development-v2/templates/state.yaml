@@ -8,8 +8,6 @@ task_class: M           # S | M | L | XL
 mode_authorization: ''  # quote or message reference of the developer's choice
 # class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
 checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
-# models.<MS-ID>: {planner: opus, reviewer: sonnet/high, playtester: haiku/medium, playtest_calls: 0, playtest_reruns: 0}
-#   written at the milestone's verification; evidence for the model experiment, not an event log
 git:
   branch: null          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
   base: null            # origin/main commit the branch started from
@@ -46,7 +44,8 @@ next_action:
 
 # Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
 # verification Case Owners). Keep current outcomes, not an event log; optional fields
-# only when needed; no snapshots, copied documents or histories.
+# only when needed; no snapshots, copied documents or histories. Details of a finished
+# milestone move to state-closed.yaml (Tools/AI/Close-Milestone.mjs) before the next one starts.
 # stage: requirements | planning | architecture | implementation | review | verification |
 #        manual_check | acceptance | notion_finalization | retrospective | complete
 # status: in_progress | waiting_for_approval | blocked | complete

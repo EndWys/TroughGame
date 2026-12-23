@@ -42,7 +42,7 @@ The coordinator skill owns stage routing, task classes (S/M/L/XL), models and st
 
 Selecting a feature or bugfix workflow authorizes only the roles defined in
 `.claude/agents/`: `unity-planner`, `unity-code-reviewer`, `unity-playtester`,
-`unity-implementer` (large subtasks; by default the coordinator implements),
+`unity-implementer` (subtasks the coordinator delegates),
 `unity-acceptance`, `unity-pr-reviewer` (pull request review), and
 `notion-requirements`/`notion-finalizer` (the feature workflow's Notion callers). Each follows
 the skill it is given by path; the coordinator decides when each is used. A spike may

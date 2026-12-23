@@ -32,8 +32,8 @@ At the start of a new feature ask once, in one AskUserQuestion round:
 
 | Class | Signals | Route |
 | --- | --- | --- |
-| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report after the short check of the retrospective skill; no run card unless the developer asks |
-| M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line (same check) unless `process-history.md` has events; no run card unless the developer asks |
+| S | 1–3 files; no networking, scene/prefab structure or new contracts | short requirements; one subtask; architecture in a few lines; independent review; acceptance without `unity-acceptance` (Manual: merged into the verification response); retrospective as one line in the final report after the short check of the retrospective skill |
+| M | one mechanism; several files, assets or prefabs; no new network contracts | all stages; retrospective as one line (same check) unless `process-history.md` has events |
 | L | several systems; network authority or replication; new contracts or data; scene changes | all stages; requirements always confirmed by the developer; planning and architecture by `unity-planner`; network review pass for Fusion changes |
 | XL | a whole game system or epic; needs a design document; unknowns need a prototype; more than about six subtasks | as L, plus the XL rules (below) |
 
@@ -50,23 +50,13 @@ these limits and exceeds them only with the developer's accepted reason:
 | XL | up to 12 | up to 5 |
 
 Class XL: requirements reference the design document (GDD/Notion page) instead of
-copying it and keep only the RQ/AC this feature delivers. The coordinator adds a
-developer playtest checkpoint after every milestone. The first
-architecture of each milestone stops for developer acceptance in both modes. An
-unknown that blocks the design becomes an explicit spike subtask whose result is a
-decision, not production code.
+copying it and keep only the RQ/AC this feature delivers. Automatic adds no stops for
+XL: developer cases wait for `manual_check`, and the developer adds a stop through
+`checkpoints` when wanted. An unknown that blocks the design becomes an explicit spike
+subtask whose result is a decision, not production code.
 
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
-state. In the same message:
-
-- when a run card is due (class L/XL, or the developer asked for one), record the start
-  usage (5-hour % and weekly %) and the session's permission mode for it. In the Claude desktop app read them yourself with
-  `mcp__ccd_session_mgmt__get_usage` and `mcp__ccd_session_mgmt__get_session` (`self`,
-  `permissionMode`); where these tools are missing (terminal CLI) or a read fails, ask
-  the developer for `/usage` and the permission mode in this message, and record
-  "unknown" without an answer; never guess the values;
-- name the session model; if it is an Opus model and the developer did not ask for
-  Opus in this feature, recommend switching the session to Sonnet once.
+state.
 
 Change mode or class only by developer command; propose reclassification when the
 scope grows and record it in `class_history`. Developer-added stops go to `checkpoints`
@@ -91,7 +81,7 @@ decision; there is no plan-update stage.
 | Stage | Skill (role) | Manual | Automatic |
 | --- | --- | --- | --- |
 | `requirements` | `unity-feature-requirements-v2` | developer accepts the document | one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
-| `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue; XL: the first architecture of each milestone stops |
+| `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue |
 | `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
 | `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
 | `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
@@ -121,7 +111,8 @@ Stop, record the blocker and ask the developer when any of these occurs:
 - deleting assets this feature did not create; mass scene or prefab changes;
 - the Editor is unavailable for a required operation (finish independent code work first);
 - checks still fail after 2 fix attempts, or open P0–P2 remain after 2 review rounds;
-- an agent playtest reports `project_changed` (exit 7);
+- an agent playtest reports `project_changed` (exit 7; the driver already ignores
+  line-ending-only rewrites and names the changed files);
 - UI without a design source;
 - push or PR without the developer's explicit "yes"; merge, release or any Notion write;
 - a developer checkpoint from `checkpoints`.
@@ -161,9 +152,9 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 
 | Role | Who | When |
 | --- | --- | --- |
-| Coordinator, requirements, S/M planning and architecture, default implementation | main session (session model; Sonnet recommended) | always |
+| Coordinator, requirements, S/M planning and architecture, implementation of S and small subtasks | main session (the developer's session model) | always |
 | Planning and architecture | `unity-planner` | L and XL |
-| Delegated implementation | `unity-implementer` | large M/L/XL subtasks; by default the coordinator implements |
+| Delegated implementation | `unity-implementer` | L/XL subtasks and large M ones; the coordinator implements a subtask itself when it changes only a few files or needs the current conversation |
 | Independent review | `unity-code-reviewer` (pass effort `high` for L/XL) | review stage, both modes; one reviewer per milestone round |
 | Network review pass | `unity-code-reviewer` with focus `network` | L/XL milestones that change Fusion networking: authority, RPCs, replicated state |
 | Agent playtest | `unity-playtester` | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |
@@ -174,10 +165,9 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 
 Subagent model and effort are set in their frontmatter. `unity-planner` runs on Opus by
 standing developer authorization (CLAUDE.md); any other role on Opus needs the developer's
-request, applied as the per-invocation model or by switching the session model. Model
-experiment: `unity-playtester` runs on Haiku; at each milestone's verification and review the
-coordinator records the models and efforts actually used in `state.yaml` (`models`), with the
-playtest call count and the number of cases that needed a re-run, so roles can be compared.
+request, applied as the per-invocation model or by switching the session model. Models
+and tokens per role are not recorded by hand: `Tools/AI/Run-Report.mjs` reads them from
+the session logs.
 
 A subagent starts with an empty context: pass the absolute path of the stage
 `SKILL.md`, feature and subtask or milestone IDs, mode, class and the artifact paths it needs; reviewer
@@ -189,14 +179,23 @@ its own and records every returned result; subagents never write workflow state.
 
 Feature files live only in `.ai/features/<feature>/`: `state.yaml`, `requirements.md`,
 `feature-plan.md`, `subtasks/<subtask>/architecture.md`, `playtest/<CASE-ID>.cs`,
-`run-card.md`, and when needed `decisions.md` and `process-history.md`. Read `docs/`
-standards by section.
+and when needed `state-closed.yaml`, `decisions.md`, `process-history.md` and
+`run-card.md`. Read `docs/` standards by section.
 
 - **State:** the [state template](templates/state.yaml) defines fields; the
   `state-check` hook validates each edit (fix the record, never accepted results). Run
   `node ./Tools/AI/Validate-WorkflowState.mjs <feature>` before presenting a stage
   result or the `manual_check` list. Reference acceptance instead of copying documents;
   record permission for the next action separately from acceptance.
+- **Closed milestones:** `state.yaml` holds the current work. Before the first subtask of
+  the next milestone run `node ./Tools/AI/Close-Milestone.mjs <feature> <MS-ID>`: it moves
+  the finished milestone's checks, findings and case results, deferred `P3` included, to
+  `state-closed.yaml`; statuses, commits, open findings and `pending_developer` cases
+  stay. Do not read `state-closed.yaml` on resume; read it for the coverage check, the
+  list of deferred findings, the retrospective and a returned case or milestone. When a
+  closed milestone is reopened, number new findings after its highest closed ID. A new
+  result of a closed case or finding goes to `state.yaml` as the full entry under the
+  same ID and replaces the closed one.
 - **Decisions:** `decisions.md` from the [decision template](templates/decisions.md),
   only for a significant accepted product or design decision.
 - **Process history:** `process-history.md` from the
@@ -204,14 +203,10 @@ standards by section.
   developer-reported instruction or response problem, avoidable return or repeated
   correction, consequential tool blocker, mandatory stop or agreed process adjustment;
   also a model override or substituted role. The coordinator is the only writer.
-- **Run card:** class L/XL, or any class on developer request: before the retrospective
-  (or when the developer stops the run early),
-  `run-card.md` from the [run card template](templates/run-card.md), with the token
-  table from `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed
-  sessions; narrow with `--since` or `--session`), the start values and the end usage,
-  read the same way after the developer's acceptance answer. Without the app tools ask
-  for the end `/usage` in the whole-feature acceptance question, not in a separate turn.
-  Facts only, "unknown" where missing.
+- **Run card:** only on developer request, any class: `run-card.md` from the
+  [run card template](templates/run-card.md) with the output of
+  `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed sessions; narrow
+  with `--since` or `--session`). It can be written after the feature too.
 
 ## Commits and Completion
 
@@ -227,6 +222,6 @@ independent PR review; then record the PR URL (`git.pr`) and the review result
 Without it, stop with the branch local. Merge is always the developer's.
 
 Complete only after the planned subtasks, whole-feature acceptance, Notion finalization
-or its not-applicable result, run card (when due), retrospective and the final records commit;
+or its not-applicable result, retrospective and the final records commit;
 publication follows and does not reopen the feature. A Notion failure keeps accepted
 development; retry only the pending finalization.

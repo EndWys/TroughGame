@@ -15,7 +15,8 @@ asset or instrumentation edits. Acceptance here concerns only the selected miles
 
 Feature ID, selected `MS-*` with its `FEAT-*`, accepted requirements, plan, the
 subtasks' architecture and the reviewed implementation. Technical checks from implementation and review are not
-repeated here, except PlayMode tests, which run only at this stage.
+repeated here, except PlayMode tests: implementation runs only those of its own change,
+this stage runs the milestone's set.
 
 ## Case Owners
 
@@ -53,7 +54,7 @@ case only to confirm what the agent already verified.
 4. Record developer cases as `pending_developer`. A case about a visible fact stays with the agent when a
    screenshot can show it; do not hand it to the developer for lack of an overlay-free view. They are played once at the end of
    the feature: Automatic at `manual_check`, Manual at the start of `acceptance`. A
-   developer checkpoint in `checkpoints` (or an XL milestone) moves them earlier.
+   developer checkpoint in `checkpoints` moves them earlier.
 5. Manual: present the result and ask for acceptance of this milestone's verification.
    Automatic: record it and continue.
 
@@ -94,8 +95,10 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   PlayMode regression tests for key `AC-*` that the architectures planned and
   implementation added, run only as `Tools/AI/validate-unity.ps1 -Mode PlayMode
   [-Filter <name>]`. Before and after the tests record
-  `git status --porcelain --ignored -- Assets ProjectSettings Packages`; any difference
-  stops verification as `project_changed`.
+  `git status --porcelain --ignored -- Assets ProjectSettings Packages`; a difference
+  stops verification as `project_changed`, and the report names the files. A tracked file
+  whose `git diff --ignore-cr-at-eol` is empty changed only its line endings: it is not a
+  project change. The playtest driver applies the same rule itself.
 - **Network cases.** A case about replication, roles or latency runs with `-Network`:
   host in the main Editor, client in the MPPM virtual player, the same scenario file in
   both (`pt.Role`, `pt.IsHost`/`pt.IsClient`). Start with `pt.StartNetwork()`; exchange

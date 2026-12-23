@@ -9,8 +9,8 @@ disable-model-invocation: true
 Follow [Common Stage Rules](../unity-feature-development-v2/stage-rules.md); this file
 adds only the implementation stage specifics. This stage edits code, assets, scenes
 and tests and runs the technical checks; it does not commit, call Notion or dispatch
-subagents. The coordinator may delegate the whole stage to `unity-implementer` for a
-large M/L/XL subtask; that agent follows this skill unchanged.
+subagents. The coordinator's Delegation and Models table says when `unity-implementer`
+runs the whole stage; that agent follows this skill unchanged.
 
 ## Inputs
 
@@ -48,8 +48,10 @@ Run the AGENTS checks: strict architecture validation and `git diff --check`;
 runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the
 relevant EditMode tests, filtered to the change (`-Filter` takes one test name or
-namespace prefix; run once per filter). These are the light checks of a subtask: do not
-run PlayMode tests or agent playtests here; they run once at milestone verification.
+namespace prefix; run once per filter). When the subtask adds or changes PlayMode tests, or
+changes behavior an existing one covers, run those tests by `-Filter`. These are the
+light checks of a subtask: the full PlayMode set and agent playtests run once, at
+milestone verification.
 Add regression tests, PlayMode ones included, where they meaningfully protect the
 change. Keep actual outcomes for the coordinator's state; automated tests do not
 replace the developer's playtest.
