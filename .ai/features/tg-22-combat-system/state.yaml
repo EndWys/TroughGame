@@ -16,7 +16,7 @@ rework:
   round: 0
 
 stage: acceptance
-status: waiting_for_approval
+status: in_progress
 current_subtask: FEAT-018
 current_milestone: MS-05
 
@@ -31,8 +31,8 @@ results:
     status: accepted
     source: 'Ответ разработчика 23.12.2026: «Всё в порядке» на список CASE-015..018, 035..037, 039, 044, 046, 047, 057..059 и трёх подтверждений (отложение MS-05-VER-001, кадры 512 px PPU 50, хранение генератора в записях фичи)'
   acceptance:
-    status: waiting_for_approval
-    source: 'unity-acceptance 23.12.2026: пробел AC-002/AC-007 закрыт PlayMode-тестами; на решение разработчика — кадры NorthWest (DEC-004, RQ-011) как ограничение фичи; не проверено: H2, кадр Restart в сети, сборка вне Editor, буфер команд в сети'
+    status: accepted
+    source: 'Разработчик 23.12.2026: кадры NorthWest приемлемы для прототипа и приёмку не блокируют; непроверенное (сборка, кадр Restart в сети, H2, буфер в сети) проверяется позже; MS-05-VER-001 — «Отложить, публикуем». Coverage: unity-acceptance 23.12.2026, AC-002 и AC-007 закрыты PlayMode-тестами'
   notion_finalization:
     status: pending
   retrospective:
@@ -401,5 +401,6 @@ milestones:
     models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 20, playtest_reruns: 9}
 
 next_action:
-  owner: developer
-  description: 'Решить, нужно ли разбирать MS-05-VER-001 до публикации. Разработчик 23.12.2026: кадры NorthWest «приемлемы для протатипа», приёмку не блокируют; непроверенное (сборка, кадр Restart в сети, H2, буфер в сети) проверяется позже, когда прототип станет играбельным, приёмку не блокирует; «После того как мы выясним 1 вопрос - будем публиковать».'
+  owner: agent
+  description: 'git-flow publish: push, PR в main, unity-pr-review, запись PR. Затем отдельный вопрос о notion_finalization.'
+  authorization: 'Разработчик 23.12.2026: «Отложить, публикуем».'
