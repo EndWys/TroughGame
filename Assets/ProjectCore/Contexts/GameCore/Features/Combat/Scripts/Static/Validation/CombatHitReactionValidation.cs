@@ -19,12 +19,26 @@ namespace ProjectCore.GameCore
                 Quantize(config.HitstunProtectionSeconds, tickDeltaSeconds));
         }
 
+        public static CombatHitImpactData CompileImpact(CombatActionProfileConfig profile, float tickDeltaSeconds)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            if (!IsFinite(tickDeltaSeconds) || tickDeltaSeconds <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(tickDeltaSeconds), CombatHitReactionErrors.InvalidTickDelta);
+            if (!IsFinite(profile.HitstunSeconds) || profile.HitstunSeconds <= 0f)
+                throw new ArgumentException(CombatHitReactionErrors.HitstunMustBePositive, nameof(profile));
+            if (!IsNonNegative(profile.HitstopSeconds))
+                throw new ArgumentException(CombatHitReactionErrors.HitstopMustBeNonNegative, nameof(profile));
+
+            return new CombatHitImpactData(
+                Quantize(profile.HitstunSeconds, tickDeltaSeconds),
+                Quantize(profile.HitstopSeconds, tickDeltaSeconds));
+        }
+
         public static void Validate(CombatHitFeedbackConfig config)
         {
             if (config == null) throw new ArgumentNullException(nameof(config), CombatHitReactionErrors.MissingFeedbackConfig);
-            if (!IsNonNegative(config.HitstopSeconds) || !IsNonNegative(config.FlashSeconds) ||
-                !IsNonNegative(config.ShakeSeconds) || !IsNonNegative(config.ShakeAmplitude) ||
-                !IsNonNegative(config.ShakeFrequencyHz))
+            if (!IsNonNegative(config.FlashSeconds) || !IsNonNegative(config.ShakeSeconds) ||
+                !IsNonNegative(config.ShakeAmplitude) || !IsNonNegative(config.ShakeFrequencyHz))
                 throw new ArgumentException(CombatHitReactionErrors.FeedbackValueMustBeNonNegative, nameof(config));
             if (config.ShakeSeconds > 0f && config.ShakeFrequencyHz <= 0f)
                 throw new ArgumentException(CombatHitReactionErrors.ShakeFrequencyMustBePositive, nameof(config));

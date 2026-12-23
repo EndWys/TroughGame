@@ -364,11 +364,18 @@ namespace ProjectCore.TechnicalPrototype
             bool sawFlash = false;
             bool sawShake = false;
             bool sawHitstop = false;
+            bool sawReceivedHitstop = false;
+            bool frozeOnAnotherPose = false;
+            var enemyPresenter = enemy.GetComponentInChildren<EnemyAnimatorComponent>();
 
             void Sample()
             {
                 sawFlash |= enemyFeedback.FlashAmount > 0f;
                 sawShake |= enemyFeedback.ShakeOffset.sqrMagnitude > 0f;
+
+                sawReceivedHitstop |= enemyFeedback.IsReceivedHitstopActive;
+                frozeOnAnotherPose |= enemyFeedback.IsReceivedHitstopActive &&
+                    enemyPresenter.CurrentState != EnemyEntityState.Hitstun;
 
                 if (playerFeedback.IsHitstopActive)
                 {
@@ -412,6 +419,8 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(sawFlash, Is.True);
             Assert.That(sawShake, Is.True);
             Assert.That(sawHitstop, Is.True);
+            Assert.That(sawReceivedHitstop, Is.True, "The target freezes together with the attacker.");
+            Assert.That(frozeOnAnotherPose, Is.False, "The freeze starts on the hit pose, not on the pose before the hit.");
 
             // Re-rendering the same counters must not replay the feedback.
             for (int i = 0; i < 5; i++)
@@ -432,6 +441,124 @@ namespace ProjectCore.TechnicalPrototype
 
             // Hitstop is presentation only: the attack lasts its configured number of ticks (front attack: 36).
             Assert.That(attackTicks, Is.InRange(35, 38));
+        }
+
+        // Hit clip: 2 frames over a 40-tick hitstun, so the frame would change at tick 20, inside the hold (15..35).
+        [UnityTest]
+        public IEnumerator SoloReceivedHitstopHoldsTheHitIdleAndDeathPosesOfThePlayerAndThenReleasesThem()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            var hurtbox = player.GetComponentInChildren<CombatHurtboxComponent>();
+            var feedback = player.GetComponentInChildren<CombatHitFeedbackComponent>();
+            var clock = player.GetComponent<CombatAnimationClockComponent>();
+            Animator animator = player.GetComponentInChildren<Animator>();
+            var hit = new HoldSamples();
+            var idle = new HoldSamples();
+            var death = new HoldSamples();
+            var presenter = player.GetComponentInChildren<PlayerAnimatorComponent>();
+            bool frozeOnAnotherPose = false;
+            int t0 = -1;
+            int dt = 0;
+
+            void Sample()
+            {
+                bool held = feedback.IsReceivedHitstopActive;
+                if (dt >= 17 && dt <= 38) hit.Add(held, clock.HitTime);
+                if (dt >= 84 && dt <= 108) idle.Add(held, animator.speed);
+                if (dt >= 112) death.Add(held, clock.DeathTime);
+                // Both times are zero until the matching reaction is shown.
+                PlayerEntityState expected = clock.DeathTime > 0f ? PlayerEntityState.Dead : PlayerEntityState.Hitstun;
+                frozeOnAnotherPose |= held && (clock.DeathTime > 0f || clock.IsHitPoseStarted) &&
+                    presenter.CurrentAnimationState != expected;
+            }
+
+            yield return RunTickSequence(() =>
+            {
+                if (t0 < 0) t0 = (int)_runner.Tick.Raw;
+                dt = (int)_runner.Tick.Raw - t0;
+
+                if (dt == 0) Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(40, 5)), Is.True);
+                if (dt == 15) Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(15, 20)), Is.True);
+                // A weaker hit during the freeze must not shorten it.
+                if (dt == 17) Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(15, 0)), Is.True);
+
+                // The second hit falls on an idle player that is protected from hitstun.
+                if (dt == 70) Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 0)), Is.True);
+                if (dt == 82)
+                {
+                    Assert.That(player.CurrentState, Is.EqualTo(PlayerEntityState.Idle));
+                    Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 20)), Is.True);
+                }
+
+                if (dt == 110) Assert.That(hurtbox.TryApplyDamage(byte.MaxValue, new CombatHitImpactData(3, 20)), Is.True);
+            }, () =>
+            {
+                Sample();
+                return dt >= 145;
+            }, timeoutSeconds: 10f);
+
+            Assert.That(frozeOnAnotherPose, Is.False, "The freeze starts on the hit or death pose.");
+            hit.AssertHeldThenReleased("hit clip", 0.25f, 0.75f);
+            idle.AssertHeldThenReleased("idle animator speed", 0f, 1f);
+            death.AssertHeldThenReleased("death clip", 0.1f, null);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloReceivedHitstopPausesAProtectedEnemyAndThenReleasesIt()
+        {
+            yield return StartSolo();
+
+            EnemyNetworkEntityComponent enemy = SpawnEnemy();
+            var hurtbox = enemy.GetComponentInChildren<CombatHurtboxComponent>();
+            var feedback = enemy.GetComponentInChildren<CombatHitFeedbackComponent>();
+            Animator animator = enemy.GetComponentInChildren<Animator>();
+            var samples = new HoldSamples();
+            int t0 = -1;
+            int dt = 0;
+
+            yield return RunTickSequence(() =>
+            {
+                enemy.ChangeState(EnemyBehaviourStateType.Disabled);
+                if (t0 < 0) t0 = (int)_runner.Tick.Raw;
+                dt = (int)_runner.Tick.Raw - t0;
+
+                if (dt == 0) Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 0)), Is.True);
+                if (dt == 8)
+                {
+                    Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Hitstun));
+                    Assert.That(hurtbox.TryApplyDamage(1, new CombatHitImpactData(3, 20)), Is.True);
+                }
+            }, () =>
+            {
+                if (dt >= 10) samples.Add(feedback.IsReceivedHitstopActive, animator.speed);
+                return dt >= 40;
+            }, timeoutSeconds: 10f);
+
+            samples.AssertHeldThenReleased("enemy animator speed", 0f, 1f);
+        }
+
+        private sealed class HoldSamples
+        {
+            private readonly List<float> _held = new();
+            private readonly List<float> _released = new();
+
+            public void Add(bool isHeld, float value)
+            {
+                if (isHeld) _held.Add(value);
+                else if (_held.Count > 0) _released.Add(value);
+            }
+
+            public void AssertHeldThenReleased(string name, float heldValue, float? releasedValue)
+            {
+                Assert.That(_held.Count, Is.GreaterThanOrEqualTo(3), $"{name}: rendered frames during the freeze");
+                Assert.That(_held, Is.All.EqualTo(heldValue).Within(1e-4f), $"{name}: during the freeze");
+                Assert.That(_released, Is.Not.Empty, $"{name}: rendered frames after the freeze");
+                Assert.That(_released[^1], releasedValue.HasValue
+                    ? Is.EqualTo(releasedValue.Value).Within(1e-4f)
+                    : Is.GreaterThan(heldValue), $"{name}: after the freeze");
+            }
         }
 
         private static ScriptedInputReader UseScriptedInput()

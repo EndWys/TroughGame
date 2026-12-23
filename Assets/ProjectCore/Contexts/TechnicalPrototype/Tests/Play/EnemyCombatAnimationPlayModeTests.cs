@@ -160,6 +160,7 @@ namespace ProjectCore.TechnicalPrototype
             var activeTrail = new List<bool>();
             bool sawTrail = false;
             bool wasDashing = false;
+            var trace = new List<string>();
             PlaceOnFreeLine(enemy.transform, FindPlayer().transform, DashStartDistance);
             float deadline = Time.realtimeSinceStartup + 20f;
 
@@ -172,6 +173,7 @@ namespace ProjectCore.TechnicalPrototype
                 {
                     wasDashing = true;
                     string sprite = visual.sprite.name;
+                    trace.Add($"{sprite.Substring(sprite.Length - 3)}/{Time.unscaledDeltaTime * 1000f:F0}ms/{enemy.ActionRemainingTicks}");
                     if (sprite.Contains("_AttackDash_"))
                     {
                         frames.Add(int.Parse(sprite.Substring(sprite.Length - 3)));
@@ -192,7 +194,8 @@ namespace ProjectCore.TechnicalPrototype
 
             Assert.That(wasDashing, Is.True, "The dash enemy must dash at the player.");
             Assert.That(frames, Is.Ordered);
-            Assert.That(frames.Distinct().OrderBy(n => n), Is.EqualTo(Enumerable.Range(0, 6)));
+            Assert.That(frames.Distinct().OrderBy(n => n), Is.EqualTo(Enumerable.Range(0, 6)),
+                "Sprite, frame time and remaining ticks: " + string.Join(" ", trace));
             Assert.That(sawTrail, Is.True, "Speed lines are shown during the flight.");
             Assert.That(activeTrail, Is.All.True, "Speed lines are shown on the Active frames only.");
         }

@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5e44628288987544f84860b53c1d1aaa, type: 3}
   m_Name: Config_TechnicalPrototype_DashEnemy_HitFeedback
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatHitFeedbackConfig
-  _hitstopSeconds: 0.08
   _flashSeconds: 0.12
   _shakeSeconds: 0.15
   _shakeAmplitude: 0.04

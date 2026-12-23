@@ -71,6 +71,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public CombatHitReactionStateModel CombatHitReaction { get; private set; }
         // Default 0 is the first slot of the attack set, so no spawn-time initialization is needed.
         [Networked] private byte SelectedAttackSlotValue { get; set; }
+        [Networked] private TickTimer AttackChangeRejectedTimer { get; set; }
 
         #endregion
 
@@ -154,6 +155,16 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             SelectedAttackSlotValue = (byte)index;
+            AttackChangeRejectedTimer = TickTimer.None;
+        }
+
+        public bool IsAttackChangeRejected =>
+            AttackChangeRejectedTimer.IsRunning && !AttackChangeRejectedTimer.Expired(Runner);
+
+        public void RejectAttackChange()
+        {
+            AttackChangeRejectedTimer = TickTimer.CreateFromSeconds(
+                Runner, PlayerNetworkEntityConstants.AttackChangeRejectedSeconds);
         }
 
         #endregion

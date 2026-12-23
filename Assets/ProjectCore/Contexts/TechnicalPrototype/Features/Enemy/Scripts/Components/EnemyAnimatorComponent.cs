@@ -53,7 +53,8 @@ namespace ProjectCore.TechnicalPrototype
 
         protected override void OnClientRender()
         {
-            CurrentState = _state.CurrentState;
+            CurrentState = _animationClock.IsDeathPoseStarted ? EnemyEntityState.Dead :
+                _animationClock.IsHitPoseStarted ? EnemyEntityState.Hitstun : _state.CurrentState;
             Vector2 position = ParentNetworkBehaviour.transform.position;
             CombatActionStateModel action = _action.CombatAction;
 
@@ -100,6 +101,10 @@ namespace ProjectCore.TechnicalPrototype
                 _ => 0f,
             };
 
+            // Clips with an explicit time are held by the clock; the animator must keep running to enter their states.
+            bool isPaused = _animationClock.IsHeldByReceivedHit &&
+                CurrentState is EnemyEntityState.Idle or EnemyEntityState.Locomotion;
+            _animator.speed = isPaused ? 0f : 1f;
             _animator.SetInteger(EntityStateParameter, (int)CurrentState);
             _animator.SetFloat(DirectionXParameter, FacingDirection.x);
             _animator.SetFloat(DirectionYParameter, FacingDirection.y);
@@ -117,6 +122,7 @@ namespace ProjectCore.TechnicalPrototype
             FacingDirection = DefaultFacing;
             ClipTime = 0f;
             _hasAnchor = false;
+            if (_animator != null) _animator.speed = 1f;
         }
     }
 }

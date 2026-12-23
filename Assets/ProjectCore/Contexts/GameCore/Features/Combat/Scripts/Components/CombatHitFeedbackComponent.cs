@@ -4,7 +4,7 @@ using Zenject;
 
 namespace ProjectCore.GameCore
 {
-    /// <summary>Render-only hit feedback: target flash and shake, attacker hitstop flag (clips are held by the animation clock). Nothing here is networked.</summary>
+    /// <summary>Render-only hit feedback: target flash and shake, hitstop flags of both roles (clips are held by the animation clock). Nothing here is networked.</summary>
     public sealed class CombatHitFeedbackComponent : BaseNetworkEntityComponent
     {
         private static readonly int FlashAmountProperty = Shader.PropertyToID("_FlashAmount");
@@ -25,6 +25,9 @@ namespace ProjectCore.GameCore
         private float _flashElapsed;
         private float _shakeElapsed;
         private float _hitstopElapsed;
+        private float _hitstopSeconds;
+        private float _receivedHitstopElapsed;
+        private float _receivedHitstopSeconds;
 
         [Inject]
         private void Construct(ICombatHitReactionAccessor reaction)
@@ -36,7 +39,11 @@ namespace ProjectCore.GameCore
 
         public Vector2 ShakeOffset { get; private set; }
 
+        /// <summary>Attacker role: a hit of this entity was confirmed.</summary>
         public bool IsHitstopActive { get; private set; }
+
+        /// <summary>Target role: this entity was hit.</summary>
+        public bool IsReceivedHitstopActive { get; private set; }
 
         public int ReceivedFeedbackCount { get; private set; }
 
@@ -61,12 +68,17 @@ namespace ProjectCore.GameCore
             {
                 _flashElapsed = 0f;
                 _shakeElapsed = 0f;
+                // A weaker hit during a freeze never shortens it.
+                float remaining = Mathf.Max(0f, _receivedHitstopSeconds - _receivedHitstopElapsed);
+                _receivedHitstopSeconds = Mathf.Max(remaining, ToSeconds(state.ReceivedHitstopTicks));
+                _receivedHitstopElapsed = 0f;
                 ReceivedFeedbackCount++;
             }
 
             if (CombatHitEventUtility.Consume(state.ConfirmedHitId, ref _confirmedBaseline, ref _lastConfirmedId))
             {
                 _hitstopElapsed = 0f;
+                _hitstopSeconds = ToSeconds(state.ConfirmedHitstopTicks);
                 HitstopFeedbackCount++;
             }
 
@@ -80,16 +92,20 @@ namespace ProjectCore.GameCore
             ResetPresentation();
         }
 
+        private float ToSeconds(int ticks) => ticks > 0 ? ticks * ParentNetworkBehaviour.Runner.DeltaTime : 0f;
+
         private void Advance(float deltaTime)
         {
             _flashElapsed += deltaTime;
             _shakeElapsed += deltaTime;
             _hitstopElapsed += deltaTime;
+            _receivedHitstopElapsed += deltaTime;
 
             FlashAmount = CombatHitFeedbackUtility.FlashAmount(_flashElapsed, _config.FlashSeconds);
             ShakeOffset = CombatHitFeedbackUtility.ShakeOffset(
                 _shakeElapsed, _config.ShakeSeconds, _config.ShakeAmplitude, _config.ShakeFrequencyHz);
-            IsHitstopActive = _config.HitstopSeconds > 0f && _hitstopElapsed < _config.HitstopSeconds;
+            IsHitstopActive = _hitstopElapsed < _hitstopSeconds;
+            IsReceivedHitstopActive = _receivedHitstopElapsed < _receivedHitstopSeconds;
             Apply();
         }
 
@@ -98,9 +114,11 @@ namespace ProjectCore.GameCore
             _flashElapsed = float.MaxValue;
             _shakeElapsed = float.MaxValue;
             _hitstopElapsed = float.MaxValue;
+            _receivedHitstopElapsed = float.MaxValue;
             FlashAmount = 0f;
             ShakeOffset = Vector2.zero;
             IsHitstopActive = false;
+            IsReceivedHitstopActive = false;
             Apply();
         }
 

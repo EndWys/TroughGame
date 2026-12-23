@@ -112,8 +112,14 @@ namespace ProjectCore.TechnicalPrototype
                 ChangeState(PlayerEntityState.Hitstun);
             }
 
-            // Rejected presses leave no trace: the edge is derived anew every tick and is never stored.
-            if (payload.Input.CycleAttackPressed && PlayerAttackSelectionUtility.CanChange(_stateData.CurrentState))
+            if (!payload.Input.CycleAttackPressed) return;
+
+            // A rejected press is never stored or repeated: it only starts the feedback.
+            if (!PlayerAttackSelectionUtility.CanChange(_stateData.CurrentState))
+            {
+                _selection.RejectAttackChange();
+            }
+            else
             {
                 _selection.SetSelectedAttackIndex(
                     PlayerAttackSelectionUtility.Next(_selection.SelectedAttackIndex, _attackState.SlotCount));

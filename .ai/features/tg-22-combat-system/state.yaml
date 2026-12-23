@@ -15,7 +15,29 @@ git:
   pr: https://github.com/EndWys/TroughGame/pull/23
   pr_review: 'unity-pr-reviewer 23.12.2026 на b610f60: открытых P0-P2 нет, 5 замечаний P3: PR-23-REV-001 скорость не обнуляется при входе в Dodge и рывок (один тик сдвига), 002 папки ActionTiming*, 003 тексты ошибок в *Validation, 004 порядок членов, 005 PlayMode-тесты боя в Template. CI checks passed. Разработчик 23.12.2026: «Исправить REV-001», затем «мелкие правки по кодстайлу PR-23-REV-002 и дальше тоже стоит исправить». Повторная проверка: 001, 003, 004, 005 закрыты, 002 отозвано (CONTEXT002 запрещает Static в Scripts контекста), новых находок нет. EditMode 859/859; PlayMode 315/317: сторонний Zenject TestScene и плавающий SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown (в тесте враг не начал рывок; такой же провал был 22.12 до правок, в отдельных прогонах 3/3 passed, причина не выяснена); Strict 0 errors'
 rework:
-  round: 0
+  round: 1
+  branch: feature/tg-22-attack-reactions # новая ветка от origin/main 23598eb: PR 23 влит 23.12.2026
+  source: 'Ответ разработчика 23.12.2026: «Да, доработать» на предложение привести реакции боя к карточкам Notion до записи статусов. Правила: DEC-009. Требования тикета были приняты без перечитывания Notion, поэтому это расширение scope, подтверждённое разработчиком.'
+  remarks:
+    RW-01: {case: 'RQ-006, AC-009', quote: 'hitstop у цели', class: new, status: fixed}
+    RW-02: {case: 'RQ-006', quote: 'длительности по атакам', class: new, status: fixed}
+    RW-03: {case: 'RQ-014, AC-010', quote: 'подсказка при запрете замены', class: new, status: fixed}
+  checks:
+    - {name: 'EditMode', status: passed, source: '872/872, .ai/evidence/validation/20261223-120747-452-45f338f4-EditMode'}
+    - {name: 'PlayMode полный', status: passed, source: '318/319, .ai/evidence/validation/20261223-121336-607-dcb24584-PlayMode; единственный провал — сторонний Zenject TestSceneContextEvents.TestScene (нет сцены в build settings)'}
+    - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors'}
+    - {name: 'git diff --check', status: passed}
+  review: 'unity-code-reviewer 23.12.2026: REV-001 (P2), REV-002..004 (P3) исправлены и закрыты; повторно после правки позы — P0-P2 нет, REV-005 и REV-006 (P3) исправлены по предложению ревьюера, сами правки повторно не ревьюились.'
+  playtest:
+    CASE-060: {expected: 'Solo: hitstun/hitstop трёх атак, кадры атакующего и цели замирают', status: agent_passed, evidence: '.ai/evidence/playtest/tg-22-combat-system/rework-1/CASE-060-retest/20261223-114628-bfff4f'}
+    CASE-061: {expected: 'Solo: подсказка 1 с при запрете замены, атака и выбор не меняются', status: agent_passed, evidence: '.ai/evidence/playtest/tg-22-combat-system/rework-1/CASE-061/20261223-111347-b9f310'}
+    CASE-062: {expected: 'Сеть: значения и замирание укола на Host и клиенте', status: agent_passed, evidence: '.ai/evidence/playtest/tg-22-combat-system/rework-1/CASE-062-final', note: 'последний прогон standard выполнил координатор; он же исправил в сценарии паузу между нажатиями и проверку своего кадра: вне атаки держать нечего (DEC-009 п. 1)'}
+    CASE-031: {status: agent_passed}
+    CASE-041: {status: agent_passed}
+    CASE-044: {status: inconclusive, note: 'из 4 запусков standard полностью прошёл один; обычно не хватает последнего кадра удара Host на клиенте. Вероятно, окно записи: конец берётся по реплицированному состоянию, а кадр рисуется с задержкой интерполяции. Не подтверждено прогоном'}
+  open:
+    - 'CASE-062 ideal: первое нажатие смены атаки сразу после входа клиента показалось (0 -> 1) и через 0,4 с откатилось к 0; следующие нажатия сработали. Причина не выяснена.'
+    - 'Плавающие PlayMode-тесты Dash Enemy: появились до этой доработки, причина не выяснена; в последнем полном прогоне прошли.'
 
 stage: acceptance
 status: in_progress
@@ -404,4 +426,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Выполнить merge PR 23. Затем отдельный вопрос о notion_finalization.'
+  description: 'Проверить руками hitstop цели, различие трёх атак и подсказку при запрете замены (rework round 1).'

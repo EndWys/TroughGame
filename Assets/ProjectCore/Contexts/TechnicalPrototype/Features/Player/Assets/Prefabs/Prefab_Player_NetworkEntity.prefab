@@ -501,7 +501,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.GameCore.CombatAnimationClockComponent
   _config: {fileID: 11400000, guid: 6e06a6bbd12067d4babbe4f40d5c4e81, type: 2}
   _health: {fileID: 2581872621668351340}
-  _hitReaction: {fileID: 9008066882228293956}
   _feedback: {fileID: 7773298785034018751}
 --- !u!1 &5487017010984847453
 GameObject:

@@ -94,6 +94,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 context.Value(ReactionChannel, "Flash", _feedback.FlashAmount);
                 context.Value(ReactionChannel, "Hitstop", _feedback.IsHitstopActive);
+                context.Value(ReactionChannel, "Received Hitstop", _feedback.IsReceivedHitstopActive);
             }
         }
 

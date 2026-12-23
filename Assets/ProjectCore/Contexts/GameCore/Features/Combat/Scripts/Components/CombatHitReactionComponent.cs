@@ -19,9 +19,9 @@ namespace ProjectCore.GameCore
             _state = state ?? throw new ArgumentNullException(nameof(state));
         }
 
-        public int HitstunTicks => _timing.HitstunTicks;
+        public CombatHitImpactData DefaultImpact => new(_timing.HitstunTicks, 0);
 
-        public void RegisterReceivedHit(bool isLethal)
+        public void RegisterReceivedHit(CombatHitImpactData impact, bool isLethal)
         {
             if (!IsComponentAvailable || !HasHostAuthority) return;
 
@@ -29,11 +29,13 @@ namespace ProjectCore.GameCore
             CombatHitReactionStateModel state = _state.CombatHitReaction;
 
             state.ReceivedHitId++;
+            state.ReceivedHitstopTicks = impact.HitstopTicks;
             bool protectionOver = !state.ProtectionTimer.IsRunning || state.ProtectionTimer.Expired(runner);
             if (!isLethal && protectionOver)
             {
                 // Both timers start on the same tick: the protection interval counts from the hitstun start.
-                state.HitstunTimer = TickTimer.CreateFromTicks(runner, _timing.HitstunTicks);
+                state.HitstunTicks = impact.HitstunTicks;
+                state.HitstunTimer = TickTimer.CreateFromTicks(runner, impact.HitstunTicks);
                 state.ProtectionTimer = _timing.ProtectionTicks > 0
                     ? TickTimer.CreateFromTicks(runner, _timing.ProtectionTicks)
                     : TickTimer.None;
@@ -42,12 +44,13 @@ namespace ProjectCore.GameCore
             _state.SetCombatHitReaction(state);
         }
 
-        public void RegisterConfirmedHit()
+        public void RegisterConfirmedHit(CombatHitImpactData impact)
         {
             if (!IsComponentAvailable || !HasHostAuthority) return;
 
             CombatHitReactionStateModel state = _state.CombatHitReaction;
             state.ConfirmedHitId++;
+            state.ConfirmedHitstopTicks = impact.HitstopTicks;
             _state.SetCombatHitReaction(state);
         }
 

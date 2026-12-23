@@ -42,8 +42,14 @@ namespace ProjectCore.GameCore
             TryApplyDamage(amount);
         }
 
-        /// <summary>Host only. Returns false when the damage was rejected.</summary>
+        /// <summary>Host only. Damage that does not come from an attack. Returns false when the damage was rejected.</summary>
         public bool TryApplyDamage(byte amount)
+        {
+            return TryApplyDamage(amount, _hitReaction.DefaultImpact);
+        }
+
+        /// <summary>Host only. Returns false when the damage was rejected.</summary>
+        public bool TryApplyDamage(byte amount, CombatHitImpactData impact)
         {
             if (amount == 0 || !IsComponentAvailable || !HasHostAuthority) return false;
             if (_health.IsDead || _invulnerability?.IsInvulnerable == true) return false;
@@ -56,7 +62,7 @@ namespace ProjectCore.GameCore
                     ? TickTimer.CreateFromTicks(ParentNetworkBehaviour.Runner, DeathTicks)
                     : TickTimer.None,
             });
-            _hitReaction.RegisterReceivedHit(health == 0);
+            _hitReaction.RegisterReceivedHit(impact, health == 0);
             return true;
         }
 

@@ -13,7 +13,6 @@ namespace ProjectCore.GameCore
     {
         [SerializeField] private CombatAnimationConfig _config;
         [SerializeField] private CombatHealthComponent _health;
-        [SerializeField] private CombatHitReactionComponent _hitReaction;
         [SerializeField] private CombatHitFeedbackComponent _feedback;
 
         private ICombatActionTimelineAccessor _timeline;
@@ -21,6 +20,8 @@ namespace ProjectCore.GameCore
         private ICombatHealthAccessor _healthState;
         private ICombatHitReactionAccessor _reactionState;
         private CombatAnimationFrameData _shown;
+        private int _shownHitstunEndTick;
+        private int _shownDeathEndTick;
 
         [Inject]
         private void Construct(
@@ -49,12 +50,24 @@ namespace ProjectCore.GameCore
 
         public bool IsHeldByHitstop => _shown.IsHeldByHitstop;
 
+        /// <summary>Target role: every clip of this entity, including those played by the animator itself, keeps its pose.</summary>
+        public bool IsHeldByReceivedHit => _feedback.IsReceivedHitstopActive;
+
+        /// <summary>
+        /// The shown hit started a hitstun. The entity state follows a tick later, so the presentation takes the hit
+        /// pose from here: otherwise the freeze would begin on the previous pose and change it midway.
+        /// </summary>
+        public bool IsHitPoseStarted { get; private set; }
+
+        /// <summary>The shown state of health is dead; as with the hit pose, the entity state follows later.</summary>
+        public bool IsDeathPoseStarted { get; private set; }
+
         protected override void OnInitialize()
         {
             if (_timeline == null || _action == null || _healthState == null || _reactionState == null)
                 throw new InvalidOperationException("Combat animation clock requires its injected combat accessors.");
-            if (_health == null || _hitReaction == null || _feedback == null)
-                throw new InvalidOperationException("Combat animation clock requires health, hit reaction and feedback components.");
+            if (_health == null || _feedback == null)
+                throw new InvalidOperationException("Combat animation clock requires health and feedback components.");
 
             CombatAnimationValidation.Validate(_config);
             ResetValues();
@@ -72,7 +85,8 @@ namespace ProjectCore.GameCore
             {
                 float elapsed = RenderTick - (endTick - timing.TotalTicks);
                 _shown = CombatAnimationClockUtility.Evaluate(
-                    _shown, action.ExecutionId, action.ActionId, timing, elapsed, _feedback.IsHitstopActive, clip);
+                    _shown, action.ExecutionId, action.ActionId, timing, elapsed, _feedback.IsHitstopActive,
+                    IsHeldByReceivedHit, clip);
                 ActionClipIndex = clip.AnimatorClipIndex;
             }
             else
@@ -82,8 +96,16 @@ namespace ProjectCore.GameCore
                 ActionClipIndex = 0;
             }
 
-            HitTime = Progress(_reactionState.CombatHitReaction.HitstunTimer, _hitReaction.HitstunTicks, _config.HitFrames, 1f);
-            DeathTime = Progress(_healthState.DeathTimer, _health.DeathTicks, _config.DeathFrames, _config.DeathClipPortion);
+            CombatHitReactionStateModel reaction = _reactionState.CombatHitReaction;
+            // Once started, the pose stays until the freeze ends, even when the hitstun is shorter than the rest of it.
+            IsHitPoseStarted = IsHeldByReceivedHit && (IsHitPoseStarted ||
+                (reaction.HitstunTimer.TargetTick.HasValue && RenderTick < reaction.HitstunTimer.TargetTick.Value));
+            IsDeathPoseStarted = _healthState.DeathTimer.IsRunning;
+            HitTime = Progress(
+                reaction.HitstunTimer, reaction.HitstunTicks, _config.HitFrames, 1f, HitTime, ref _shownHitstunEndTick);
+            DeathTime = Progress(
+                _healthState.DeathTimer, _health.DeathTicks, _config.DeathFrames, _config.DeathClipPortion, DeathTime,
+                ref _shownDeathEndTick);
         }
 
         protected override void OnResetLocalRuntime()
@@ -91,12 +113,22 @@ namespace ProjectCore.GameCore
             ResetValues();
         }
 
-        private float Progress(TickTimer timer, int durationTicks, int frames, float portion)
+        private float Progress(
+            TickTimer timer, int durationTicks, int frames, float portion, float shownTime, ref int shownEndTick)
         {
-            if (!timer.IsRunning || !timer.TargetTick.HasValue || durationTicks <= 0) return 0f;
+            if (!timer.IsRunning || !timer.TargetTick.HasValue || durationTicks <= 0)
+            {
+                shownEndTick = 0;
+                return 0f;
+            }
 
+            int endTick = timer.TargetTick.Value;
+            // A reaction that starts with this hit shows its first pose; the hold keeps whatever pose is shown.
+            if (IsHeldByReceivedHit && endTick == shownEndTick) return shownTime;
+
+            shownEndTick = endTick;
             return CombatAnimationTimeUtility.EvaluateProgressTime(
-                RenderTick - (timer.TargetTick.Value - durationTicks), durationTicks, frames, portion);
+                RenderTick - (endTick - durationTicks), durationTicks, frames, portion);
         }
 
         private void ResetValues()
@@ -106,6 +138,10 @@ namespace ProjectCore.GameCore
             ActionClipIndex = 0;
             HitTime = 0f;
             DeathTime = 0f;
+            _shownHitstunEndTick = 0;
+            _shownDeathEndTick = 0;
+            IsHitPoseStarted = false;
+            IsDeathPoseStarted = false;
         }
     }
 }

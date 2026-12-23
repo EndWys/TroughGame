@@ -15,6 +15,8 @@ namespace ProjectCore.TechnicalPrototype
         private List<Action<HandlerPayload>> _handlers;
         // Local presentation copy of the replicated state, taken from the state change payload.
         private PlayerEntityState _currentState;
+        // The pose on screen; a hit or death pose starts before the replicated state changes.
+        private PlayerEntityState _shownState;
 
         protected override void OnInitialize()
         {
@@ -32,10 +34,15 @@ namespace ProjectCore.TechnicalPrototype
 
         protected override void OnClientRender()
         {
+            Show(_animationClock.IsDeathPoseStarted ? PlayerEntityState.Dead :
+                _animationClock.IsHitPoseStarted ? PlayerEntityState.Hitstun : _currentState);
             _playerAnimatorComponent.SetAttackClip(_animationClock.ActionClipIndex);
+            // Clips with an explicit time are held by the clock; the animator must keep running to enter their states.
+            _playerAnimatorComponent.SetPaused(_animationClock.IsHeldByReceivedHit &&
+                _shownState is PlayerEntityState.Idle or PlayerEntityState.Locomotion or PlayerEntityState.Dodge);
             // Outside the combat states the last clip time is kept, so the state being blended out
             // during a transition keeps its last frame instead of flashing frame 000 (MS-04-REV-001).
-            switch (_currentState)
+            switch (_shownState)
             {
                 case PlayerEntityState.Attack:
                     _playerAnimatorComponent.SetClipTime(_animationClock.ActionTime);
@@ -55,7 +62,11 @@ namespace ProjectCore.TechnicalPrototype
         {
             _handlers = null;
             _currentState = PlayerEntityState.Idle;
-            if (_playerAnimatorComponent != null) _playerAnimatorComponent.SetClipTime(0f);
+            _shownState = PlayerEntityState.Idle;
+            if (_playerAnimatorComponent == null) return;
+
+            _playerAnimatorComponent.SetClipTime(0f);
+            _playerAnimatorComponent.SetPaused(false);
         }
 
         public void Notify(HandlerPayload payload)
@@ -84,7 +95,18 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             _currentState = entityStateChangedPayload.CurrentEntityState;
-            switch (_currentState)
+            Play(_currentState);
+        }
+
+        private void Show(PlayerEntityState state)
+        {
+            if (_shownState != state) Play(state);
+        }
+
+        private void Play(PlayerEntityState state)
+        {
+            _shownState = state;
+            switch (state)
             {
                 case PlayerEntityState.Idle:
                     _playerAnimatorComponent.PlayIdle();
@@ -112,8 +134,8 @@ namespace ProjectCore.TechnicalPrototype
 
                 default:
                     throw new ArgumentOutOfRangeException(
-                        nameof(entityStateChangedPayload.CurrentEntityState),
-                        entityStateChangedPayload.CurrentEntityState,
+                        nameof(state),
+                        state,
                         "Player entity state does not have a presentation handler.");
             }
         }

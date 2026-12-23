@@ -25,3 +25,5 @@ MonoBehaviour:
     _size: {x: 0, y: 0}
     _rotationDegrees: 0
   _damage: 8
+  _hitstunSeconds: 0.3
+  _hitstopSeconds: 0.05
