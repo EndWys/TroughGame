@@ -9,7 +9,7 @@
 //   PlayMode tests only via validate-unity.ps1 -Mode PlayMode [-Filter <name>];
 //   other `unity command` calls must be read-only queries.
 // The main session and other agents are not affected. A safety net, not a sandbox.
-import { readStdin, deny, exe, resolveFrom, redirectTargets, under, rel, TEMP_DIRS, ROOT, walkCommand, parseGit, agentName } from './lib/shell.mjs';
+import { readStdin, deny, exe, resolveFrom, under, rel, TEMP_DIRS, ROOT, walkShell, parseGit, agentName } from './lib/shell.mjs';
 
 const READ_ONLY = new Set(['unity-code-reviewer', 'unity-pr-reviewer', 'unity-acceptance']);
 const RECEIPTS = `${ROOT}/.ai/notion/operations`;
@@ -33,8 +33,9 @@ function gitWrite(tok, dir, set) {
   return null;
 }
 
-// gh queries a read-only agent may run: `gh pr view|diff|checks|list|status`, `gh repo view`, `gh auth status`.
-const GH_READ = { pr: new Set(['view', 'diff', 'checks', 'list', 'status']), repo: new Set(['view']), auth: new Set(['status']) };
+// gh queries a read-only agent may run: `gh pr view|diff|checks|list|status`, `gh run view|list`,
+// `gh repo view`, `gh auth status`.
+const GH_READ = { pr: new Set(['view', 'diff', 'checks', 'list', 'status']), run: new Set(['view', 'list']), repo: new Set(['view']), auth: new Set(['status']) };
 function ghWrite(name, args) {
   if (name !== 'gh') return null;
   const words = args.filter((a) => !a.startsWith('-'));
@@ -43,15 +44,16 @@ function ghWrite(name, args) {
   return GH_READ[group]?.has(sub) ? null : `gh ${[group, sub].filter(Boolean).join(' ')} may write to GitHub`;
 }
 
-function readOnlyShell(cmd, cwd) {
-  for (const t of redirectTargets(cmd)) if (!inTemp(resolveFrom(cwd, t))) return `redirect to ${t}`;
-  return walkCommand(cmd, cwd, (tok, dir) => {
+function readOnlyShell(cmd, cwd, posix) {
+  return walkShell(cmd, cwd, posix, ({ tok, redirects, at, dir }) => {
+    for (const t of redirects) if (!inTemp(at(t))) return `redirect to ${t}`;
+    if (!tok.length) return null;
     const name = exe(tok[0]); const args = tok.slice(1);
     const g = gitWrite(tok, dir, GIT_WRITE); if (g) return `${g} changes Git state`;
     const gh = ghWrite(name, args); if (gh) return gh;
     if ((name === 'sed' || name === 'perl') && args.some((a) => /^-[a-z]*i/.test(a) || a.startsWith('--in-place'))) return `${name} -i edits files`;
     if (SH_WRITE.has(name) || PS_WRITE.has(name)) {
-      const bad = args.filter((a) => !a.startsWith('-')).find((p) => !inTemp(resolveFrom(dir, p)));
+      const bad = args.filter((a) => !a.startsWith('-')).find((p) => !inTemp(at(p)));
       if (bad) return `${tok[0]} ${bad} changes files`;
     }
     if (name === 'unity') return unityReadReason(args);
@@ -60,7 +62,7 @@ function readOnlyShell(cmd, cwd) {
 }
 
 const isState = (abs) => { const r = rel(abs); return r !== null && /^\.ai\/(features|bugs)\//.test(r); };
-const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest\//.test(r) || /^\.ai\/(features|bugs)\/[^/]+\/playtest\//.test(r)); };
+const isPlaytestPath = (abs) => { const r = rel(abs); return r !== null && (/^\.ai\/evidence\/playtest(\/|$)/.test(r) || /^\.ai\/(features|bugs)\/[^/]+\/playtest(\/|$)/.test(r)); };
 const PLAYTEST_SCRIPT = /(^|[\/])tools[\/]ai[\/]playtest[\/]invoke-playtest\.ps1$/i;
 const VALIDATE_SCRIPT = /(^|[\/])tools[\/]ai[\/]validate-unity\.ps1$/i;
 // The playtester runs PlayMode regression tests only as `validate-unity.ps1 -Mode PlayMode [-Filter <name>]`.
@@ -98,10 +100,11 @@ function unityReadReason(args) {
   return sub && UNITY_READ.has(sub) ? null : `unity command ${sub || ''} is not a read-only query`;
 }
 
-function playtesterShell(cmd, cwd) {
+function playtesterShell(cmd, cwd, posix) {
   const ok = (p) => isPlaytestPath(p) || inTemp(p);
-  for (const t of redirectTargets(cmd)) if (!ok(resolveFrom(cwd, t))) return `redirect to ${t}`;
-  return walkCommand(cmd, cwd, (tok, dir) => {
+  return walkShell(cmd, cwd, posix, ({ tok, redirects, at, dir }) => {
+    for (const t of redirects) if (!ok(at(t))) return `redirect to ${t}`;
+    if (!tok.length) return null;
     const name = exe(tok[0]); const args = tok.slice(1);
     if (name === 'powershell' || name === 'pwsh') {
       const i = args.findIndex((a) => /^-file$/i.test(a));
@@ -117,7 +120,7 @@ function playtesterShell(cmd, cwd) {
     const g = gitWrite(tok, dir, GIT_WRITE); if (g) return `${g} changes Git state`;
     if ((name === 'sed' || name === 'perl') && args.some((a) => /^-[a-z]*i/.test(a) || a.startsWith('--in-place'))) return `${name} -i edits files`;
     if (SH_WRITE.has(name) || PS_WRITE.has(name)) {
-      const bad = args.filter((a) => !a.startsWith('-')).find((p) => !ok(resolveFrom(dir, p)));
+      const bad = args.filter((a) => !a.startsWith('-')).find((p) => !ok(at(p)));
       if (bad) return `${tok[0]} ${bad} changes files`;
     }
     return null;
@@ -131,21 +134,22 @@ export function decide(input) {
   const tool = input.tool_name; const ti = input.tool_input || {}; const cwd = input.cwd || process.cwd();
   const file = ti.file_path || ti.notebook_path;
   const isWrite = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool);
+  const posix = tool === 'Bash';
   const isShell = (tool === 'Bash' || tool === 'PowerShell') && typeof ti.command === 'string';
 
   if (READ_ONLY.has(agent)) {
     if (isWrite && file && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: this agent is read-only; return findings to the coordinator`;
-    if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: this agent is read-only; return findings to the coordinator`; }
+    if (isShell) { const r = readOnlyShell(ti.command, cwd, posix); if (r) return `${r}: this agent is read-only; return findings to the coordinator`; }
     return null;
   }
   if (agent === 'unity-playtester') {
     if (isWrite && file && !isPlaytestPath(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-playtester writes only .ai/features/<f>/playtest/, .ai/bugs/<id>/playtest/ and .ai/evidence/playtest/`;
-    if (isShell) { const r = playtesterShell(ti.command, cwd); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1, PlayMode tests through validate-unity.ps1 and read-only queries`; }
+    if (isShell) { const r = playtesterShell(ti.command, cwd, posix); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1, PlayMode tests through validate-unity.ps1 and read-only queries`; }
     return null;
   }
   if (agent === 'unity-planner') {
     if (isWrite && file && !isPlanDoc(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-planner writes only feature-plan.md or subtasks/<FEAT>/architecture.md`;
-    if (isShell) { const r = readOnlyShell(ti.command, cwd); if (r) return `${r}: unity-planner inspects only; return the document to the coordinator`; }
+    if (isShell) { const r = readOnlyShell(ti.command, cwd, posix); if (r) return `${r}: unity-planner inspects only; return the document to the coordinator`; }
     return null;
   }
   if (NOTION_WRITERS.has(agent)) {
@@ -156,9 +160,12 @@ export function decide(input) {
   if (agent === 'unity-implementer') {
     if (isWrite && file && isState(resolveFrom(cwd, file))) return `${tool} ${file}: workflow state belongs to the coordinator`;
     if (isShell) {
-      for (const t of redirectTargets(ti.command)) if (isState(resolveFrom(cwd, t))) return `redirect to ${t}: workflow state belongs to the coordinator`;
-      const r = walkCommand(ti.command, cwd, (tok, dir) => gitWrite(tok, dir, IMPLEMENTER_GIT));
-      if (r) return `${r}: commits and branch changes belong to the coordinator`;
+      return walkShell(ti.command, cwd, posix, ({ tok, redirects, at, dir }) => {
+        const state = redirects.find((t) => isState(at(t)));
+        if (state) return `redirect to ${state}: workflow state belongs to the coordinator`;
+        const g = tok.length ? gitWrite(tok, dir, IMPLEMENTER_GIT) : null;
+        return g ? `${g}: commits and branch changes belong to the coordinator` : null;
+      });
     }
   }
   return null;

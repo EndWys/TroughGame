@@ -50,11 +50,10 @@ these limits and exceeds them only with the developer's accepted reason:
 | XL | up to 12 | up to 5 |
 
 Class XL: requirements reference the design document (GDD/Notion page) instead of
-copying it and keep only the RQ/AC this feature delivers. The coordinator adds a
-developer playtest checkpoint after every milestone. The first
-architecture of each milestone stops for developer acceptance in both modes. An
-unknown that blocks the design becomes an explicit spike subtask whose result is a
-decision, not production code.
+copying it and keep only the RQ/AC this feature delivers. Automatic adds no stops for
+XL: developer cases wait for `manual_check`, and the developer adds a stop through
+`checkpoints` when wanted. An unknown that blocks the design becomes an explicit spike
+subtask whose result is a decision, not production code.
 
 Record `mode`, `task_class` and `mode_authorization` (quote or message reference) in
 state. In the same message:
@@ -64,9 +63,7 @@ state. In the same message:
   `mcp__ccd_session_mgmt__get_usage` and `mcp__ccd_session_mgmt__get_session` (`self`,
   `permissionMode`); where these tools are missing (terminal CLI) or a read fails, ask
   the developer for `/usage` and the permission mode in this message, and record
-  "unknown" without an answer; never guess the values;
-- name the session model; if it is an Opus model and the developer did not ask for
-  Opus in this feature, recommend switching the session to Sonnet once.
+  "unknown" without an answer; never guess the values.
 
 Change mode or class only by developer command; propose reclassification when the
 scope grows and record it in `class_history`. Developer-added stops go to `checkpoints`
@@ -91,7 +88,7 @@ decision; there is no plan-update stage.
 | Stage | Skill (role) | Manual | Automatic |
 | --- | --- | --- | --- |
 | `requirements` | `unity-feature-requirements-v2` | developer accepts the document | one question round only on unclear points. S: no stop when clear; M: stop on material assumptions; L/XL: always stop |
-| `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue; XL: the first architecture of each milestone stops |
+| `planning`, `architecture` | `unity-feature-planning-v2`, `unity-feature-architecture-v2` (L/XL: `unity-planner`) | developer accepts the document | self-check RQ/AC coverage, `agent_passed`, continue |
 | `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
 | `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
 | `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
@@ -121,7 +118,8 @@ Stop, record the blocker and ask the developer when any of these occurs:
 - deleting assets this feature did not create; mass scene or prefab changes;
 - the Editor is unavailable for a required operation (finish independent code work first);
 - checks still fail after 2 fix attempts, or open P0–P2 remain after 2 review rounds;
-- an agent playtest reports `project_changed` (exit 7);
+- an agent playtest reports `project_changed` (exit 7; the driver already ignores
+  line-ending-only rewrites and names the changed files);
 - UI without a design source;
 - push or PR without the developer's explicit "yes"; merge, release or any Notion write;
 - a developer checkpoint from `checkpoints`.
@@ -161,9 +159,9 @@ Selecting this workflow authorizes only these subagents (`.claude/agents/`):
 
 | Role | Who | When |
 | --- | --- | --- |
-| Coordinator, requirements, S/M planning and architecture, default implementation | main session (session model; Sonnet recommended) | always |
+| Coordinator, requirements, S/M planning and architecture, implementation of S and small subtasks | main session (the developer's session model) | always |
 | Planning and architecture | `unity-planner` | L and XL |
-| Delegated implementation | `unity-implementer` | large M/L/XL subtasks; by default the coordinator implements |
+| Delegated implementation | `unity-implementer` | L/XL subtasks and large M ones; the coordinator implements a subtask itself when it changes only a few files or needs the current conversation |
 | Independent review | `unity-code-reviewer` (pass effort `high` for L/XL) | review stage, both modes; one reviewer per milestone round |
 | Network review pass | `unity-code-reviewer` with focus `network` | L/XL milestones that change Fusion networking: authority, RPCs, replicated state |
 | Agent playtest | `unity-playtester` | verification stage, both modes, all classes (scope by class); also rework and bugfix retests |

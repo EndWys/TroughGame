@@ -15,10 +15,12 @@ export const exe = (t) => path.basename(String(t || '')).toLowerCase().replace(/
 export const TEMP_DIRS = [os.tmpdir(), '/tmp'];
 
 // Split a command line into simple segments on && || ; | & and newlines (quotes respected).
-export function segments(cmd) {
+// `posix`: a backslash escapes the next character (Bash tool); PowerShell paths keep it literal.
+export function segments(cmd, posix = false) {
   const out = []; let cur = ''; let q = null;
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
+    if (posix && c === '\\' && q !== "'") { cur += cmd[i + 1] === '\n' ? ' ' : c + (cmd[i + 1] ?? ''); i++; continue; }
     if (q) { cur += c; if (c === q) q = null; continue; }
     if (c === '"' || c === "'") { q = c; cur += c; continue; }
     if (c === '&' && (cmd[i - 1] === '>' || cmd[i + 1] === '>')) { cur += c; continue; }
@@ -47,10 +49,11 @@ export function tokens(seg) {
 }
 
 // File targets of output redirections outside quotes; 2>&1 and null devices are ignored.
-export function redirectTargets(cmd) {
+export function redirectTargets(cmd, posix = false) {
   const out = []; let q = null;
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
+    if (posix && c === '\\' && q !== "'") { i++; continue; }
     if (q) { if (c === q) q = null; continue; }
     if (c === '"' || c === "'") { q = c; continue; }
     if (c !== '>') continue;
@@ -62,7 +65,7 @@ export function redirectTargets(cmd) {
     while (cmd[j] === ' ' || cmd[j] === '\t') j++;
     let t = '';
     if (cmd[j] === '"' || cmd[j] === "'") { const e = cmd.indexOf(cmd[j], j + 1); t = cmd.slice(j + 1, e < 0 ? undefined : e); j = e < 0 ? cmd.length : e + 1; }
-    else { while (j < cmd.length && !/[\s;|&<>]/.test(cmd[j])) t += cmd[j++]; }
+    else { while (j < cmd.length && !/[\s;|&<>)]/.test(cmd[j])) t += cmd[j++]; }
     i = j - 1;
     if (t && !/^(\/dev\/null|\$null|nul)$/i.test(t)) out.push(t);
   }
@@ -91,6 +94,67 @@ export function walkCommand(cmd, cwd, check) {
     if (['cd', 'set-location', 'pushd', 'sl'].includes(n) && tok[1]) { dir = resolveFrom(dir, tok[1]); continue; }
     const r = check(tok, dir);
     if (r) return r;
+  }
+  return null;
+}
+
+// Remove here-document bodies: they are data, not commands. A body fed to a shell stays, and so does a `<<` without
+// a closing line.
+export function stripHeredocs(cmd) {
+  const lines = cmd.split('\n'); const out = []; let q = null;
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n]; const ends = [];
+    out.push(line);
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '\\' && q !== "'") { i++; continue; }
+      if (q) { if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (!line.startsWith('<<', i)) continue;
+      if (line[i + 2] === '<') { i += 2; continue; }
+      const m = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2/.exec(line.slice(i));
+      if (m) { ends.push({ word: m[3], tabs: m[1] === '-' }); i += m[0].length - 1; }
+    }
+    if (!ends.length || /(^|[\s|;&(\/])(ba|z|da)?sh(\.exe)?(\s|$)|(powershell|pwsh)/i.test(line)) continue;
+    for (const { word, tabs } of ends) {
+      const close = lines.findIndex((l, k) => k > n && (tabs ? l.replace(/^\t+/, '') : l).replace(/\r$/, '') === word);
+      if (close < 0) break;
+      n = close;
+    }
+  }
+  return out.join('\n');
+}
+
+// Walk a command like the shell does: follow `cd`, expand variables assigned earlier in the same command and the
+// temp variables, skip here-document bodies. check({ tok, redirects, at }) gets one simple command; at(path) is the
+// absolute path. A path that starts with an unknown variable or substitution resolves inside the project, so the
+// callers' "temp only" rules refuse it.
+export function walkShell(cmd, cwd, posix, check) {
+  const tmp = os.tmpdir().replace(/\\/g, '/');
+  const env = posix ? { TEMP: tmp, TMP: tmp, TMPDIR: tmp } : {};
+  const expand = (s) => (posix
+    ? s.replace(/\$\{(\w+)\}|\$(\w+)/g, (all, a, b) => (Object.hasOwn(env, a ?? b) ? env[a ?? b] : all))
+    : s.replace(/\$env:te?mp\b|\$\{env:te?mp\}/gi, () => tmp));
+  let dir = cwd;
+  const at = (p) => {
+    let s = expand(String(p));
+    if (posix && /^\/tmp(\/|$)/.test(s)) s = tmp + s.slice(4); // Git Bash mounts the Windows temp folder there
+    return /^[$`~%]/.test(s) ? `${ROOT}/${s}` : resolveFrom(dir, s);
+  };
+  for (const seg of segments(posix ? stripHeredocs(cmd) : cmd, posix)) {
+    const r = check({ tok: tokens(seg), redirects: redirectTargets(seg, posix), at, dir });
+    if (r) return r;
+    let rest = seg.replace(/^(?:(?:do|then|else|!)\s+|[({]\s*)+/, '');
+    const loop = posix && /^(?:for|read)\s+(?:-\w+\s+)*(\w+)/.exec(rest);
+    if (loop) delete env[loop[1]];
+    const assigned = {}; let m;
+    while (posix && (m = /^(?:export\s+)?([A-Za-z_]\w*)=("[^"]*"|'[^']*'|\S*)\s*/.exec(rest))) {
+      assigned[m[1]] = expand(m[2].replace(/^(["'])(.*)\1$/s, '$2'));
+      rest = rest.slice(m[0].length);
+    }
+    if (!rest || rest.startsWith('$(')) Object.assign(env, assigned); // `A=x command` does not change A for later commands
+    const tok = tokens(rest);
+    if (tok[1] && ['cd', 'set-location', 'pushd', 'sl'].includes(exe(tok[0]))) dir = at(tok[1]);
   }
   return null;
 }

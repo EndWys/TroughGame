@@ -144,7 +144,43 @@ exit $exitCode
     Assert-Run 'another check' 'pass' $false 0 @('-Filter', 'Some.Tests')
     Assert-Run 'other filter fails' 'failed' $false 8 @('-Filter', 'Other.Tests')
     Assert-Run 'earlier pass after a failure elsewhere' 'pass' $false
-    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/reload/concurrent/reuse).'
+
+    # Project comparison of the playtest driver: its functions run here against a small git project.
+    $driverErrors = $null
+    $driver = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Playtest/Invoke-Playtest.ps1'), [ref]$null, [ref]$driverErrors)
+    Assert-True ($driverErrors.Count -eq 0) "Invoke-Playtest.ps1 does not parse: $($driverErrors -join '; ')"
+    foreach ($name in @('Get-ProjectSnapshot', 'Get-ProjectCheck', 'Get-ProjectChangeText')) {
+        $definition = $driver.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+        Assert-True ($null -ne $definition) "Function not found in Invoke-Playtest.ps1: $name"
+        . ([scriptblock]::Create($definition.Extent.Text))
+    }
+    $projectRoot = Join-Path $testRoot 'snapshot project'
+    New-Item -ItemType Directory -Path (Join-Path $projectRoot 'Assets') -Force | Out-Null
+    $settingsFile = Join-Path $projectRoot 'Assets/Panel Settings.asset'
+    $codeFile = Join-Path $projectRoot 'Assets/Code.cs'
+    function Invoke-SnapshotGit { $ErrorActionPreference = 'Continue'; & git -C $projectRoot -c user.name=fixture -c user.email=fixture@localhost @args 2>&1 | Out-Null }
+    Invoke-SnapshotGit init
+    Invoke-SnapshotGit config core.autocrlf true
+    [IO.File]::WriteAllText((Join-Path $projectRoot '.gitattributes'), "* text=auto`n")
+    [IO.File]::WriteAllText($settingsFile, "a: 1`r`nb: 2`r`n")
+    [IO.File]::WriteAllText($codeFile, "one`r`n")
+    Invoke-SnapshotGit add .
+    Invoke-SnapshotGit commit -m one
+    $before = Get-ProjectSnapshot
+    [IO.File]::WriteAllText($settingsFile, "a: 1`nb: 2`n")
+    $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
+    Assert-True ($check.unchanged -and $check.line_ending_only -contains 'Assets/Panel Settings.asset') "Line-ending rewrite counted as a project change: $($check | ConvertTo-Json)"
+    [IO.File]::WriteAllText($settingsFile, "a: 1`nb: 3`n")
+    $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
+    Assert-True (-not $check.unchanged -and (Get-ProjectChangeText -Check $check -During 'playtest') -match 'Panel Settings\.asset') "Content change with new line endings missed: $($check | ConvertTo-Json)"
+    $check = Get-ProjectCheck -Before (Get-ProjectSnapshot) -After $before
+    Assert-True (-not $check.unchanged) 'A reverted change was missed'
+    [IO.File]::WriteAllText($settingsFile, "a: 1`r`nb: 2`r`n")
+    [IO.File]::WriteAllText((Join-Path $projectRoot 'Assets/New.cs'), "new`n")
+    Remove-Item -LiteralPath $codeFile
+    $check = Get-ProjectCheck -Before $before -After (Get-ProjectSnapshot)
+    Assert-True (@($check.changed_files).Count -eq 2) "New and deleted files not reported: $($check | ConvertTo-Json)"
+    Write-Output 'Workflow tool regression checks: passed (validation success/rejection/inconclusive/failure/busy/hung/reload/concurrent/reuse; playtest project comparison).'
 }
 finally {
     if ($null -eq $previousScenario) { Remove-Item Env:TROUGH_WORKFLOW_TEST_SCENARIO -ErrorAction SilentlyContinue }

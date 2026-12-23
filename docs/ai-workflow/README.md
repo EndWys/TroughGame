@@ -45,8 +45,8 @@ recorded in `state.yaml` (schema 2) and change only by developer command.
   [Mode and Task Class](../../.claude/skills/unity-feature-development-v2/SKILL.md#mode-and-task-class).
 - **Classes**: S (1–3 files, short route), M (one mechanism, all stages), L (several
   systems or networking; requirements always confirmed, `unity-planner` plans),
-  XL (a whole game system or epic: design-document reference, a developer playtest after
-  each milestone, spike subtasks for unknowns). Signals and routing are in the coordinator.
+  XL (a whole game system or epic: design-document reference, spike subtasks for
+  unknowns). Signals and routing are in the coordinator.
 - **Milestones**: every class groups subtasks into milestones `MS-*`. A subtask gets
   architecture, implementation and light checks; review and agent playtest run once per
   milestone. The coordinator limits the number of subtasks and milestones per class.
@@ -58,8 +58,8 @@ misread / new by `unity-feature-rework`.
 
 The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
 in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
-model and effort are in each agent's frontmatter. The coordinator runs on the session
-model (Sonnet recommended; a skill cannot pin it); model limits are in `CLAUDE.md`.
+model and effort are in each agent's frontmatter. The coordinator runs on the
+developer's session model; model limits are in `CLAUDE.md`.
 
 ## Hooks and Permissions (`.claude/`)
 

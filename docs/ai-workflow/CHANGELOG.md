@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Fewer False Stops: XL, Line Endings, agent-guard — 2026-12-23
+
+- Automatic adds no stops for class XL: no developer playtest after each milestone and no acceptance of each milestone's
+  first architecture. The developer adds stops through `checkpoints`.
+- The coordinator no longer recommends switching the session model.
+- `unity-implementer` implements L/XL and large M subtasks; the coordinator implements small ones itself. Implementation
+  runs the PlayMode tests of its own change; the milestone's full set still runs at verification.
+- The playtest driver ignores a tracked file whose line endings alone changed (`project_check.line_ending_only`) and
+  names the changed files in `project_changed`. A content change still stops.
+- `agent-guard` follows `cd`, expands temp variables and variables set in the same command, skips here-document bodies
+  and allows `gh run view|list`. Role limits are unchanged.
+- Reason: the developer cancelled the XL stops in the combat feature; the old delegation and PlayMode rules did not
+  match practice; one milestone stopped on a line-ending rewrite; the guard refused commands that wrote only to temp.
+
 ## Source Recheck, Editor Reload Wait, Targeted Rework Playtest — 2026-12-23
 
 - Before the final developer playtest the coordinator re-reads the feature's Notion sources through

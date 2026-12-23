@@ -1,6 +1,6 @@
 ---
 name: unity-implementer
-description: Delegated implementer for one large, already-designed TroughGame feature subtask (class M/L/XL). Use only when the feature coordinator hands off the implementation stage; by default the coordinator implements itself.
+description: Delegated implementer for one already-designed TroughGame feature subtask (class L/XL, or a large M one). Use only when the feature coordinator hands off the implementation stage.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit

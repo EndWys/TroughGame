@@ -338,9 +338,47 @@ function Get-StartSceneProblem {
     return "The active Editor scene is '$(Get-Prop $active 'path')', but the game starts from '$startScene'. Open that scene in the Editor and run again. Nothing ran."
 }
 
+# Git status of the project folders. A tracked file that the Editor rewrote with other line endings only has no
+# content change: it is listed separately and does not count as a project change.
 function Get-ProjectSnapshot {
-    $status = & git -c "safe.directory=$($projectRoot -replace '\\','/')" -C $projectRoot status --porcelain --untracked-files=all --ignored -- Assets ProjectSettings Packages 2>$null
-    return (@($status) -join "`n")
+    $ErrorActionPreference = 'Continue' # git warnings on stderr are not failures
+    $git = @('-c', "safe.directory=$($projectRoot -replace '\\','/')", '-c', 'core.quotepath=off', '-c', 'core.safecrlf=false', '-C', $projectRoot)
+    $lines = @()
+    $lineEndingOnly = @()
+    foreach ($line in @(& git @git status --porcelain --untracked-files=all --ignored -- Assets ProjectSettings Packages 2>$null)) {
+        if ($line -match '^ M "?(.+?)"?$') {
+            $path = $Matches[1]
+            & git @git diff --quiet --ignore-cr-at-eol -- $path 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $lineEndingOnly += $path; continue }
+        }
+        $lines += $line
+    }
+    return [pscustomobject]@{ Lines = $lines; LineEndingOnly = $lineEndingOnly }
+}
+
+# Compares two snapshots; 'changed_files' has the status lines that appeared, disappeared or changed.
+function Get-ProjectCheck {
+    param([object]$Before, [object]$After)
+
+    $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
+    $changed = @(@($After.Lines | Where-Object { $_ -cnotin $Before.Lines }) + @($Before.Lines | Where-Object { $_ -cnotin $After.Lines } | ForEach-Object { "no longer: $_" }))
+    return [ordered]@{
+        unchanged = ($changed.Count -eq 0 -and -not $strayAssets)
+        changed_files = $changed
+        line_ending_only = @($After.LineEndingOnly)
+        before = ($Before.Lines -join "`n")
+        after = ($After.Lines -join "`n")
+        stray_assets_ai = $strayAssets
+    }
+}
+
+function Get-ProjectChangeText {
+    param([object]$Check, [string]$During)
+
+    $files = @($Check.changed_files)
+    if ($Check.stray_assets_ai) { $files += 'Assets/.ai' }
+    $more = if ($files.Count -gt 10) { " and $($files.Count - 10) more (project_check.changed_files)" } else { '' }
+    return "The project changed during the $During`: $((@($files | Select-Object -First 10) | ForEach-Object { $_.Trim() }) -join '; ')$more. Review before continuing."
 }
 
 # Stops Play Mode and confirms through 'editor status' that the Editor is back in Edit mode;
@@ -606,14 +644,13 @@ if ($isBatch) {
     $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
     $summary = ($cases | ForEach-Object { "$($_.scenario)@$($_.profile)=$($_.status)" }) -join ', '
     $batchAfter = Get-ProjectSnapshot
-    $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
-    $projectCheck = [ordered]@{ unchanged = ($batchBefore -eq $batchAfter -and -not $strayAssets); before = $batchBefore; after = $batchAfter; stray_assets_ai = $strayAssets }
+    $projectCheck = Get-ProjectCheck -Before $batchBefore -After $batchAfter
     if (-not $projectCheck.unchanged) { $worst = 7 }
     # A stall inside the batch is reported as stalled at the top level, with that case's diagnosis in the message.
     $stalledCase = @($cases | Where-Object { $_.status -eq 'stalled' }) | Select-Object -First 1
     $batchStatus = if ($stalledCase -and $worst -eq 6) { 'stalled' } else { $names[$worst] }
     $stalledText = if ($stalledCase) { " Stalled: $($stalledCase.scenario)@$($stalledCase.profile): $($stalledCase.message)" } else { '' }
-    Write-PlaytestResult -Status $batchStatus -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary.$stalledText$(if (-not $projectCheck.unchanged) { ' Assets/, ProjectSettings/ or Packages/ changed during the batch; review before continuing.' })" -Scenario ([pscustomobject]@{ cases = $cases }) -Project $projectCheck
+    Write-PlaytestResult -Status $batchStatus -ExitCode $worst -Message "Batch of $($scenarioFiles.Count) scenarios, $restarts session restart(s): $summary.$stalledText$(if (-not $projectCheck.unchanged) { " $(Get-ProjectChangeText -Check $projectCheck -During 'batch')" })" -Scenario ([pscustomobject]@{ cases = $cases }) -Project $projectCheck
 }
 
 # -NetworkProfile standard: one child run per standard profile (each its own MPPM start), one combined verdict.
@@ -852,10 +889,9 @@ if ($Network) {
     }
 
     $after = Get-ProjectSnapshot
-    $strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
-    $projectCheck = [ordered]@{ unchanged = ($before -eq $after -and -not $strayAssets); before = $before; after = $after; stray_assets_ai = $strayAssets }
+    $projectCheck = Get-ProjectCheck -Before $before -After $after
     if (-not $projectCheck.unchanged) {
-        Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message 'Assets/, ProjectSettings/ or Packages/ changed during the playtest; review before continuing.' -Scenario $scenarioResult -Project $projectCheck
+        Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message (Get-ProjectChangeText -Check $projectCheck -During 'playtest') -Scenario $scenarioResult -Project $projectCheck
     }
     if (-not $script:playModeStopped) {
         Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "The MPPM scenario did not stop ($($script:stopProblem)); stop it in the Editor before the next run. The scenario verdict is not reported." -Scenario $scenarioResult -Project $projectCheck
@@ -910,10 +946,9 @@ catch { $message = [string]$_ }
 finally { Stop-PlayModeSafely }
 
 $after = Get-ProjectSnapshot
-$strayAssets = Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\.ai')
-$projectCheck = [ordered]@{ unchanged = ($before -eq $after -and -not $strayAssets); before = $before; after = $after; stray_assets_ai = $strayAssets }
+$projectCheck = Get-ProjectCheck -Before $before -After $after
 if (-not $projectCheck.unchanged) {
-    Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message 'Assets/, ProjectSettings/ or Packages/ changed during the playtest; review before continuing.' -Scenario $scenarioResult -Project $projectCheck
+    Write-PlaytestResult -Status 'project_changed' -ExitCode 7 -Message (Get-ProjectChangeText -Check $projectCheck -During 'playtest') -Scenario $scenarioResult -Project $projectCheck
 }
 if (-not $script:playModeStopped) {
     Write-PlaytestResult -Status 'not_completed' -ExitCode 6 -Message "Play Mode did not stop after the scenario ($($script:stopProblem)); stop it in the Editor before the next run. The scenario verdict is not reported." -Scenario $scenarioResult -Project $projectCheck
