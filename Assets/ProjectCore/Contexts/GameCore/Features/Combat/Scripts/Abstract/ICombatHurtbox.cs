@@ -12,6 +12,6 @@ namespace ProjectCore.GameCore
 
         CombatShapeData WorldShape { get; }
 
-        bool TryApplyDamage(byte amount);
+        bool TryApplyDamage(byte amount, CombatHitImpactData impact);
     }
 }

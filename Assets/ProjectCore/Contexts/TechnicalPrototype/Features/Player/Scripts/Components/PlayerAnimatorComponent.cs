@@ -61,6 +61,12 @@ namespace ProjectCore.TechnicalPrototype
             _animator.SetFloat(ActionTimeParameter, normalizedTime);
         }
 
+        /// <summary>Freezes or resumes the clips that run on animator time.</summary>
+        public void SetPaused(bool isPaused)
+        {
+            _animator.speed = isPaused ? 0f : 1f;
+        }
+
         public void SetFacingDirection(PlayerFacingDirection facingDirection)
         {
             Vector2 direction = PlayerFacingDirectionUtility.ToVector(facingDirection);

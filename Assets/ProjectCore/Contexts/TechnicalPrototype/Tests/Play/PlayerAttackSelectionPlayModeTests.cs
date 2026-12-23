@@ -18,6 +18,8 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class PlayerAttackSelectionPlayModeTests
     {
         private static readonly int[] Damage = { 10, 8, 15 };
+        private static readonly int[] HitstunTicks = { 24, 18, 30 };
+        private static readonly int[] HitstopTicks = { 5, 3, 8 };
         // Sword 12+6+18, Spin 15+9+21, Thrust 9+6+24 ticks at 60 Hz.
         private static readonly int[] TotalTicks = { 36, 45, 39 };
 
@@ -69,6 +71,9 @@ namespace ProjectCore.TechnicalPrototype
                 Assert.That(before - enemy.Health, Is.EqualTo(Damage[slot]), $"slot {slot}");
                 Assert.That(result.DamagePhases, Is.EqualTo(new[] { ActionPhase.Active }), $"slot {slot}");
                 Assert.That(result.MaxHitCount, Is.EqualTo(1), $"slot {slot}");
+                Assert.That(enemy.CombatHitReaction.HitstunTicks, Is.EqualTo(HitstunTicks[slot]), $"slot {slot}");
+                Assert.That(enemy.CombatHitReaction.ReceivedHitstopTicks, Is.EqualTo(HitstopTicks[slot]), $"slot {slot}");
+                Assert.That(player.CombatHitReaction.ConfirmedHitstopTicks, Is.EqualTo(HitstopTicks[slot]), $"slot {slot}");
                 Assert.That(player.SelectedAttackIndex, Is.EqualTo(slot));
             }
 
@@ -139,6 +144,7 @@ namespace ProjectCore.TechnicalPrototype
             int presses = 0;
             bool started = false;
             bool finished = false;
+            bool sawRejection = false;
             var machine = player.GetComponentInChildren<PlayerEntityStateMachine>();
             input.Move = Vector2.right;
             input.Attack = true;
@@ -155,6 +161,7 @@ namespace ProjectCore.TechnicalPrototype
                     }
 
                     attackTicks++;
+                    sawRejection |= player.IsAttackChangeRejected;
                     seenPhases.Add(machine.CurrentActionPhase);
                     lastExecution = player.CombatAction.ExecutionId;
                     Assert.That(player.SelectedAttackIndex, Is.EqualTo(2));
@@ -174,10 +181,22 @@ namespace ProjectCore.TechnicalPrototype
             }, () => finished, timeoutSeconds: 10f);
 
             Assert.That(presses, Is.GreaterThan(10));
+            Assert.That(sawRejection, Is.True, "a forbidden change gives feedback");
             Assert.That(seenPhases, Is.SupersetOf(new[]
                 { ActionPhase.Preparation, ActionPhase.Active, ActionPhase.Recovery }));
             Assert.That(lastExecution, Is.EqualTo(firstExecution + 1), "the chained execution ran");
             Assert.That(attackTicks, Is.GreaterThan(TotalTicks[2]));
+
+            // The feedback ends by itself 1 s (60 ticks) after the last forbidden press.
+            int idleTicks = 0;
+            bool sawFeedbackAfterAttack = false;
+            yield return RunTickSequence(() =>
+            {
+                sawFeedbackAfterAttack |= player.IsAttackChangeRejected;
+                idleTicks++;
+            }, () => idleTicks >= 65);
+            Assert.That(sawFeedbackAfterAttack, Is.True);
+            Assert.That(player.IsAttackChangeRejected, Is.False);
 
             // After the attack the selection works again.
             yield return Cycle(player, input, 0);

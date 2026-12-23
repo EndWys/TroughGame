@@ -48,11 +48,26 @@ namespace ProjectCore.TechnicalPrototype
             CombatHitFeedbackConfig config = Feedback(folder, name);
 
             Assert.DoesNotThrow(() => CombatHitReactionValidation.Validate(config));
-            Assert.That(config.HitstopSeconds, Is.EqualTo(0.08f));
             Assert.That(config.FlashSeconds, Is.EqualTo(0.12f));
             Assert.That(config.ShakeSeconds, Is.EqualTo(0.15f));
             Assert.That(config.ShakeAmplitude, Is.EqualTo(0.04f));
             Assert.That(config.ShakeFrequencyHz, Is.EqualTo(40f));
+        }
+
+        [TestCase("Player", "Player_FrontAttack", 24, 5)]
+        [TestCase("Player", "Player_SpinAttack", 18, 3)]
+        [TestCase("Player", "Player_ThrustAttack", 30, 8)]
+        [TestCase("Enemy", "Enemy_ShortAttack", 15, 5)]
+        [TestCase("Enemy", "Enemy_DashAttack", 15, 5)]
+        public void AttacksCarryTheirOwnHitstunAndHitstop(string folder, string name, int hitstunTicks, int hitstopTicks)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<CombatActionProfileConfig>(
+                $"{Features}{folder}/Assets/Configs/Config_TechnicalPrototype_{name}.asset");
+
+            CombatHitImpactData impact = CombatHitReactionValidation.CompileImpact(profile, Dt);
+
+            Assert.That(impact.HitstunTicks, Is.EqualTo(hitstunTicks));
+            Assert.That(impact.HitstopTicks, Is.EqualTo(hitstopTicks));
         }
 
         [Test]

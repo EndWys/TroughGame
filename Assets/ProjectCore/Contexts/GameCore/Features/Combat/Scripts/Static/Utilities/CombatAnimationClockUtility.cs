@@ -18,6 +18,7 @@ namespace ProjectCore.GameCore
             ActionTimingData timing,
             float elapsedTicks,
             bool isHitstopActive,
+            bool isHeldByReceivedHit,
             CombatAnimationClipData clip)
         {
             // A corrected prediction can reuse the execution id for another action.
@@ -36,6 +37,11 @@ namespace ProjectCore.GameCore
 
                 // Hitstop holds the contact pose, not the wind-up frame.
                 elapsedTicks = Math.Max(elapsedTicks, timing.PreparationTicks);
+            }
+            else if (sameExecution && isHeldByReceivedHit)
+            {
+                // A target hit during its own action freezes as it is; the action itself keeps running.
+                return new CombatAnimationFrameData(executionId, actionId, shown.ActionTime, shown.ActionPhase, false);
             }
 
             float time = CombatAnimationTimeUtility.EvaluateActionTime(timing, elapsedTicks, clip);

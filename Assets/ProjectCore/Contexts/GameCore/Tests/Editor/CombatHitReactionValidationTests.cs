@@ -64,10 +64,47 @@ namespace ProjectCore.GameCore
             }
         }
 
+        [TestCase(0.4f, 0.08f, 24, 5)]
+        [TestCase(0.5f, 0.12f, 30, 8)]
+        [TestCase(0.25f, 0f, 15, 0)]
+        public void ImpactOfAnAttackCompilesToTicks(float stun, float hitstop, int stunTicks, int hitstopTicks)
+        {
+            CombatActionProfileConfig profile = CreateProfile(stun, hitstop);
+            try
+            {
+                CombatHitImpactData impact = CombatHitReactionValidation.CompileImpact(profile, Dt);
+
+                Assert.That(impact.HitstunTicks, Is.EqualTo(stunTicks));
+                Assert.That(impact.HitstopTicks, Is.EqualTo(hitstopTicks));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [TestCase(0f, 0.08f)]
+        [TestCase(float.NaN, 0.08f)]
+        [TestCase(0.25f, -0.01f)]
+        [TestCase(0.25f, float.PositiveInfinity)]
+        public void InvalidImpactIsRejectedWithTheActionProfile(float stun, float hitstop)
+        {
+            CombatActionProfileConfig profile = CreateProfile(stun, hitstop);
+            try
+            {
+                Assert.Throws<ArgumentException>(() => CombatHitReactionValidation.CompileImpact(profile, Dt));
+                Assert.Throws<ArgumentException>(() => CombatActionProfileValidation.CompileTiming(profile, Dt));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
         [Test]
         public void FeedbackConfigValidation()
         {
-            CombatHitFeedbackConfig config = CreateFeedback(0.08f, 0.12f, 0.15f, 0.04f, 40f);
+            CombatHitFeedbackConfig config = CreateFeedback(0.12f, 0.15f, 0.04f, 40f);
             try
             {
                 Assert.DoesNotThrow(() => CombatHitReactionValidation.Validate(config));
@@ -79,10 +116,10 @@ namespace ProjectCore.GameCore
                 Set(config, "_shakeSeconds", 0f);
                 Assert.DoesNotThrow(() => CombatHitReactionValidation.Validate(config));
 
-                Set(config, "_hitstopSeconds", -1f);
+                Set(config, "_flashSeconds", -1f);
                 Assert.Throws<ArgumentException>(() => CombatHitReactionValidation.Validate(config));
 
-                Set(config, "_hitstopSeconds", float.NaN);
+                Set(config, "_flashSeconds", float.NaN);
                 Assert.Throws<ArgumentException>(() => CombatHitReactionValidation.Validate(config));
             }
             finally
@@ -100,11 +137,20 @@ namespace ProjectCore.GameCore
             return config;
         }
 
+        private static CombatActionProfileConfig CreateProfile(float stun, float hitstop)
+        {
+            var profile = ScriptableObject.CreateInstance<CombatActionProfileConfig>();
+            typeof(CombatActionProfileConfig).GetField("_actionId", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(profile, (ushort)1);
+            Set(profile, "_hitstunSeconds", stun);
+            Set(profile, "_hitstopSeconds", hitstop);
+            return profile;
+        }
+
         private static CombatHitFeedbackConfig CreateFeedback(
-            float hitstop, float flash, float shake, float amplitude, float frequency)
+            float flash, float shake, float amplitude, float frequency)
         {
             var config = ScriptableObject.CreateInstance<CombatHitFeedbackConfig>();
-            Set(config, "_hitstopSeconds", hitstop);
             Set(config, "_flashSeconds", flash);
             Set(config, "_shakeSeconds", shake);
             Set(config, "_shakeAmplitude", amplitude);

@@ -5,6 +5,7 @@ namespace ProjectCore.GameCore
         public const string MissingConfig = "Combat hit reaction config is missing.";
         public const string InvalidTickDelta = "Tick delta must be a positive finite number.";
         public const string HitstunMustBePositive = "Hitstun duration must be a positive finite number of seconds.";
+        public const string HitstopMustBeNonNegative = "Hitstop duration must be a nonnegative finite number of seconds.";
         public const string ProtectionMustBeNonNegative = "Hitstun protection must be a nonnegative finite number of seconds.";
         public const string DurationExceedsTickRange = "Duration exceeds the tick range.";
         public const string MissingFeedbackConfig = "Combat hit feedback config is missing.";

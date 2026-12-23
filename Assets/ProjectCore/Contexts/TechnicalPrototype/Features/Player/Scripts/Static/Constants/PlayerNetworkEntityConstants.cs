@@ -6,6 +6,8 @@ namespace ProjectCore.TechnicalPrototype
     {
         public const string EntitiesContainer = "Player.EntitiesContainer";
 
+        public const float AttackChangeRejectedSeconds = 1f;
+
         public const NetworkEntityType Player = NetworkEntityType.Player;
     }
 }

@@ -35,6 +35,11 @@ namespace ProjectCore.GameCore
             return IsAvailable && _health.TryApplyDamage(amount);
         }
 
+        public bool TryApplyDamage(byte amount, CombatHitImpactData impact)
+        {
+            return IsAvailable && _health.TryApplyDamage(amount, impact);
+        }
+
         protected override void OnInitialize()
         {
             if (_health == null || _registry == null)

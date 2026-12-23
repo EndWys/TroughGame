@@ -72,11 +72,12 @@ namespace ProjectCore.GameCore
             _registry.FillOverlapping(_health.Team, shape, _candidates);
 
             byte damage = (byte)profile.Damage;
+            CombatHitImpactData impact = CombatHitReactionValidation.CompileImpact(profile, parent.Runner.DeltaTime);
             bool confirmed = false;
             for (int i = 0; i < _candidates.Count; i++)
             {
                 ICombatHurtbox target = _candidates[i];
-                if (!_hitTargets.Contains(target.TargetId) && target.TryApplyDamage(damage))
+                if (!_hitTargets.Contains(target.TargetId) && target.TryApplyDamage(damage, impact))
                 {
                     _hitTargets.Add(target.TargetId);
                     confirmed = true;
@@ -84,7 +85,7 @@ namespace ProjectCore.GameCore
             }
 
             // One hitstop event per attacker tick, however many targets accepted the damage.
-            if (confirmed) _hitReaction.RegisterConfirmedHit();
+            if (confirmed) _hitReaction.RegisterConfirmedHit(impact);
         }
 
         protected override void OnResetLocalRuntime()

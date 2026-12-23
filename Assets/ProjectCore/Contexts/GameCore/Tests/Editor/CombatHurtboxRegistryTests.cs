@@ -59,7 +59,7 @@ namespace ProjectCore.GameCore
             public bool IsAvailable { get; }
             public CombatShapeData WorldShape =>
                 new(CombatShapeType.Circle, _center, Vector2.zero, 0.25f, 0f);
-            public bool TryApplyDamage(byte amount) => false;
+            public bool TryApplyDamage(byte amount, CombatHitImpactData impact) => false;
         }
     }
 }

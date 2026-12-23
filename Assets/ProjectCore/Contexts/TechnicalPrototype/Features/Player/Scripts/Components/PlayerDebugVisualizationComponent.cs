@@ -96,6 +96,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 context.Value(ReactionChannel, "Flash", _feedback.FlashAmount);
                 context.Value(ReactionChannel, "Hitstop", _feedback.IsHitstopActive);
+                context.Value(ReactionChannel, "Received Hitstop", _feedback.IsReceivedHitstopActive);
             }
         }
 
@@ -215,9 +216,15 @@ namespace ProjectCore.TechnicalPrototype
             {
                 context.Label(
                     labelsBasePosition - Vector3.up * WorldLabelSpacing * 4f,
-                    $"Attack: {_entityStateMachine.SelectedAttackLabel}",
+                    GetSelectedAttackWorldLabel(),
                     StateChannel);
             }
+        }
+
+        private string GetSelectedAttackWorldLabel()
+        {
+            string label = $"Attack: {_entityStateMachine.SelectedAttackLabel}";
+            return _playerNetworkEntity.IsAttackChangeRejected ? $"{label} | change is locked now" : label;
         }
 
         private string GetInputBufferWorldLabel()

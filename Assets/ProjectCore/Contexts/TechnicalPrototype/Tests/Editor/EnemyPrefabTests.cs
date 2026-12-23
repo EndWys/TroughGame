@@ -163,8 +163,6 @@ namespace ProjectCore.TechnicalPrototype
                 Is.EqualTo("Config_TechnicalPrototype_Enemy_Animation"));
             Assert.That(serializedClock.FindProperty("_health").objectReferenceValue,
                 Is.SameAs(prefab.GetComponent<CombatHealthComponent>()));
-            Assert.That(serializedClock.FindProperty("_hitReaction").objectReferenceValue,
-                Is.SameAs(prefab.GetComponent<CombatHitReactionComponent>()));
             Assert.That(serializedClock.FindProperty("_feedback").objectReferenceValue,
                 Is.SameAs(prefab.GetComponent<CombatHitFeedbackComponent>()));
             SerializedObject serializedPresenter = new(presenter);

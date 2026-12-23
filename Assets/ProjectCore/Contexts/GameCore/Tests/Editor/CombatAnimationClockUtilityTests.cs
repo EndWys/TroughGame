@@ -12,8 +12,9 @@ namespace ProjectCore.GameCore
         private static readonly CombatAnimationClipData SwordClip = new(ActionId, 1, 2, 2, 2);
 
         private static CombatAnimationFrameData Render(
-            CombatAnimationFrameData shown, float elapsed, bool hitstop = false, ushort actionId = ActionId) =>
-            CombatAnimationClockUtility.Evaluate(shown, Execution, actionId, Sword, elapsed, hitstop, SwordClip);
+            CombatAnimationFrameData shown, float elapsed, bool hitstop = false, ushort actionId = ActionId,
+            bool receivedHit = false) =>
+            CombatAnimationClockUtility.Evaluate(shown, Execution, actionId, Sword, elapsed, hitstop, receivedHit, SwordClip);
 
         private static float Frame(int frame) => (frame + 0.5f) / 6f;
 
@@ -75,6 +76,22 @@ namespace ProjectCore.GameCore
 
             Assert.That(first.IsHeldByHitstop, Is.False);
             Assert.That(first.ActionTime, Is.EqualTo(Frame(0)).Within(1e-6f));
+        }
+
+        [Test]
+        public void ReceivedHitKeepsTheShownPoseWithoutJumpingToContact()
+        {
+            CombatAnimationFrameData shown = Render(default, 7f);
+
+            CombatAnimationFrameData held = Render(shown, 13f, receivedHit: true);
+
+            Assert.That(held.IsHeldByHitstop, Is.False);
+            Assert.That(held.ActionTime, Is.EqualTo(Frame(1)).Within(1e-6f));
+            Assert.That(held.ActionPhase, Is.EqualTo(ActionPhase.Preparation));
+
+            // The own hit of the same execution still shows contact, and the clip catches up after the hold.
+            Assert.That(Render(held, 13f, true, receivedHit: true).ActionTime, Is.EqualTo(Frame(2)).Within(1e-6f));
+            Assert.That(Render(held, 18f).ActionTime, Is.EqualTo(Frame(4)).Within(1e-6f));
         }
 
         [Test]

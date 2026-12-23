@@ -273,23 +273,26 @@ namespace ProjectCore.TechnicalPrototype
                 {
                     PressCycle();
                     Assert.That(_selection.SelectedAttackIndex, Is.EqualTo(expected % 3), state.ToString());
+                    Assert.That(_selection.RejectCount, Is.Zero, state.ToString());
                 }
             }
         }
 
         [Test]
-        public void SelectionIsRejectedSilentlyInAttackAndDead()
+        public void SelectionIsRejectedWithFeedbackInAttackAndDead()
         {
             foreach (PlayerEntityState state in new[] { PlayerEntityState.Attack, PlayerEntityState.Dead })
             {
                 _stateData.CurrentState = state;
                 _selection.SelectedAttackIndex = 1;
                 _selection.WriteCount = 0;
+                _selection.RejectCount = 0;
 
                 PressCycle();
 
                 Assert.That(_selection.SelectedAttackIndex, Is.EqualTo(1), state.ToString());
                 Assert.That(_selection.WriteCount, Is.Zero, state.ToString());
+                Assert.That(_selection.RejectCount, Is.EqualTo(1), state.ToString());
             }
         }
 
@@ -489,7 +492,14 @@ namespace ProjectCore.TechnicalPrototype
         private sealed class TestSelection : IPlayerAttackSelectionMutator
         {
             public int WriteCount;
+            public int RejectCount;
             public int SelectedAttackIndex { get; set; }
+            public bool IsAttackChangeRejected => RejectCount > 0;
+
+            public void RejectAttackChange()
+            {
+                RejectCount++;
+            }
 
             public void SetSelectedAttackIndex(int index)
             {
