@@ -276,6 +276,149 @@ namespace ProjectCore.Template
             Assert.That(invulnerableTicks, Is.EqualTo(12));
         }
 
+        // AC-002: of two different presses in the blocked period only the last one runs when the Recovery window opens.
+        [UnityTest]
+        public IEnumerator SoloLastOfTwoCommandsPressedDuringAttackReplacesTheFirst()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedInputReader input = UseScriptedInput();
+            input.Move = Vector2.right;
+            const int firstPressTick = 22;
+            const int secondPressTick = 25;
+            var followUps = new List<PlayerEntityState>();
+            uint execution = 0;
+            int attackTicks = 0;
+            int restTicks = 0;
+            bool isFirstAttack = false;
+
+            yield return RunTickSequence(() =>
+            {
+                bool isDodgeLast = followUps.Count == 0;
+                PlayerEntityState state = player.CurrentState;
+                input.Attack = false;
+                input.Dodge = false;
+
+                if (!isFirstAttack)
+                {
+                    // Long enough for the previous follow-up to end and for its commands to expire.
+                    restTicks = state is PlayerEntityState.Idle or PlayerEntityState.Locomotion ? restTicks + 1 : 0;
+                    input.Attack = restTicks == 15;
+
+                    if (state == PlayerEntityState.Attack && player.CombatAction.ExecutionId != execution)
+                    {
+                        execution = player.CombatAction.ExecutionId;
+                        isFirstAttack = true;
+                        attackTicks = 1;
+                    }
+
+                    return;
+                }
+
+                if (state == PlayerEntityState.Attack && player.CombatAction.ExecutionId == execution)
+                {
+                    attackTicks++;
+                    bool isFirstPress = attackTicks == firstPressTick;
+                    bool isSecondPress = attackTicks == secondPressTick;
+                    input.Attack = isDodgeLast ? isFirstPress : isSecondPress;
+                    input.Dodge = isDodgeLast ? isSecondPress : isFirstPress;
+                    return;
+                }
+
+                followUps.Add(state);
+                execution = player.CombatAction.ExecutionId;
+                isFirstAttack = false;
+                restTicks = 0;
+            }, () => followUps.Count == 2, timeoutSeconds: 10f);
+
+            Assert.That(followUps, Is.EqualTo(new[] { PlayerEntityState.Dodge, PlayerEntityState.Attack }));
+        }
+
+        // AC-007: neither command shortens Dodge; after it only a command that has not expired runs.
+        [UnityTest]
+        public IEnumerator SoloCommandsPressedDuringDodgeNeverShortenItAndRunOnlyWhileValid()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedInputReader input = UseScriptedInput();
+            input.Move = Vector2.right;
+            const int restLimit = 12;
+            (int pressTick, bool isAttack, PlayerEntityState? followUp)[] trials =
+            {
+                (3, true, null),
+                (3, false, null),
+                (16, true, PlayerEntityState.Attack),
+                (16, false, PlayerEntityState.Dodge),
+            };
+            var dodgeTicks = new int[trials.Length];
+            var followUps = new PlayerEntityState?[trials.Length];
+            int trial = 0;
+            int phase = 0;
+            int ticks = 0;
+
+            yield return RunTickSequence(() =>
+            {
+                PlayerEntityState state = player.CurrentState;
+                bool isFree = state is PlayerEntityState.Idle or PlayerEntityState.Locomotion;
+                input.Attack = false;
+                input.Dodge = false;
+
+                switch (phase)
+                {
+                    case 0:
+                        ticks = isFree ? ticks + 1 : 0;
+                        input.Dodge = ticks == 15;
+
+                        if (state == PlayerEntityState.Dodge)
+                        {
+                            dodgeTicks[trial] = 1;
+                            phase = 1;
+                        }
+
+                        break;
+                    case 1:
+                        if (state == PlayerEntityState.Dodge)
+                        {
+                            dodgeTicks[trial]++;
+                            bool isPress = dodgeTicks[trial] == trials[trial].pressTick;
+                            input.Attack = isPress && trials[trial].isAttack;
+                            input.Dodge = isPress && !trials[trial].isAttack;
+                            break;
+                        }
+
+                        ticks = 0;
+                        phase = 2;
+                        goto case 2;
+                    case 2:
+                        if (!isFree)
+                        {
+                            followUps[trial] = state;
+                        }
+
+                        if (!isFree || ++ticks > restLimit)
+                        {
+                            phase = 3;
+                        }
+
+                        break;
+                    case 3:
+                        // The follow-up action must end before the next trial.
+                        if (isFree && ++trial < trials.Length)
+                        {
+                            ticks = 0;
+                            phase = 0;
+                        }
+
+                        break;
+                }
+            }, () => trial >= trials.Length, timeoutSeconds: 10f);
+
+            Assert.That(dodgeTicks, Is.All.EqualTo(20).Within(1));
+            Assert.That(followUps, Is.EqualTo(trials.Select(item => item.followUp).ToArray()));
+        }
+
         private static ScriptedInputReader UseScriptedInput()
         {
             var reader = new ScriptedInputReader();
@@ -330,7 +473,7 @@ namespace ProjectCore.Template
             public LocalButtonStateData ReadButton(string actionPath) => default;
         }
 
-        private IEnumerator RunTickSequence(Action work, Func<bool> complete)
+        private IEnumerator RunTickSequence(Action work, Func<bool> complete, float timeoutSeconds = 5f)
         {
             Assert.That(_tickDriver, Is.Null);
             _tickDriver = new GameObject("Entity state forward tick driver").AddComponent<ForwardTickDriver>();
@@ -342,7 +485,7 @@ namespace ProjectCore.Template
                 }
             };
             _runner.AddGlobal(_tickDriver);
-            float deadline = Time.realtimeSinceStartup + 5f;
+            float deadline = Time.realtimeSinceStartup + timeoutSeconds;
 
             while (!complete() && _tickDriver.Error == null && Time.realtimeSinceStartup < deadline)
             {
