@@ -1,26 +1,26 @@
-// MS-05 CASE-056 (FEAT-018 N5: two-peer mass combat, Host + Client, standard: ideal and poor; DEC-008 P-2, P-4..P-7). Fresh session.
-// Level I1 on both peers (virtual gamepads: RightShoulder -> Spin, West = Attack, South = Dodge, stick) and I3 on the Host (wave, HP
-// support of both players from the wave on, direct damage to kill both, Restart). Each peer writes <evidence>/<role>/perf.json and stats.json.
-// r2 (Milestone Rework attempt 1 re-run), corrections:
-//  1. Ticks come from a SimulationBehaviour observer (FixedUpdateNetwork) on each peer; its Ticks must be > 0. On the Host the same observer
-//     runs the per-tick checks: Hitstun run (C1) and gap (C2) per player, and hit uniqueness per tick (H1: the growth of each enemy's
-//     ReceivedHitId per forward tick is at most 2, one per attacker in Active; both players attack with Spin).
-//  3. Dodge probes: stick held right, South re-pressed about every 0.1 s until Dodge starts; the limit (1.0 s + RTT on poor) is measured from
-//     the FIRST press. Lost first presses and the state at that moment are reported. The Host's limit uses the client's published RTT.
-//  4. Rest comparison: only when the set is stable (equal tables and counts, no hitstun, players Idle or Locomotion), both peers publish
-//     until both agree (deadline 25 s); a disagreement prints the differing rows.
-//  5. Fusion statistics on both peers (fight window: InBandwidth, OutBandwidth, InPackets, OutPackets, TimeResets, Resimulations,
-//     ForwardTicks; RTT). GC per frame from the profiler recorder (attention only; the per-tick Host check allocates, so GC includes it).
+// MS-05 CASE-056 (FEAT-018 N5: two-peer mass combat, Host + Client, standard: ideal and poor; DEC-008 P-2, P-4..P-7). Round 3 (MS-05-r3). Fresh session per profile.
+// Level I1 on both peers (virtual gamepads: RightShoulder -> Spin, West = Attack, South = Dodge, stick) and I3 on the Host (wave, HP support of both
+// players from before the wave until the defeat step, direct damage to defeat both, Restart). Each peer writes <evidence>/<role>/perf.json and stats.json.
+// r3 corrections:
+//  C. Both players set Spin (index 1) explicitly before match_start (own player: taps RightShoulder, max 6; both peers must read 1,1 for 1 s).
+//  B. HP support of both players runs from the Host's per-tick observer (flag on from before the wave until the defeat step), not from the await loops.
+//  D. AgreeRest latches the result, signals rest.agreed.<role>, keeps publishing until it sees the peer's signal; times and ticks of the tables are printed.
+//  E. H3 for every enemy seen since the wave (per-tick observer, first and last observation, dead enemies included): last HP == max(0, firstHP - 8*n),
+//     n = lastRx - firstRx, at least one hit enemy. Players (P-6, Host view): lost HP + refills == 5 per received hit over the fight.
+//     H1: per forward tick each enemy's ReceivedHitId grows by at most 2 (both attack). H2 is not measured (needs each attack's Active span).
+//     H4 (dead players: ReceivedHitId and ConfirmedHitId unchanged, each peer), H5 (no proxy counter decreases, each peer).
+//  F/H. Fusion TimeResets: every event logged with time, tick and phase (fight, rest, defeat, selection); F3 counts the client's fight window.
+//  A. Publish/Read/WaitValue through wrappers that retry an IOException for 1 s; an empty value counts as not written yet.
+//  G. Dodge probes: settle before each probe (up to 3 s, not in Hitstun), settle and latency-from-due recorded; threshold is the press latency (+ RTT on poor).
+// Per-tick observers: SimulationBehaviour.FixedUpdateNetwork on each peer, Ticks > 0 asserted.
 // Expected:
-//  - enemy_spawn_wave 24 3 on the Host: 24 enemies on both peers (8 Dash); both players select Spin (index 1) and see each other's index.
+//  - Both players select Spin (index 1), and each sees the other's index. enemy_spawn_wave 24 3 on the Host: 24 enemies on both peers (8 Dash).
 //  - 30 s fight: both players attack every ~0.7 s and probe Dodge every 3 s (Dodge starts within 1.0 s + RTT of the first press).
-//    F1: no rendered frame > 250 ms on either peer during the fight. F2: Host forward ticks >= 54 in every 1 s window (ticks 60/s).
-//    F3: client TimeResets 0 on ideal, <= 1 on poor (fight window). C1: Hitstun run <= 16 ticks per player. C2: gap between Hitstun entries
-//    >= 60 ticks. H1: per tick each enemy's ReceivedHitId grows by at most 2. H3: at the end of the fight each enemy's HP = max(0, 50 - 8 * hits
-//    since the wave) (Host; Spin = 8 damage).
-//  - Rest (Host disables the AI): the per-entity table and the match_digest are equal on both peers when the set is stable.
-//  - Defeat of both players on the Host: Defeated on both; the Host window IsOpen and IsDrawn; the client window not drawn; no growth
-//    of spawned or enemy counts for 8 s on either peer.
+//    F1: no rendered frame > 250 ms on either peer in the fight. F2: Host forward ticks >= 54 in every 1 s window. F3: client TimeResets 0 on ideal,
+//    <= 1 on poor (fight window). C1: Hitstun run <= 16 ticks per player. C2: gap between Hitstun entries >= 60 ticks. H1, H3, P-6 and H4/H5 as above.
+//  - Rest (Host disables the AI): the per-entity table and the match_digest equal on both peers when the set is stable.
+//  - Defeat of both players on the Host: Defeated on both; the Host window IsOpen and IsDrawn; the client window not drawn; no growth of spawned or
+//    enemy counts for 8 s on either peer; H4 holds for both players.
 //  - Host match_restart under load: enemies 0 on both; digest "players 2 (alive 2, dead 0)" and "enemies 0 (alive 0, dead 0)" on both.
 //  - Console clean on both peers.
 using System;
@@ -42,7 +42,7 @@ using ProjectCore.TechnicalPrototype;
 
 public static class PlaytestScenario
 {
-    // Forward-tick observer: FixedUpdateNetwork runs before the entities simulate, so at tick T it sees the state after T-1.
+    // Per-tick observer: FixedUpdateNetwork runs before the entities simulate, so at tick T it sees the state after T-1.
     public sealed class TickProbe : SimulationBehaviour
     {
         public Action OnForwardTick;
@@ -58,36 +58,58 @@ public static class PlaytestScenario
     sealed class Track
     {
         public bool InHs;
-        public int Run, MaxRun, Entries, LastStart, MinGap;
+        public int Run, MaxRun, Entries, LastStart, MinGap = int.MaxValue;
         public void Reset() { InHs = false; Run = 0; MaxRun = 0; Entries = 0; LastStart = int.MinValue; MinGap = int.MaxValue; }
     }
 
+    sealed class DeadWatch
+    {
+        public PlayerNetworkEntityComponent Obj;
+        public uint Rx, Cx;
+        public int Ticks, Violations;
+        public bool Seen;
+    }
+
+    sealed class EnemyRec { public int FirstHp, LastHp; public uint FirstRx, LastRx; }
+
     sealed class Agree
     {
-        public string Mine, Theirs, Digest, TheirsDigest, Diff = "";
+        public string Mine, Theirs, Digest, TheirsDigest, Diff = "", Stamp, TheirsStamp, LatchedStamp, LatchDigest, LatchPeerDigest;
         public int Rounds, Count, TheirsCount;
         public bool Agreed;
     }
 
+    sealed class Sel { public int Taps; public bool Ok; public int Index; }
+
+    sealed class ProbeRec { public bool Ok, FirstLost; public float Settle, Latency, FromDue; public string FirstState = ""; public int Presses; }
+
     static readonly List<float> FrameDt = new List<float>(), FrameAt = new List<float>(), FrameGc = new List<float>();
+    static readonly List<int> FrameTick = new List<int>();
+    static readonly List<string> FrameAct = new List<string>();
+    static float _waveAt = -1f;
+    static string _activity = "wait";
     static readonly List<(float t, int tick)> TickLog = new List<(float t, int tick)>();
-    static readonly Dictionary<string, (int hp, uint rx)> HpAtWave = new Dictionary<string, (int hp, uint rx)>();
     static readonly Dictionary<string, uint> LastRx = new Dictionary<string, uint>();
+    static readonly Dictionary<string, EnemyRec> Seen = new Dictionary<string, EnemyRec>();
+    static readonly Dictionary<string, (uint rx, uint cx)> LastCounters = new Dictionary<string, (uint rx, uint cx)>();
+    static readonly List<string> ResetLog = new List<string>();
     static readonly Track HostTrack = new Track(), ClientTrack = new Track();
+    static readonly DeadWatch HostWatch = new DeadWatch(), ClientWatch = new DeadWatch();
     // Fusion sums: 0 InBandwidth, 1 OutBandwidth, 2 InPackets, 3 OutPackets, 4 TimeResets, 5 Resimulations, 6 ForwardTicks.
     static readonly double[] S = new double[7];
     static float _rtt = -1f;
-    static int _statFrames, H1Violations;
+    static int _statFrames, H1Violations, H5Decreases, RefillHost, RefillClient;
     static ProfilerRecorder _gc;
     static bool _gcOk;
     static Playtest _pt;
+    static NetworkRunner _runner;
     static TickProbe _probe;
-    static bool _recording;
+    static bool _recording, _support, _track;
+    static string _phase = "join";
     static PlayerNetworkEntityComponent HostP, ClientP;
     static NetworkEntityRegistry Reg;
     static IMatchController Match;
     static MatchComponent MatchC;
-    static IEnemySpawner Spawner;
     static MatchWindowComponent Window;
     static int HostId, ClientId;
 
@@ -96,17 +118,147 @@ public static class PlaytestScenario
         FrameDt.Add(Time.unscaledDeltaTime);
         FrameAt.Add(Time.realtimeSinceStartup);
         FrameGc.Add(_gcOk ? (float)_gc.LastValue : -1f);
+        FrameTick.Add(_runner != null && _runner.IsRunning ? _runner.Tick.Raw : -1);
+        FrameAct.Add(_activity);
+    }
+
+    // Max frame length of the frames rendered in [a, b].
+    static float MaxDtBetween(float a, float b)
+    {
+        float m = 0f;
+        for (int i = 0; i < FrameAt.Count; i++) if (FrameAt[i] >= a && FrameAt[i] <= b) m = Math.Max(m, FrameDt[i]);
+        return m;
+    }
+
+    // Frame(s) that contain a synchronous call: from the frame before the call start to the first frame rendered after the call end.
+    static float FrameMaxAround(float a, float b)
+    {
+        int i0 = FrameAt.FindIndex(x => x >= a);
+        if (i0 < 0) return 0f;
+        i0 = Math.Max(0, i0 - 1);
+        int i1 = FrameAt.FindIndex(x => x >= b);
+        if (i1 < 0) i1 = FrameAt.Count - 1;
+        return MaxDt(i0, i1);
+    }
+
+    // Every frame longer than 50 ms from the wave to the end of the fight: offset, length, forward ticks, GC bytes, activity.
+    static void LogLongFrames(Playtest pt, float endAt)
+    {
+        for (int i = 0; i < FrameAt.Count; i++)
+        {
+            if (FrameAt[i] < _waveAt || FrameAt[i] > endAt || FrameDt[i] <= 0.05f) continue;
+            int ticks = i > 0 ? FrameTick[i] - FrameTick[i - 1] : 0;
+            pt.Note($"{pt.Role} long frame offset={(FrameAt[i] - _waveAt) * 1000:0} ms dt={FrameDt[i] * 1000:0.0} ms forward_ticks={ticks} gc={FrameGc[i]:0} B activity={FrameAct[i]}");
+        }
+    }
+
+    // Accepted rule (DEC-008 P-4 F1): wave..wave+1 s <= 500 ms; wave+1 s..end of fight <= 250 ms. The whole-window maximum is reported only.
+    static float FightFrameChecks(Playtest pt, string who, float t0, float fightEnd)
+    {
+        float first = MaxDtBetween(_waveAt, _waveAt + 1f);
+        float after = MaxDtBetween(_waveAt + 1f, fightEnd);
+        float whole = MaxDtBetween(t0, fightEnd);
+        pt.Check($"wave.{who}_first_second_500ms", first <= 0.5f, $"max frame wave..wave+1s={first * 1000:0.0} ms");
+        pt.Check($"fight.{who}_after_wave1s_250ms", after <= 0.25f, $"max frame wave+1s..end={after * 1000:0.0} ms");
+        pt.Note($"{who} whole fight window max (old check, observation)={whole * 1000:0.0} ms");
+        LogLongFrames(pt, fightEnd);
+        return after;
     }
 
     static void OnRender()
     {
-        if (_pt == null || _pt.Runner == null) return;
-        if (!_pt.Runner.TryGetFusionStatistics(out FusionStatisticsManager m)) return;
+        if (_pt == null || _runner == null || !_runner.IsRunning) return;
+        if (!_runner.TryGetFusionStatistics(out FusionStatisticsManager m)) return;
         var s = m.CompleteSnapshot;
         S[0] += s.InBandwidth; S[1] += s.OutBandwidth; S[2] += s.InPackets; S[3] += s.OutPackets;
         S[4] += s.TimeResets; S[5] += s.Resimulations; S[6] += s.ForwardTicks;
         if (s.RoundTripTime > 0) _rtt = s.RoundTripTime;
         _statFrames++;
+        if (s.TimeResets > 0) ResetLog.Add($"{_pt.Role} t={Time.realtimeSinceStartup:0.000} tick={_runner.Tick.Raw} phase=\"{_phase}\" resets={s.TimeResets}");
+    }
+
+    static float MaxDt(int i0, int i1)
+    {
+        float m = 0f;
+        for (int i = Math.Max(0, i0); i <= i1 && i < FrameDt.Count; i++) m = Math.Max(m, FrameDt[i]);
+        return m;
+    }
+
+    static float Percentile(List<float> sorted, double q) =>
+        sorted.Count == 0 ? -1f : sorted[Math.Max(0, Math.Min(sorted.Count - 1, (int)Math.Ceiling(q * sorted.Count) - 1))];
+
+    static float Median(List<float> values) => Percentile(values.OrderBy(v => v).ToList(), 0.5);
+
+    static async Task PublishSafe(Playtest pt, string key, object value)
+    {
+        float deadline = Time.realtimeSinceStartup + 1f;
+        while (true)
+        {
+            try { pt.Publish(key, value); return; }
+            catch (IOException) { if (Time.realtimeSinceStartup >= deadline) throw; await Playtest.NextFrame(); }
+        }
+    }
+
+    static async Task SignalSafe(Playtest pt, string name)
+    {
+        float deadline = Time.realtimeSinceStartup + 1f;
+        while (true)
+        {
+            try { pt.Signal(name); return; }
+            catch (IOException) { if (Time.realtimeSinceStartup >= deadline) throw; await Playtest.NextFrame(); }
+        }
+    }
+
+    static async Task<string> ReadSafe(Playtest pt, string key)
+    {
+        float deadline = Time.realtimeSinceStartup + 1f;
+        while (true)
+        {
+            try
+            {
+                string v = pt.Read(key);
+                return string.IsNullOrEmpty(v) ? null : v;
+            }
+            catch (IOException) { if (Time.realtimeSinceStartup >= deadline) throw; await Playtest.NextFrame(); }
+        }
+    }
+
+    static async Task<string> WaitValueSafe(Playtest pt, string key, float timeout)
+    {
+        float deadline = Time.realtimeSinceStartup + timeout;
+        while (true)
+        {
+            string v = await ReadSafe(pt, key);
+            if (v != null || Time.realtimeSinceStartup >= deadline) return v;
+            await Playtest.NextFrame();
+        }
+    }
+
+    static List<EnemyNetworkEntityComponent> Enemies() =>
+        Reg.GetByType(EnemyNetworkEntityConstants.Enemy).OfType<EnemyNetworkEntityComponent>().ToList();
+
+    static PlayerNetworkEntityComponent PlayerOf(Playtest pt, int id) => pt.PlayerObject(id)?.GetComponent<PlayerNetworkEntityComponent>();
+
+    static bool ExecuteCheat(Playtest pt, string command, out string output)
+    {
+        var result = pt.Resolve<ICheatService>().ExecuteAsync(command, CancellationToken.None).GetAwaiter().GetResult();
+        output = result.IsSuccess ? result.Value.Value?.ToString() : string.Join("; ", result.Errors.Select(error => error.ToString()));
+        return result.IsSuccess;
+    }
+
+    // HP support (correction B) with refill accounting: runs in the Host's per-tick observer while the flag is on.
+    static void KeepBothRefill()
+    {
+        if (HostP != null && !HostP.IsDead && HostP.Health < 100)
+        {
+            RefillHost += 100 - HostP.Health;
+            var h = HostP.CombatHealth; h.Health = 100; HostP.SetCombatHealth(h);
+        }
+        if (ClientP != null && !ClientP.IsDead && ClientP.Health < 100)
+        {
+            RefillClient += 100 - ClientP.Health;
+            var c = ClientP.CombatHealth; c.Health = 100; ClientP.SetCombatHealth(c);
+        }
     }
 
     static void Track1(Track tr, PlayerNetworkEntityComponent p, int t)
@@ -124,45 +276,47 @@ public static class PlaytestScenario
         tr.InHs = hs;
     }
 
+    static void DeadTick(PlayerNetworkEntityComponent p, DeadWatch w)
+    {
+        if (p == null || !p.IsDead) return;
+        uint rx = p.CombatHitReaction.ReceivedHitId, cx = p.CombatHitReaction.ConfirmedHitId;
+        if (w.Obj != p) { w.Obj = p; w.Seen = true; w.Rx = rx; w.Cx = cx; w.Ticks = 0; return; }
+        w.Ticks++;
+        if (rx != w.Rx || cx != w.Cx) w.Violations++;
+    }
+
+    static void Mono(string key, uint rx, uint cx)
+    {
+        if (LastCounters.TryGetValue(key, out var prev) && (rx < prev.rx || cx < prev.cx)) H5Decreases++;
+        LastCounters[key] = (rx, cx);
+    }
+
     static void OnTick()
     {
-        if (!_recording || _pt == null) return;
-        int t = _pt.Runner.Tick.Raw;
-        TickLog.Add((Time.realtimeSinceStartup, t));
-        Track1(HostTrack, HostP, t);
-        Track1(ClientTrack, ClientP, t);
+        if (_pt == null) return;
+        int t = _runner.Tick.Raw;
+        if (_support && _pt.IsHost) KeepBothRefill();
+        if (_recording)
+        {
+            TickLog.Add((Time.realtimeSinceStartup, t));
+            Track1(HostTrack, HostP, t);
+            Track1(ClientTrack, ClientP, t);
+        }
+        if (!_track) return;
+        DeadTick(HostP, HostWatch);
+        DeadTick(ClientP, ClientWatch);
+        if (HostP != null) Mono("P" + HostP.EntityId, HostP.CombatHitReaction.ReceivedHitId, HostP.CombatHitReaction.ConfirmedHitId);
+        if (ClientP != null) Mono("P" + ClientP.EntityId, ClientP.CombatHitReaction.ReceivedHitId, ClientP.CombatHitReaction.ConfirmedHitId);
         if (Reg == null) return;
-        foreach (var e in Reg.GetByType(EnemyNetworkEntityConstants.Enemy).OfType<EnemyNetworkEntityComponent>())
+        foreach (var e in Enemies())
         {
             string k = e.EntityId.ToString();
             uint rx = e.CombatHitReaction.ReceivedHitId;
-            if (LastRx.TryGetValue(k, out uint prev) && rx > prev && rx - prev > 2) H1Violations++;
+            if (_recording && LastRx.TryGetValue(k, out uint prev) && rx > prev && rx - prev > 2) H1Violations++;
             LastRx[k] = rx;
-        }
-    }
-
-    static List<EnemyNetworkEntityComponent> Enemies() =>
-        Reg.GetByType(EnemyNetworkEntityConstants.Enemy).OfType<EnemyNetworkEntityComponent>().ToList();
-
-    static PlayerNetworkEntityComponent PlayerOf(Playtest pt, int id) => pt.PlayerObject(id)?.GetComponent<PlayerNetworkEntityComponent>();
-
-    static bool ExecuteCheat(Playtest pt, string command, out string output)
-    {
-        var result = pt.Resolve<ICheatService>().ExecuteAsync(command, CancellationToken.None).GetAwaiter().GetResult();
-        output = result.IsSuccess
-            ? result.Value.Value?.ToString()
-            : string.Join("; ", result.Errors.Select(error => error.ToString()));
-        return result.IsSuccess;
-    }
-
-    static void KeepBoth()
-    {
-        foreach (var p in new[] { HostP, ClientP })
-        {
-            if (p == null || p.IsDead || p.Health >= 100) continue;
-            var h = p.CombatHealth;
-            h.Health = 100;
-            p.SetCombatHealth(h);
+            if (!Seen.TryGetValue(k, out var r)) { r = new EnemyRec { FirstHp = e.Health, FirstRx = rx }; Seen[k] = r; }
+            r.LastHp = e.Health; r.LastRx = rx;
+            Mono("E" + k, rx, e.CombatHitReaction.ConfirmedHitId);
         }
     }
 
@@ -174,7 +328,6 @@ public static class PlaytestScenario
             await Playtest.NextFrame();
     }
 
-    // Dodge probe (correction 3): stick right; South re-pressed about every 0.1 s until Dodge starts; limit from the FIRST press.
     static async Task<(bool ok, float latency, bool firstLost, string firstState, int presses)> DodgeProbe(Playtest pt, PlayerNetworkEntityComponent p, float limit)
     {
         float t0 = Time.realtimeSinceStartup;
@@ -192,54 +345,100 @@ public static class PlaytestScenario
         return (dodged && latency <= limit, latency, !(dodged && presses == 1), firstState, presses);
     }
 
-    static float RttLimit(Playtest pt)
+    static async Task<ProbeRec> Probe(Playtest pt, PlayerNetworkEntityComponent p, float limit, float due)
     {
-        double client = double.TryParse(pt.Read("rtt.client") ?? "0", NumberStyles.Float, CultureInfo.InvariantCulture, out double c) ? c : 0;
-        return (float)Math.Max(Math.Max(0, pt.Rtt), client);
+        _activity = "dodge probe";
+        float s0 = Time.realtimeSinceStartup;
+        await Settle(p, 3f);
+        float settle = Time.realtimeSinceStartup - s0;
+        var r = await DodgeProbe(pt, p, limit);
+        _activity = "attack/wait";
+        return new ProbeRec { Ok = r.ok, Settle = settle, Latency = r.latency, FromDue = Time.realtimeSinceStartup - due, FirstLost = r.firstLost, FirstState = r.firstState, Presses = r.presses };
     }
 
-    static float Percentile(List<float> sorted, double q) =>
-        sorted.Count == 0 ? -1f : sorted[Math.Max(0, Math.Min(sorted.Count - 1, (int)Math.Ceiling(q * sorted.Count) - 1))];
-
-    // Perf and statistics of the fight window of this peer (attention only, DEC-008 P-7).
-    static void WritePerf(Playtest pt, float a, float b, double[] s0, double[] s1, string extra)
+    static async Task<float> DodgeLimit(Playtest pt)
     {
-        var inv = CultureInfo.InvariantCulture;
-        var idx = Enumerable.Range(0, FrameDt.Count).Where(i => FrameAt[i] >= a && FrameAt[i] <= b).ToList();
-        var dts = idx.Select(i => FrameDt[i]).OrderBy(d => d).ToList();
-        var gcs = idx.Select(i => FrameGc[i]).Where(g => g >= 0f).OrderBy(g => g).ToList();
-        double sec = Math.Max(0.001, b - a);
-        string Rate(int k) => ((s1[k] - s0[k]) / sec).ToString("0.0", inv);
-        var sb = new StringBuilder();
-        sb.Append("{\n");
-        sb.Append($"  \"case\": \"CASE-056\", \"role\": \"{pt.Role}\", \"network_profile\": \"{pt.NetworkProfile}\", \"fight_s\": {sec.ToString("0.0", inv)},\n");
-        sb.Append($"  \"frame_ms\": {{ \"p50\": {(Percentile(dts, 0.5) * 1000).ToString("0.0", inv)}, \"p95\": {(Percentile(dts, 0.95) * 1000).ToString("0.0", inv)}, \"p99\": {(Percentile(dts, 0.99) * 1000).ToString("0.0", inv)}, \"max\": {(dts.Count > 0 ? dts[dts.Count - 1] * 1000 : -1).ToString("0.0", inv)} }},\n");
-        sb.Append($"  \"frames_over_50ms\": {dts.Count(d => d > 0.05f)}, \"frames_over_100ms\": {dts.Count(d => d > 0.1f)}, \"frames_over_250ms\": {dts.Count(d => d > 0.25f)},\n");
-        sb.Append($"  \"gc_bytes_per_frame_median\": {(gcs.Count > 0 ? Percentile(gcs, 0.5).ToString("0", inv) : "\"unavailable\"")},\n");
-        sb.Append($"  \"fusion\": {{ \"in_bandwidth_bytes_per_s\": {Rate(0)}, \"out_bandwidth_bytes_per_s\": {Rate(1)}, \"in_packets_per_s\": {Rate(2)}, \"out_packets_per_s\": {Rate(3)}, \"time_resets\": {(s1[4] - s0[4]).ToString("0", inv)}, \"resimulations_per_s\": {Rate(5)}, \"forward_ticks_per_s\": {Rate(6)}, \"rtt_s\": {_rtt.ToString("0.000", inv)} }},\n");
-        sb.Append(extra);
-        sb.Append("}\n");
-        string dir = Path.Combine(pt.EvidenceDirectory, pt.Role);
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "perf.json"), sb.ToString(), Encoding.UTF8);
-        pt.Note($"{pt.Role} perf.json: frame p95={Percentile(dts, 0.95) * 1000:0.0} ms max={(dts.Count > 0 ? dts[dts.Count - 1] * 1000 : -1):0.0} ms; fusion in={Rate(0)} B/s out={Rate(1)} B/s resets={s1[4] - s0[4]:0} resim/s={Rate(5)} fwd/s={Rate(6)} rtt={_rtt:0.000}s gc median={(gcs.Count > 0 ? Percentile(gcs, 0.5).ToString("0", inv) : "n/a")} B");
+        string c = await ReadSafe(pt, "rtt.client");
+        double client = double.TryParse(c ?? "0", NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+        return 1.0f + (float)Math.Max(Math.Max(0, pt.Rtt), client);
+    }
+
+    static void ProbeCheck(Playtest pt, string id, string who, List<ProbeRec> probes, int minProbes)
+    {
+        int n = probes.Count, ok = probes.Count(r => r.Ok);
+        var settles = probes.Select(r => r.Settle).ToList();
+        var due = probes.Select(r => r.FromDue).ToList();
+        float worst = n > 0 ? probes.Max(r => r.Latency) : -1f;
+        pt.Check(id, n >= minProbes && ok == n,
+            $"{who} probes={n} ok={ok} press latency worst={worst:0.00}s rtt_limit={(1.0f + (float)Math.Max(0, pt.Rtt)):0.000}s; " + string.Join(";", probes.Where(r => !r.Ok).Select(r => $"latency={r.Latency:0.00}s presses={r.Presses} first: {r.FirstState}")));
+        pt.Note($"{who} probes (observation): settle max={(n > 0 ? settles.Max() : -1):0.000}s median={Median(settles):0.000}s; latency from due max={(n > 0 ? due.Max() : -1):0.000}s median={Median(due):0.000}s; " +
+                $"first presses lost={probes.Count(r => r.FirstLost)}: " + string.Join(" | ", probes.Where(r => r.FirstLost).Select(r => r.FirstState)));
+    }
+
+    static async Task<Sel> SelectOwn(Playtest pt, PlayerNetworkEntityComponent own, int desired)
+    {
+        var r = new Sel();
+        for (int i = 0; i < 6 && own.SelectedAttackIndex != desired; i++)
+        {
+            r.Taps++;
+            int before = own.SelectedAttackIndex;
+            await pt.Pad.Tap(GamepadButton.RightShoulder, 0.1f);
+            float until = Time.realtimeSinceStartup + 1.5f;
+            while (own.SelectedAttackIndex == before && Time.realtimeSinceStartup < until) await Playtest.NextFrame();
+        }
+        float since = -1f, deadline = Time.realtimeSinceStartup + 3f;
+        while (Time.realtimeSinceStartup < deadline)
+        {
+            if (own.SelectedAttackIndex == desired)
+            {
+                if (since < 0f) since = Time.realtimeSinceStartup;
+                if (Time.realtimeSinceStartup - since >= 1f) { r.Ok = true; break; }
+            }
+            else since = -1f;
+            await Playtest.NextFrame();
+        }
+        r.Index = own.SelectedAttackIndex;
+        return r;
+    }
+
+    static async Task<string> AgreeSelection(Playtest pt, string me, string peer, int hostIdx, int clientIdx)
+    {
+        float deadline = Time.realtimeSinceStartup + 12f, since = -1f, nextPub = 0f;
+        string local = null, remote = null;
+        string want = $"{hostIdx},{clientIdx}";
+        while (Time.realtimeSinceStartup < deadline)
+        {
+            local = $"{HostP.SelectedAttackIndex},{ClientP.SelectedAttackIndex}";
+            if (Time.realtimeSinceStartup >= nextPub)
+            {
+                nextPub = Time.realtimeSinceStartup + 0.1f;
+                await PublishSafe(pt, "selview." + me, local);
+                remote = await ReadSafe(pt, "selview." + peer);
+            }
+            bool ok = local == want && remote == local;
+            if (ok) { if (since < 0f) since = Time.realtimeSinceStartup; if (Time.realtimeSinceStartup - since >= 1f) return $"ok view={local}"; }
+            else since = -1f;
+            await Playtest.NextFrame();
+        }
+        return $"fail local={local} peer={remote} want={want}";
     }
 
     static async Task<bool> Setup(Playtest pt)
     {
         if (!await pt.StartNetwork()) return false;
-        pt.Publish("pid." + pt.Role, pt.Runner.LocalPlayer.PlayerId);
-        HostId = int.Parse(await pt.WaitValue("pid.host"), CultureInfo.InvariantCulture);
-        ClientId = int.Parse(await pt.WaitValue("pid.client"), CultureInfo.InvariantCulture);
+        await PublishSafe(pt, "pid." + pt.Role, pt.Runner.LocalPlayer.PlayerId);
+        string hostPid = await WaitValueSafe(pt, "pid.host", 60f), clientPid = await WaitValueSafe(pt, "pid.client", 60f);
+        if (hostPid == null || clientPid == null) { pt.Check("setup.player_ids", false, "player ids not published"); return false; }
+        HostId = int.Parse(hostPid, CultureInfo.InvariantCulture);
+        ClientId = int.Parse(clientPid, CultureInfo.InvariantCulture);
         bool ok = await pt.Until(() => PlayerOf(pt, HostId) != null && PlayerOf(pt, ClientId) != null, 15f);
         pt.Check(pt.Role + ".players_visible", ok);
         if (!ok) return false;
         HostP = PlayerOf(pt, HostId); ClientP = PlayerOf(pt, ClientId);
         Reg = pt.Resolve<NetworkEntityRegistry>();
         Match = pt.Resolve<IMatchController>();
-        MatchC = Object.FindFirstObjectByType<MatchComponent>();
-        Spawner = pt.Resolve<IEnemySpawner>();
-        Window = Object.FindFirstObjectByType<MatchWindowComponent>();
+        MatchC = UnityEngine.Object.FindFirstObjectByType<MatchComponent>();
+        Window = UnityEngine.Object.FindFirstObjectByType<MatchWindowComponent>();
         pt.SetDebugTool("Cheats", true);
         return MatchC != null && Window != null;
     }
@@ -255,6 +454,7 @@ public static class PlaytestScenario
         if (!await pt.WaitForScene()) return;
         if (!await Setup(pt)) return;
         _pt = pt;
+        _runner = pt.Runner;
         _probe = new GameObject("CASE-056 tick probe").AddComponent<TickProbe>();
         _probe.OnForwardTick = OnTick;
         pt.Runner.AddGlobal(_probe);
@@ -263,36 +463,41 @@ public static class PlaytestScenario
         Application.onBeforeRender += OnFrame;
         Application.onBeforeRender += OnRender;
         float fightStart = -1f, fightEnd = -1f;
-        double[] s0 = null, s1 = null; string extra = "";
+        double[] s0 = null, s1 = null;
         try
         {
-            if (pt.IsHost) await Host(pt, (s, e, a0, a1, extra0) => { fightStart = s; fightEnd = e; s0 = a0; s1 = a1; extra = extra0; });
-            else await Client(pt, (s, e, a0, a1, extra0) => { fightStart = s; fightEnd = e; s0 = a0; s1 = a1; extra = extra0; });
+            if (pt.IsHost) await Host(pt, (s, e, a0, a1) => { fightStart = s; fightEnd = e; s0 = a0; s1 = a1; });
+            else await Client(pt, (s, e, a0, a1) => { fightStart = s; fightEnd = e; s0 = a0; s1 = a1; });
         }
         finally
         {
             Application.onBeforeRender -= OnFrame;
             Application.onBeforeRender -= OnRender;
-            if (fightEnd > fightStart && fightStart > 0f && s0 != null && s1 != null) WritePerf(pt, fightStart, fightEnd, s0, s1, extra);
+            if (fightEnd > fightStart && fightStart > 0f && s0 != null && s1 != null) WritePerf(pt, fightStart, fightEnd, s0, s1);
             else pt.Note("perf.json not written: the fight window did not complete");
+            foreach (var line in ResetLog) pt.Note("TimeResets event: " + line);
             if (_gcOk) _gc.Dispose();
-            _recording = false;
+            _recording = false; _support = false; _track = false;
             pt.Pad.Neutral();
             pt.Check(pt.Role + ".tick_probe_alive", _probe.Ticks > 0, $"ticks={_probe.Ticks}");
             pt.Runner.RemoveGlobal(_probe);
-            Object.Destroy(_probe.gameObject);
+            UnityEngine.Object.Destroy(_probe.gameObject);
             _probe = null;
         }
         pt.Check(pt.Role + ".console_clean", Playtest.ConsoleErrors().Count == 0, string.Join(" | ", Playtest.ConsoleErrors().Take(3)));
     }
 
+    static string Line(string id, int hp, bool dead, uint rx, uint cx, string sel, bool inv, bool hs) =>
+        $"{id}|{hp}|{dead}|{rx}|{cx}|{sel}|{inv}|{hs}";
+
     static string Table()
     {
         var lines = new List<string>();
         foreach (var p in new[] { HostP, ClientP })
-            lines.Add($"{p.EntityId}|{p.Health}|{p.IsDead}|{p.CombatHitReaction.ReceivedHitId}|{p.CombatHitReaction.ConfirmedHitId}|{p.SelectedAttackIndex}|{p.IsInvulnerable}|{p.IsHitstunActive}");
+            lines.Add(Line(p.EntityId.ToString(), p.Health, p.IsDead, p.CombatHitReaction.ReceivedHitId, p.CombatHitReaction.ConfirmedHitId,
+                p.SelectedAttackIndex.ToString(CultureInfo.InvariantCulture), p.IsInvulnerable, p.IsHitstunActive));
         foreach (var e in Enemies())
-            lines.Add($"{e.EntityId}|{e.Health}|{e.IsDead}|{e.CombatHitReaction.ReceivedHitId}|{e.CombatHitReaction.ConfirmedHitId}|-|false|{e.IsHitstunActive}");
+            lines.Add(Line(e.EntityId.ToString(), e.Health, e.IsDead, e.CombatHitReaction.ReceivedHitId, e.CombatHitReaction.ConfirmedHitId, "-", false, e.IsHitstunActive));
         lines.Sort(StringComparer.Ordinal);
         return string.Join(";", lines);
     }
@@ -310,93 +515,111 @@ public static class PlaytestScenario
         return $"{mineName}-only [{string.Join(" ; ", a.Except(b).Take(6))}] {theirsName}-only [{string.Join(" ; ", b.Except(a).Take(6))}]";
     }
 
-    // Rest comparison (correction 4), as in CASE-054: publish until both agree on a quiet, stable set; the Host keeps the AI disabled.
+    // Rest comparison (correction D): latch on agreement, signal, keep publishing until the peer's signal exists; deadline 25 s.
     static async Task<Agree> AgreeRest(Playtest pt, string me, string peer, bool isHost)
     {
         var a = new Agree();
+        _activity = "rest publish";
         float deadline = Time.realtimeSinceStartup + 25f;
+        bool latched = false;
         while (Time.realtimeSinceStartup < deadline)
         {
             a.Rounds++;
-            if (isHost) foreach (var e in Enemies()) e.ChangeState(EnemyBehaviourStateType.Disabled);
-            a.Mine = Table();
+            if (isHost && !latched) foreach (var e in Enemies()) e.ChangeState(EnemyBehaviourStateType.Disabled);
+            string mine = Table();
             ExecuteCheat(pt, "match_digest", out string digest);
-            a.Digest = digest;
-            a.Count = Enemies().Count;
+            int count = Enemies().Count;
             bool quiet = Quiet();
-            pt.Publish("table." + me, a.Mine);
-            pt.Publish("digest." + me, digest);
-            pt.Publish("count." + me, a.Count);
-            pt.Publish("quiet." + me, quiet ? "1" : "0");
-            a.Theirs = pt.Read("table." + peer);
-            a.TheirsDigest = pt.Read("digest." + peer);
-            string theirsCount = pt.Read("count." + peer), theirsQuiet = pt.Read("quiet." + peer);
-            a.TheirsCount = int.TryParse(theirsCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tc) ? tc : -1;
-            bool mineAgreed = a.Theirs != null && a.Theirs == a.Mine && a.TheirsDigest == digest && a.TheirsCount == a.Count && quiet && theirsQuiet == "1";
-            pt.Publish("agreed." + me, mineAgreed ? "1" : "0");
-            if (mineAgreed && pt.Read("agreed." + peer) == "1") { a.Agreed = true; break; }
-            await pt.Seconds(0.5f, _ => KeepBoth());
+            string stamp = $"t={Time.realtimeSinceStartup:0.000}s tick={_runner.Tick.Raw}";
+            await PublishSafe(pt, "table." + me, mine);
+            await PublishSafe(pt, "digest." + me, digest);
+            await PublishSafe(pt, "count." + me, count);
+            await PublishSafe(pt, "quiet." + me, quiet ? "1" : "0");
+            await PublishSafe(pt, "tabletime." + me, stamp);
+            a.Mine = mine; a.Digest = digest; a.Count = count; a.Stamp = stamp;
+            a.Theirs = await ReadSafe(pt, "table." + peer);
+            a.TheirsDigest = await ReadSafe(pt, "digest." + peer);
+            string tc = await ReadSafe(pt, "count." + peer), tq = await ReadSafe(pt, "quiet." + peer);
+            a.TheirsCount = int.TryParse(tc, NumberStyles.Integer, CultureInfo.InvariantCulture, out int c2) ? c2 : -1;
+            a.TheirsStamp = await ReadSafe(pt, "tabletime." + peer);
+            bool mineAgreed = a.Theirs != null && a.Theirs == mine && a.TheirsDigest == digest && a.TheirsCount == count && quiet && tq == "1";
+            if (!latched && mineAgreed)
+            {
+                latched = true;
+                a.LatchedStamp = stamp;
+                a.LatchDigest = digest;
+                a.LatchPeerDigest = a.TheirsDigest;
+                await SignalSafe(pt, "rest.agreed." + me);
+            }
+            if (latched && await pt.WaitSignal("rest.agreed." + peer, 0.01f)) { a.Agreed = true; break; }
+            await pt.Seconds(0.5f);
         }
         a.Diff = a.Agreed ? "" : DiffRows(a.Mine, a.Theirs, me, peer);
+        if (a.Digest == null || a.TheirsDigest == null || a.Digest != a.TheirsDigest)
+            pt.Note($"{me} last round digest (not the latched one): own={a.Digest ?? "null"} | peer={a.TheirsDigest ?? "null"}");
         return a;
     }
 
-    static double[] SnapS() => (double[])S.Clone();
+    static string AgreeText(Agree a, string me, string peer) =>
+        $"rounds={a.Rounds} {me} table {a.Stamp} (latched {a.LatchedStamp ?? "-"}), {peer} table {a.TheirsStamp ?? "-"}, enemies {me}={a.Count} {peer}={a.TheirsCount}";
 
-    static async Task Host(Playtest pt, Action<float, float, double[], double[], string> fight)
+    static async Task Host(Playtest pt, Action<float, float, double[], double[]> fight)
     {
-        pt.Check("start.host", ExecuteCheat(pt, "match_start", out string s), s);
-        pt.Check("wave24.cheat_ok", ExecuteCheat(pt, "enemy_spawn_wave 24 3", out string w), w);
-        pt.Signal("wave");
-        bool twentyFour = await pt.Until(() => { KeepBoth(); return Enemies().Count == 24; }, 3f);
-        pt.Check("wave24.host_24", twentyFour, $"enemies={Enemies().Count}");
-        foreach (var e in Enemies()) HpAtWave[e.EntityId.ToString()] = (e.Health, e.CombatHitReaction.ReceivedHitId);
-        pt.Check("spin.client_done", await pt.WaitSignal("client.spin", 60f), "client did not select Spin");
-        bool spin = false;
-        for (int i = 0; i < 2 && !spin; i++)
-        {
-            await pt.Pad.Tap(GamepadButton.RightShoulder, 0.1f);
-            spin = await pt.Until(() => HostP.SelectedAttackIndex == 1 && ClientP.SelectedAttackIndex == 1, 2f);
-        }
-        pt.Check("spin.both_selected_replica", spin, $"host={HostP.SelectedAttackIndex} client(replica)={ClientP.SelectedAttackIndex}");
+        // Selection: both Spin (index 1), before match_start (correction C).
+        _phase = "selection";
+        float selFrom = FrameAt.Count;
+        var sel = await SelectOwn(pt, HostP, 1);
+        pt.Check("select.host_spin", sel.Ok, $"taps={sel.Taps} index={sel.Index}");
+        string agreed = await AgreeSelection(pt, "host", "client", 1, 1);
+        pt.Check("select.both_spin_agreed", agreed.StartsWith("ok"), agreed);
+        string clientSel = await WaitValueSafe(pt, "sel.report.client", 60f);
+        pt.Note($"selection (Host, observation): host taps={sel.Taps} longest frame={MaxDt((int)selFrom, FrameAt.Count - 1) * 1000:0.0} ms; client: {clientSel}");
+        await SignalSafe(pt, "sel.host.ok");
 
-        // Fight 30 s: both attack and probe Dodge on their own pads; HP support on the Host from the wave on.
+        // Wave 24; HP support on from before the wave until the defeat step (correction B).
+        _phase = "wave";
+        _track = true; _support = true;
+        pt.Check("start.host", ExecuteCheat(pt, "match_start", out string s), s);
+        _waveAt = Time.realtimeSinceStartup;
+        _activity = "wave call";
+        pt.Check("wave24.cheat_ok", ExecuteCheat(pt, "enemy_spawn_wave 24 3", out string w), w);
+        _activity = "wait";
+        bool twentyFour = await pt.Until(() => Enemies().Count == 24, 3f);
+        pt.Check("wave24.host_24", twentyFour, $"enemies={Enemies().Count}");
+        await SignalSafe(pt, "wave");
+
+        // Fight 30 s: both attack and probe Dodge on their own pads.
+        _phase = "fight";
         float t0 = Time.realtimeSinceStartup, nextProbe = t0 + 3f;
         LastRx.Clear(); H1Violations = 0; HostTrack.Reset(); ClientTrack.Reset(); TickLog.Clear();
-        double[] s0 = SnapS();
+        double[] s0 = (double[])S.Clone();
+        int hpH0 = HostP.Health, hpC0 = ClientP.Health, rfH0 = RefillHost, rfC0 = RefillClient;
+        uint rxH0 = HostP.CombatHitReaction.ReceivedHitId, rxC0 = ClientP.CombatHitReaction.ReceivedHitId;
         _recording = true;
-        pt.Signal("fight.go");
-        int probes = 0, ok = 0; float worst = 0f; int lost = 0; var lostStates = new List<string>();
+        await SignalSafe(pt, "fight.go");
+        var probes = new List<ProbeRec>();
         while (Time.realtimeSinceStartup - t0 < 30f)
         {
-            KeepBoth();
             await pt.Pad.Tap(GamepadButton.West, 0.1f);
-            await pt.Seconds(0.6f, _ => KeepBoth());
+            await pt.Seconds(0.6f);
             if (Time.realtimeSinceStartup >= nextProbe && !HostP.IsDead)
             {
+                float due = nextProbe;
                 nextProbe = Time.realtimeSinceStartup + 3f;
-                await Settle(HostP, 3f);
-                probes++;
-                var pr = await DodgeProbe(pt, HostP, 1.0f + RttLimit(pt));
-                worst = Math.Max(worst, pr.latency);
-                if (pr.ok) ok++;
-                if (pr.firstLost) { lost++; lostStates.Add(pr.firstState); }
-                await Settle(HostP, 3f);
+                probes.Add(await Probe(pt, HostP, await DodgeLimit(pt), due));
             }
         }
         float fightEnd = Time.realtimeSinceStartup;
         _recording = false;
-        double[] s1 = SnapS();
-        pt.Signal("host.fight.done");
+        double[] s1 = (double[])S.Clone();
         pt.Pad.Neutral();
-        pt.Check("fight.dodge_probes_host", probes >= 5 && ok == probes,
-            $"probes={probes} ok={ok} worst={worst:0.00}s rtt_limit={RttLimit(pt):0.000}s first presses lost={lost} [{string.Join(" | ", lostStates)}]");
+        await SignalSafe(pt, "host.fight.done");
+        ProbeCheck(pt, "fight.dodge_probes_host", "Host", probes, 5);
 
-        float hostMax = FrameDt.Where((d, i) => FrameAt[i] >= t0 && FrameAt[i] <= fightEnd).DefaultIfEmpty(0f).Max();
-        pt.Check("fight.host_max_frame_250ms", hostMax <= 0.25f, $"max={hostMax * 1000:0.0} ms");
-        var clientFight = (await pt.WaitValue("client.fight", 60f) ?? "").Split('|');
+        FightFrameChecks(pt, "host", t0, fightEnd);
+        var clientFight = (await WaitValueSafe(pt, "client.fight", 60f) ?? "").Split('|');
         pt.Check("fight.client_summary", clientFight.Length == 4 && clientFight[1] == "ok" && float.TryParse(clientFight[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float cMax) && cMax <= 0.25f,
-            string.Join("|", clientFight));
+            "client: " + string.Join("|", clientFight));
 
         var secTicks = new List<int>();
         for (float a = t0; a + 1f <= fightEnd; a += 1f) secTicks.Add(TickLog.Count(x => x.t >= a && x.t < a + 1f));
@@ -406,26 +629,34 @@ public static class PlaytestScenario
             $"host entries={HostTrack.Entries} min gap={(HostTrack.MinGap == int.MaxValue ? -1 : HostTrack.MinGap)}; client entries={ClientTrack.Entries} min gap={(ClientTrack.MinGap == int.MaxValue ? -1 : ClientTrack.MinGap)}");
         pt.Check("fight.hit_uniqueness_H1", H1Violations == 0, $"violations={H1Violations} (per tick growth above 2)");
 
-        // H3: enemy HP against the hits received since the wave (Spin = 8 damage, 50 HP at spawn).
+        // H3 (correction E): every enemy seen since the wave; first and last observation.
         int hit = 0; var bad = new List<string>();
-        foreach (var e in Enemies())
+        foreach (var kv in Seen)
         {
-            if (!HpAtWave.TryGetValue(e.EntityId.ToString(), out var b)) continue;
-            int n = (int)(e.CombatHitReaction.ReceivedHitId - b.rx);
+            var rec = kv.Value;
+            int n = (int)(rec.LastRx - rec.FirstRx);
             if (n > 0) hit++;
-            if (e.Health != Math.Max(0, b.hp - 8 * n)) bad.Add($"{e.EntityId}:{e.Health}");
+            if (rec.LastHp != Math.Max(0, rec.FirstHp - 8 * n)) bad.Add($"{kv.Key}:first={rec.FirstHp} n={n} last={rec.LastHp}");
         }
-        pt.Check("fight.enemy_hp_formula_H3", hit > 0 && bad.Count == 0, $"hit enemies={hit} mismatches={string.Join(",", bad.Take(5))}");
+        pt.Check("fight.enemy_hp_formula_H3", hit > 0 && bad.Count == 0, $"enemies seen={Seen.Count} hit={hit} mismatches={bad.Count} {string.Join(",", bad.Take(5))}");
 
-        string extra = $"  \"host_probe\": {{ \"host_player_max_hitstun_run\": {HostTrack.MaxRun}, \"host_player_hitstun_entries\": {HostTrack.Entries}, \"host_player_min_gap_ticks\": {(HostTrack.MinGap == int.MaxValue ? "null" : HostTrack.MinGap.ToString(CultureInfo.InvariantCulture))}, \"client_player_max_hitstun_run\": {ClientTrack.MaxRun}, \"client_player_hitstun_entries\": {ClientTrack.Entries}, \"client_player_min_gap_ticks\": {(ClientTrack.MinGap == int.MaxValue ? "null" : ClientTrack.MinGap.ToString(CultureInfo.InvariantCulture))}, \"h1_violations\": {H1Violations}, \"forward_ticks_per_1s_window\": [{string.Join(",", secTicks)}] }}\n";
-        fight(t0, fightEnd, s0, s1, extra);
+        // P-6 for the players (Host view): lost HP plus refills = 5 per received hit.
+        int lostH = hpH0 - HostP.Health + (RefillHost - rfH0), hitsH = (int)(HostP.CombatHitReaction.ReceivedHitId - rxH0);
+        int lostC = hpC0 - ClientP.Health + (RefillClient - rfC0), hitsC = (int)(ClientP.CombatHitReaction.ReceivedHitId - rxC0);
+        pt.Check("fight.player_5_per_hit_P6", lostH == 5 * hitsH && lostC == 5 * hitsC,
+            $"host lost+refill={lostH} hits={hitsH}; client lost+refill={lostC} hits={hitsC}");
+        fight(t0, fightEnd, s0, s1);
 
         // Rest: AI off, the tables are compared when the set is stable.
+        _phase = "rest";
         var ag = await AgreeRest(pt, "host", "client", true);
-        pt.Check("rest.tables_equal_stable", ag.Agreed, $"rounds={ag.Rounds} enemies host={ag.Count} client={ag.TheirsCount} rows: {ag.Diff}");
-        pt.Check("rest.digest_equal", ag.Agreed && ag.Digest != null && ag.Digest == ag.TheirsDigest, $"host={ag.Digest} | client={ag.TheirsDigest}");
+        pt.Check("rest.tables_equal_stable", ag.Agreed, $"{AgreeText(ag, "host", "client")} rows: {ag.Diff}");
+        pt.Check("rest.digest_equal", ag.Agreed && ag.LatchDigest != null && ag.LatchDigest == ag.LatchPeerDigest, $"latched host={ag.LatchDigest} | latched client={ag.LatchPeerDigest}");
+        if (!ag.Agreed) { await SignalSafe(pt, "host.abort"); return; }
 
-        // Defeat both on the Host.
+        // Defeat both on the Host. HP support ends here.
+        _phase = "defeat";
+        _support = false;
         for (int i = 0; i < 40 && !(HostP.IsDead && ClientP.IsDead); i++)
         {
             if (!HostP.IsDead) HostP.GetComponentInChildren<CombatHurtboxComponent>().TryApplyDamage(20);
@@ -435,14 +666,25 @@ public static class PlaytestScenario
         bool defeated = await pt.Until(() => Match.State == MatchState.Defeated, 2f);
         bool drawn = await pt.Until(() => Window.IsDrawn, 2f);
         pt.Check("defeat.host_state_window", defeated && drawn && Window.IsOpen, $"state={Match.State} open={Window.IsOpen} drawn={Window.IsDrawn}");
-        pt.Signal("host.defeated");
+        await SignalSafe(pt, "host.defeated");
         int sp0 = MatchC.SpawnedEnemyCount, en0 = Enemies().Count;
         await pt.Seconds(8f);
         pt.Check("defeat.host_no_growth_8s", MatchC.SpawnedEnemyCount == sp0 && Enemies().Count <= en0, $"spawned {sp0}->{MatchC.SpawnedEnemyCount} enemies {en0}->{Enemies().Count}");
-        pt.Check("defeat.client_no_growth_8s", (await pt.WaitValue("client.noGrowth", 30f)) == "ok", "client report");
+        pt.Check("h4.host_view_dead_players_frozen", HostWatch.Seen && ClientWatch.Seen && HostWatch.Violations == 0 && ClientWatch.Violations == 0,
+            $"host dead ticks={HostWatch.Ticks} changes={HostWatch.Violations}; client dead ticks={ClientWatch.Ticks} changes={ClientWatch.Violations}");
+        string noGrowth = await WaitValueSafe(pt, "client.noGrowth", 30f);
+        pt.Check("defeat.client_no_growth_8s", noGrowth == "ok", "client report " + noGrowth);
 
-        // Restart under load; the players are re-created (DEC-006).
-        pt.Check("restart.cheat_ok", ExecuteCheat(pt, "match_restart", out string r), r);
+        // Restart under load; the players are re-created (DEC-006). Tracking ends before the restart.
+        _track = false;
+        _activity = "restart call";
+        float rs = Time.realtimeSinceStartup;
+        bool restartOk = ExecuteCheat(pt, "match_restart", out string r);
+        float re = Time.realtimeSinceStartup;
+        _activity = "wait";
+        pt.Check("restart.cheat_ok", restartOk, r);
+        float restartFrame = FrameMaxAround(rs, re);
+        pt.Check("restart.frame_500ms", restartFrame <= 0.5f, $"restart call={(re - rs) * 1000:0} ms; max frame around the call={restartFrame * 1000:0.0} ms");
         bool clean = await pt.Until(() =>
         {
             var h = PlayerOf(pt, HostId); var c = PlayerOf(pt, ClientId);
@@ -453,73 +695,80 @@ public static class PlaytestScenario
         pt.Check("restart.enemies_0_players_alive", clean, $"enemies={Enemies().Count} state={Match.State}");
         await pt.Seconds(1f);
         ExecuteCheat(pt, "match_digest", out string d2);
-        pt.Publish("digest2.host", d2);
-        pt.Signal("host.restart.digest");
+        await PublishSafe(pt, "digest2.host", d2);
+        await SignalSafe(pt, "host.restart.digest");
         await pt.WaitSignal("client.digest2", 60f);
-        string d2c = await pt.WaitValue("digest2.client", 30f);
+        string d2c = await WaitValueSafe(pt, "digest2.client", 30f);
         pt.Check("restart.digest_clean_both", d2 != null && d2 == d2c && d2.Contains("players 2 (alive 2, dead 0)") && d2.Contains("enemies 0 (alive 0, dead 0)"),
             $"host={d2} | client={d2c}");
-        pt.Signal("host.done");
+        pt.Check("h5.host_counters_never_decrease", H5Decreases == 0, $"decreases={H5Decreases}");
+        await SignalSafe(pt, "host.done");
         await pt.WaitSignal("client.done", 60f);
     }
 
-    static async Task Client(Playtest pt, Action<float, float, double[], double[], string> fight)
+    static async Task Client(Playtest pt, Action<float, float, double[], double[]> fight)
     {
+        // Selection: both Spin (index 1), before match_start (correction C).
+        _phase = "selection";
+        float selFrom = FrameAt.Count;
+        var sel = await SelectOwn(pt, ClientP, 1);
+        pt.Check("select.client_spin", sel.Ok, $"taps={sel.Taps} index={sel.Index}");
+        string agreed = await AgreeSelection(pt, "client", "host", 1, 1);
+        pt.Check("select.both_spin_agreed", agreed.StartsWith("ok"), agreed);
+        await PublishSafe(pt, "sel.report.client", $"taps={sel.Taps} ok={sel.Ok} index={sel.Index} longest frame={MaxDt((int)selFrom, FrameAt.Count - 1) * 1000:0.0} ms");
+        await SignalSafe(pt, "sel.client.ok");
+        await pt.WaitSignal("sel.host.ok", 60f);
+
         await pt.WaitSignal("wave", 60f);
+        _waveAt = Time.realtimeSinceStartup;
+        _phase = "wave";
+        _track = true;
         bool count = await pt.Until(() => Enemies().Count == 24, 5f);
         pt.Check("wave24.client_24", count, $"enemies={Enemies().Count}");
         await pt.Until(() => Match.State == MatchState.Running, 3f);
-        await pt.Seconds(0.5f);
-        bool spin = false;
-        for (int i = 0; i < 2 && !spin; i++)
-        {
-            await pt.Pad.Tap(GamepadButton.RightShoulder, 0.1f);
-            spin = await pt.Until(() => ClientP.SelectedAttackIndex == 1, 2f);
-        }
-        pt.Check("spin.client_selected", spin, $"index={ClientP.SelectedAttackIndex}");
-        pt.Signal("client.spin");
 
+        // Fight 30 s: attack every 0.7 s and Dodge probe every 3 s; the client's fight window (F1, F3).
+        _phase = "fight";
         await pt.WaitSignal("fight.go", 60f);
         float t0 = Time.realtimeSinceStartup, nextProbe = t0 + 3f;
-        double[] s0 = SnapS();
-        int probes = 0, ok = 0; float worst = 0f; int lost = 0; var lostStates = new List<string>();
+        double[] s0 = (double[])S.Clone();
+        _recording = true;
+        var probes = new List<ProbeRec>();
         var pad = pt.Pad;
         while (Time.realtimeSinceStartup - t0 < 30f)
         {
-            pt.Publish("rtt.client", pt.Rtt);
+            await PublishSafe(pt, "rtt.client", pt.Rtt);
             await pad.Tap(GamepadButton.West, 0.1f);
             await pt.Seconds(0.6f);
             if (Time.realtimeSinceStartup >= nextProbe && !ClientP.IsDead)
             {
+                float due = nextProbe;
                 nextProbe = Time.realtimeSinceStartup + 3f;
-                await Settle(ClientP, 3f);
-                probes++;
-                var pr = await DodgeProbe(pt, ClientP, 1.0f + (float)Math.Max(0, pt.Rtt));
-                worst = Math.Max(worst, pr.latency);
-                if (pr.ok) ok++;
-                if (pr.firstLost) { lost++; lostStates.Add(pr.firstState); }
-                await Settle(ClientP, 3f);
+                probes.Add(await Probe(pt, ClientP, await DodgeLimit(pt), due));
             }
         }
         float fightEnd = Time.realtimeSinceStartup;
-        double[] s1 = SnapS();
+        _recording = false;
+        double[] s1 = (double[])S.Clone();
         pad.Neutral();
-        float cMax = FrameDt.Where((d, i) => FrameAt[i] >= t0 && FrameAt[i] <= fightEnd).DefaultIfEmpty(0f).Max();
-        bool okProbes = probes >= 5 && ok == probes;
+        float cMax = FightFrameChecks(pt, "client", t0, fightEnd);
+        int okP = probes.Count(r => r.Ok);
+        bool okProbes = probes.Count >= 5 && okP == probes.Count;
         double resetsFight = s1[4] - s0[4];
-        pt.Publish("client.fight", $"{cMax.ToString("0.####", CultureInfo.InvariantCulture)}|{(okProbes ? "ok" : "fail")}|{worst.ToString("0.00", CultureInfo.InvariantCulture)}|{resetsFight.ToString("0", CultureInfo.InvariantCulture)}");
-        pt.Check("fight.client_max_frame_250ms", cMax <= 0.25f, $"max={cMax * 1000:0.0} ms");
-        pt.Check("fight.client_dodge_probes", okProbes, $"probes={probes} ok={ok} worst={worst:0.00}s rtt={pt.Rtt:0.000} first presses lost={lost} [{string.Join(" | ", lostStates)}]");
-        // F3: client TimeResets in the fight window: 0 on ideal, at most 1 on poor (DEC-008 P-4).
+        await PublishSafe(pt, "client.fight", $"{cMax.ToString("0.####", CultureInfo.InvariantCulture)}|{(okProbes ? "ok" : "fail")}|{probes.Select(r => r.Latency).DefaultIfEmpty(0f).Max().ToString("0.00", CultureInfo.InvariantCulture)}|{resetsFight.ToString("0", CultureInfo.InvariantCulture)}");
+        ProbeCheck(pt, "fight.dodge_probes_client", "Client", probes, 5);
         double maxResets = pt.NetworkProfile == "poor" ? 1 : 0;
         pt.Check("fight.client_time_resets_F3", resetsFight <= maxResets, $"TimeResets in fight={resetsFight:0} limit={maxResets}");
-        fight(t0, fightEnd, s0, s1, "  \"host_probe\": \"recorded on the Host\"\n");
+        fight(t0, fightEnd, s0, s1);
 
         await pt.WaitSignal("host.fight.done", 60f);
+        _phase = "rest";
         var ag = await AgreeRest(pt, "client", "host", false);
-        pt.Check("rest.client_agrees_with_host", ag.Agreed && ag.Digest != null && ag.Digest == ag.TheirsDigest,
-            $"client={ag.Mine?.Length} chars host={ag.Theirs?.Length} rounds={ag.Rounds} rows: {ag.Diff}");
+        pt.Check("rest.client_agrees_with_host", ag.Agreed && ag.LatchDigest != null && ag.LatchDigest == ag.LatchPeerDigest, $"{AgreeText(ag, "client", "host")} latched digest client={ag.LatchDigest} | host={ag.LatchPeerDigest} rows: {ag.Diff}");
+        if (!ag.Agreed) { await pt.WaitSignal("host.abort", 120f); await SignalSafe(pt, "client.done"); return; }
 
+        // Defeat on the Host: the client's window is not drawn and nothing grows for 8 s.
+        _phase = "defeat";
         await pt.WaitSignal("host.defeated", 60f);
         bool defeated = await pt.Until(() => Match.State == MatchState.Defeated, 3f);
         pt.Check("defeat.client_state_window", defeated && !Window.IsDrawn, $"state={Match.State} window drawn={Window.IsDrawn}");
@@ -527,14 +776,41 @@ public static class PlaytestScenario
         await pt.Seconds(8f);
         bool noGrowth = MatchC.SpawnedEnemyCount == sp0 && Enemies().Count <= en0;
         pt.Check("defeat.client_no_growth_8s", noGrowth, $"spawned {sp0}->{MatchC.SpawnedEnemyCount} enemies {en0}->{Enemies().Count}");
-        pt.Publish("client.noGrowth", noGrowth ? "ok" : "fail");
+        pt.Check("h4.client_view_dead_client_frozen", ClientWatch.Seen && ClientWatch.Violations == 0,
+            $"dead ticks={ClientWatch.Ticks} changes={ClientWatch.Violations}");
+        await PublishSafe(pt, "client.noGrowth", noGrowth ? "ok" : "fail");
 
+        // Restart: tracking ends before the restart.
+        _track = false;
         await pt.WaitSignal("host.restart.digest", 60f);
         await pt.Seconds(1f);
         ExecuteCheat(pt, "match_digest", out string d2);
-        pt.Publish("digest2.client", d2);
-        pt.Signal("client.digest2");
+        await PublishSafe(pt, "digest2.client", d2);
+        await SignalSafe(pt, "client.digest2");
+        pt.Check("h5.client_counters_never_decrease", H5Decreases == 0, $"decreases={H5Decreases}");
         await pt.WaitSignal("host.done", 60f);
-        pt.Signal("client.done");
+        await SignalSafe(pt, "client.done");
+    }
+
+    static void WritePerf(Playtest pt, float a, float b, double[] s0, double[] s1)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var idx = Enumerable.Range(0, FrameDt.Count).Where(i => FrameAt[i] >= a && FrameAt[i] <= b).ToList();
+        var dts = idx.Select(i => FrameDt[i]).OrderBy(d => d).ToList();
+        var gcs = idx.Select(i => FrameGc[i]).Where(g => g >= 0f).OrderBy(g => g).ToList();
+        double sec = Math.Max(0.001, b - a);
+        string Rate(int k) => ((s1[k] - s0[k]) / sec).ToString("0.0", inv);
+        var sb = new StringBuilder();
+        sb.Append("{\n");
+        sb.Append($"  \"case\": \"CASE-056\", \"role\": \"{pt.Role}\", \"network_profile\": \"{pt.NetworkProfile}\", \"fight_s\": {sec.ToString("0.0", inv)},\n");
+        sb.Append($"  \"frame_ms\": {{ \"p50\": {(Percentile(dts, 0.5) * 1000).ToString("0.0", inv)}, \"p95\": {(Percentile(dts, 0.95) * 1000).ToString("0.0", inv)}, \"p99\": {(Percentile(dts, 0.99) * 1000).ToString("0.0", inv)}, \"max\": {(dts.Count > 0 ? dts[dts.Count - 1] * 1000 : -1).ToString("0.0", inv)} }},\n");
+        sb.Append($"  \"frames_over_50ms\": {dts.Count(d => d > 0.05f)}, \"frames_over_100ms\": {dts.Count(d => d > 0.1f)}, \"frames_over_250ms\": {dts.Count(d => d > 0.25f)},\n");
+        sb.Append($"  \"gc_bytes_per_frame_median\": {(gcs.Count > 0 ? Percentile(gcs, 0.5).ToString("0", inv) : "\"unavailable\"")},\n");
+        sb.Append($"  \"fusion\": {{ \"in_bandwidth_bytes_per_s\": {Rate(0)}, \"out_bandwidth_bytes_per_s\": {Rate(1)}, \"in_packets_per_s\": {Rate(2)}, \"out_packets_per_s\": {Rate(3)}, \"time_resets\": {(s1[4] - s0[4]).ToString("0", inv)}, \"resimulations_per_s\": {Rate(5)}, \"forward_ticks_per_s\": {Rate(6)}, \"rtt_s\": {_rtt.ToString("0.000", inv)} }}\n");
+        sb.Append("}\n");
+        string dir = Path.Combine(pt.EvidenceDirectory, pt.Role);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "perf.json"), sb.ToString(), Encoding.UTF8);
+        pt.Note($"{pt.Role} perf.json: frame p95={Percentile(dts, 0.95) * 1000:0.0} ms max={(dts.Count > 0 ? dts[dts.Count - 1] * 1000 : -1):0.0} ms; fusion in={Rate(0)} B/s out={Rate(1)} B/s resets={s1[4] - s0[4]:0} resim/s={Rate(5)} fwd/s={Rate(6)} rtt={_rtt:0.000}s gc median={(gcs.Count > 0 ? Percentile(gcs, 0.5).ToString("0", inv) : "n/a")} B");
     }
 }

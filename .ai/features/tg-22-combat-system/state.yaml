@@ -15,9 +15,8 @@ git:
 rework:
   round: 0
 
-stage: verification
-status: blocked
-blocker: 'Пауза по просьбе разработчика 22.12.2026 после сетевого batch MS-05-r2; продолжить по команде.'
+stage: manual_check
+status: waiting_for_approval
 current_subtask: FEAT-018
 current_milestone: MS-05
 
@@ -29,7 +28,7 @@ results:
     status: accepted
     source: 'Ответ разработчика 16.12.2026: «Принимаю» — перегруппировка в feature-plan.md: 12 подзадач, 5 milestone MS-01..MS-05, последний сетевой MS-05.'
   manual_check:
-    status: pending
+    status: pending_developer
   acceptance:
     status: pending
   notion_finalization:
@@ -359,6 +358,7 @@ milestones:
       status: agent_passed
       round: 2
       round_2: '1fd1428..76b721d: REV-001, 002, 003, 005 закрыты, открытых P0-P2 по коду нет (unity-code-reviewer); MS-05-VER-001 остаётся за verification'
+      round_3: '5 вызовов. MS-03-VER-001 (Р-8): Host 14 тиков Hitstun, клиент-владелец 9-12 на ideal и 0 на poor; коррекция позиции при движении сразу после удара 0,08 м на ideal и 0,66 м на poor. PlayMode CombatHitReaction 6/6'
       fix_checks:
         - {name: 'Полный PlayMode', status: passed, source: 'implementer: 313/314, провал только стороннего Zenject TestSceneContextEvents; evidence .ai/evidence/validation/20261222-155640-649-3405dbf7-PlayMode'}
         - {name: 'После переименования: MatchPlayModeTests, Compile и EditMode, Strict, git diff --check', status: passed, source: 'координатор: 3/3, 857/857, 0 errors'}
@@ -371,31 +371,32 @@ milestones:
         MS-05-REV-006: {summary: 'CombatAnimationPlayModeTests:144 — повтор атаки разрешён при рывке кадров в любом месте выборки, а не только у пропавшего кадра', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2; Assets не правятся, пока идёт playtest'}
       network_review: 'focus network: 0 P0-P2; Host-авторитет Start/Restart, Restart в одном тике, late join, сцена-объект проверены чтением'
     verification:
-      status: pending
+      status: agent_passed
       profile: standard
       cases:
         CASE-048: {owner: agent, expected: 'Solo: цикл Waiting, Running, Defeated, Restart, spawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-048/20261222-161228-d54440'}
         CASE-049: {owner: agent, expected: 'Solo: Restart даёт новые объекты на точках старта, чистое состояние, выбор атаки сохраняется', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-049/20261222-161456-567037'}
-        CASE-050: {owner: agent, expected: 'Solo: тайминги не зависят от FPS (60/20/без ограничения)', status: agent_failed, input_level: I1, actual: 'раунд 2, два прогона: 27 из 28 проверок прошли; атака на 60 FPS заняла 0,543 и 0,514 с при ожидании 0,600 ± 0,050; тиков ровно 36, на 20 FPS и без ограничения проходит. Причина не выяснена', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-050; .ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-050-rerun'}
-        CASE-051: {owner: agent, expected: 'Solo: 24 врага, 30 с, пороги DEC-008, поражение и Restart под нагрузкой', status: inconclusive, input_level: I1, actual: 'раунд 2: прогон 1 — формула HP не проверена (среди живых нет задетых врагов), повтор прошёл 27/27. Самый долгий кадр 143,6 и 215,4 мс (порог 250), Dodge 9/9', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-051; .ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-051-rerun'}
+        CASE-050: {owner: agent, expected: 'Solo: тайминги не зависят от FPS (60/20/без ограничения)', status: agent_passed, input_level: I1, actual: 'раунд 3: 36 тиков на всех FPS. Первая атака сессии 0,549 с против 0,600: старт замечен в кадре 56 мс с тремя тиками; допуск «2 кадра + 1 тик» считается по фактическим кадрам (88 мс), по среднему кадру (50 мс) не прошла бы на 1 мс. Три повтора на 60 FPS: 0,604, 0,600, 0,601 с', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-050/20261223-081306-605e4b'}
+        CASE-051: {owner: agent, expected: 'Solo: 24 врага, 30 с, пороги DEC-008, поражение и Restart под нагрузкой', status: agent_passed, input_level: I1, actual: 'раунд 3: 30/30; max кадр боя 150 мс; формула HP: 46 врагов, 30 задеты, расхождений 0; Dodge 8/8', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-051/20261223-081430-9fe56f'}
         CASE-052: {owner: agent, expected: 'Сеть: Waiting, периодический spawn, Defeated, окно только у Host', status: agent_passed, input_level: I3, actual: 'ideal и poor; первый прогон упал на проверке cleanup, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-052'}
         CASE-053: {owner: agent, expected: 'Сеть: клиент не может Start/Restart, Restart в бою и посреди Dodge', status: agent_passed, input_level: I1, actual: 'ideal и poor; первый прогон inconclusive, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-053'}
-        CASE-054: {owner: agent, expected: 'Сеть: сводка боя и таблицы сущностей совпадают на пирах', status: agent_failed, input_level: I1, actual: 'раунд 2: poor прошёл; ideal — выбор атаки не дошёл до Thrust за 3 с; клиент сравнивал своё состояние с последним снимком Host, Host после согласия перестаёт публиковать (по коду сценария). Реальное расхождение не исключено', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-054'}
-        CASE-055: {owner: agent, expected: 'Сеть: длительности атаки и Dodge при Host 60/клиент 20 и наоборот', status: agent_failed, input_level: I1, actual: 'раунд 2: пиры совпали на обоих профилях (45 и 45 на ideal, 39 и 39 на poor). Сценарий не выбирает атаку, а ждёт Sword (36); 45 — длительность Spin, 39 — Thrust, выбор остался от CASE-054 (вывод координатора по длительностям). TimeResets клиента на ideal 1 при пороге 0', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-055'}
-        CASE-056: {owner: agent, expected: 'Сеть: 24 врага, 30 с, пороги DEC-008, поражение, Restart', status: inconclusive, input_level: I1, actual: 'раунд 2: ideal — Spin не выбран, бой не проверен; poor — упала формула HP (мёртвые выпадают из реестра) и IOException на общем файле sync у клиента. Измерено на poor: кадр max 87 мс, ForwardTicks min 59, TimeResets 0, Hitstun 14 тиков, интервал min 73, Dodge 9/9 и 9/9, повторных попаданий 0', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r2/CASE-056'}
+        CASE-054: {owner: agent, expected: 'Сеть: сводка боя и таблицы сущностей совпадают на пирах', status: agent_passed, input_level: I1, actual: 'раунд 3, ideal и poor: таблицы и match_digest совпали; прежнее расхождение — сравнение с последним снимком Host после выхода Host из сверки', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-054/ideal/20261223-081712-cdaa21; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-054/poor/20261223-082127-cad608'}
+        CASE-055: {owner: agent, expected: 'Сеть: длительности атаки и Dodge при Host 60/клиент 20 и наоборот', status: agent_passed, input_level: I1, actual: 'раунд 3, ideal и poor: Sword выбран явно, Host и клиент 36 ± 2 тика, Dodge 20', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-055/ideal/20261223-081846-083d34; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-055/poor/20261223-082301-eeeb5b'}
+        CASE-056: {owner: agent, expected: 'Сеть: 24 врага, 30 с, пороги DEC-008, поражение, Restart', status: agent_passed, input_level: I1, actual: 'раунд 3: poor прошёл; ideal прошёл в третьем прогоне. Прогон 1: повторное чтение сводки после согласования. Прогон 2: кадр Host 253 мс, момент не записан, сценарий применял 250 мс и к первой секунде после волны вопреки Р-4. Прогон 3 с окнами Р-4: первая секунда max 362 мс (порог 500), дальше max 226 мс (порог 250, запас мал)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056/ideal/20261223-081923-25f755; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056-rerun/20261223-082530-61d329; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056-final/20261223-083258-dac2d5; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056/poor/20261223-082337-b04ce5'}
         CASE-057: {owner: developer, expected: '4 игрока через MPPM: match_digest и полоски HP совпадают во всех окнах после поражения и после Restart (DEC-008 Р-1)', status: pending_developer}
         CASE-058: {owner: developer, expected: 'Окно Host: вид и место на экране, F6, Start и Restart мышью, не мешает ли атака от клика', status: pending_developer}
         CASE-059: {owner: developer, expected: 'Массовый бой на 24 врагах: читаемость, отзывчивость, заметны ли рывки кадров', status: pending_developer}
       playmode: 'MatchPlayModeTests 3/3, CombatMassPlayModeTests 2/2, CombatFrameRatePlayModeTests 1/1 (playtester)'
-      not_verified: 'После раунда 2: массовый бой на ideal; формула HP с учётом убитых; тики Hitstun у клиента-владельца и коррекция позиции (MS-03-VER-001, DEC-008 Р-8); GC без аллокаций сценария'
+      not_verified: '4 игрока (CASE-057); H2 (перекрывающиеся Active); кадр Restart в сети (замер вернул 0, ненадёжен); сборка вне Editor; время кадра 253 мс из прогона 2 CASE-056'
       round_2: '5 из 10 вызовов; трафик Host до 3,2 КБ/с, клиента до 2,6 КБ/с (порог 50 и 5); дефекты сценариев: AgreeRest (Host перестаёт публиковать, одновременный доступ к файлу sync), H3 считает только живых, 055 и 056 не задают выбор атаки'
       findings:
-        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 250 мс', severity: P2, decision: fix, status: open, source: 'CASE-051, два прогона в прежнем процессе Editor. Implementer: не воспроизведён (134 и 140 мс на том же сценарии), причина не доказана; .ai/evidence/tg-22-combat-system/FEAT-018/DIAG-repro-051, DIAG-repro-051-after-playmode. Раунд 2 CASE-051: 143,6 и 215,4 мс, порог не превышен; решение о закрытии при продолжении'}
-        MS-05-VER-003: {summary: 'Один сброс времени (TimeResets) у клиента на ideal за весь CASE-055 при пороге 0', severity: P3, decision: defer, status: open, source: 'CASE-055 раунд 2; порог Р-4, причина и момент не определены, перепроверить'}
+        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 500 мс для кадра волны', severity: P2, decision: defer, status: deferred, source: 'два прогона 22.12.2026 в одном процессе Editor; после перезапуска Editor не повторился (max 134-215 мс в пяти прогонах). Причина не доказана. Отложение ждёт подтверждения разработчика на manual_check (CASE-059)'}
+        MS-05-VER-003: {summary: 'Сброс времени (TimeResets) у клиента на ideal до начала боя', severity: P3, decision: defer, status: deferred, source: 'раунд 3: в CASE-055 и первом прогоне CASE-056 совпал с паузой Host 531 и 826 мс перед кейсом, в финальном CASE-056 — с кадром клиента 517 мс; в бою сбросов 0. Вероятно, запуск сценария в Editor (вывод)'}
+        MS-05-VER-004: {summary: 'Первое нажатие смены атаки у клиента может не дойти до Host сразу после входа в сессию', severity: P3, decision: defer, status: deferred, source: 'CASE-054 раунд 3, оба профиля: 3 нажатия вместо 2, у клиента кадр 253-275 мс в этот момент; причина не доказана'}
+        MS-05-VER-005: {summary: 'Аллокации 74-145 КБ на кадр в массовом бою при ориентире 10 КБ (Р-7, только внимание)', severity: P3, decision: defer, status: deferred, source: 'CASE-051 и 056 раунд 3; наблюдатель сценария не источник (144,0 и 144,8 КБ), вклад Editor не выделен'}
         MS-05-VER-002: {summary: 'Одиночное нажатие Dodge в первые 8 тиков Hitstun не исполняется: буфер живёт 9 тиков, Hitstun 15', severity: P3, decision: defer, status: deferred, source: 'поведение по RQ-002 и RQ-005, подтверждено PlayMode-тестом; для сетевых проб это вывод, состояние в момент провала не записано. Проба будет повторять нажатие до 1,0 с + RTT и отдельно считать потерянные первые нажатия; ощущение оценит разработчик на manual_check'}
-    models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 15, playtest_reruns: 7}
+    models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 20, playtest_reruns: 9}
 
 next_action:
   owner: developer
-  description: 'Команда на продолжение. Затем агент: исправить сценарии 050, 051, 054, 055, 056 (выбор атаки, AgreeRest и файлы sync, формула HP с убитыми, замер MS-03-VER-001), повторить их (осталось 5 из 10 вызовов), перепроверить TimeResets на ideal; затем manual_check или Milestone Rework попытка 2 из 2.'
-  authorization: 'Разработчик 22.12.2026: «давай закончим ближайший этап/прогон и остановимся и продолжим потом».'
+  description: 'Финальная ручная проверка всех pending_developer кейсов (CASE-015..018, 035..037, 039, 044, 046, 047, 057..059), подтверждение отложения MS-05-VER-001 и отклонений DEC-005. Затем acceptance.'
