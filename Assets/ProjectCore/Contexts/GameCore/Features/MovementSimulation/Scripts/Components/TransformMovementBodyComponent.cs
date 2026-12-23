@@ -1,19 +1,13 @@
 using System;
-using System.Collections.Generic;
-using Fusion;
 using UnityEngine;
 using Zenject;
 
 namespace ProjectCore.GameCore
 {
     public sealed class TransformMovementBodyComponent :
-        NetworkBehaviour,
-        INetworkEntityComponent,
+        BaseNetworkEntityBehaviourComponent,
         IMovementBodyMutator
     {
-        private static readonly IReadOnlyList<INetworkEntityComponent> _emptyComponents =
-            Array.Empty<INetworkEntityComponent>();
-
         [SerializeField] private Vector2 _offset = new(0f, 0.2f);
         [SerializeField, Min(0f)] private float _collisionRadius = 0.4f;
         [SerializeField] private LayerMask _collisionMask = -1;
@@ -48,7 +42,6 @@ namespace ProjectCore.GameCore
             }
         }
 
-        public IReadOnlyList<INetworkEntityComponent> Components => _emptyComponents;
         public Vector2 Offset => _offset;
         public float CollisionRadius => _collisionRadius;
         public LayerMask CollisionMask => _collisionMask;
@@ -76,13 +69,9 @@ namespace ProjectCore.GameCore
             }
         }
 
-        public void Init()
+        protected override void OnNetworkTick()
         {
-        }
-
-        public void NetworkTick()
-        {
-            if (!HasStateAuthority && !HasInputAuthority)
+            if (!HasSimulationAuthority)
             {
                 return;
             }
@@ -90,8 +79,9 @@ namespace ProjectCore.GameCore
             _movementSimulationService.Simulate(this, Runner.DeltaTime);
         }
 
-        public void ClientRender()
+        protected override void OnResetLocalRuntime()
         {
+            _velocity = Vector2.zero;
         }
 
         void IMovementBodyMutator.ApplySimulation(

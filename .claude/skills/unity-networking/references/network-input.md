@@ -34,8 +34,7 @@ if (GetInput(out PlayerInputData input))
 }
 ```
 
-  A `bool ...Pressed` field computed on the client (current `DodgePressed`) is a known
-  deviation; do not add new ones.
+  Do not add `bool ...Pressed` fields computed on the client.
 - Action names come from the action map constants (`PlayerInputActionConstants`), not
   string literals.
 - Short timing windows (jump buffer, dodge) use the networked input buffer

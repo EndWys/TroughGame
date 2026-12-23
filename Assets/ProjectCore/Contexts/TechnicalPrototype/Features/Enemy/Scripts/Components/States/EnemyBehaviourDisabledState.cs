@@ -7,15 +7,19 @@ namespace ProjectCore.TechnicalPrototype
     {
         private EnemyInputSourceComponent _inputSource;
 
+        private IEnemyTargetMutator _target;
+
         [Inject]
-        private void Construct(EnemyInputSourceComponent inputSource)
+        private void Construct(EnemyInputSourceComponent inputSource, IEnemyTargetMutator target)
         {
+            _target = target ?? throw new ArgumentNullException(nameof(target));
             _inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));
         }
 
         public override void Enter()
         {
             _inputSource.SetInput(default);
+            _target.ClearTargetEntityId();
         }
 
         public override EnemyBehaviourStateType Tick(EnemyBehaviourPayload payload)

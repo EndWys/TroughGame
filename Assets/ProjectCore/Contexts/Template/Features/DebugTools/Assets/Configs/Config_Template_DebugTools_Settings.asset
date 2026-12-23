@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f28f882c8dba4839aaddb7146aac48e7, type: 3}
   m_Name: Config_Template_DebugTools_Settings
   m_EditorClassIdentifier: ProjectCore.Runtime::ProjectCore.Template.DebugToolsSettingsConfig
-  _enabledInEditor: 1
-  _enabledInDevelopmentBuild: 1
-  _enabledInReleaseBuild: 0
-  _enabledOnDedicatedServer: 0
-  _consoleEnabled: 1
+  _isEnabledInEditor: 1
+  _isEnabledInDevelopmentBuild: 1
+  _isEnabledInReleaseBuild: 0
+  _isEnabledOnDedicatedServer: 0
+  _consoleEnabled: 0
   _cheatsEnabled: 1
   _visualizationEnabled: 1
   _consoleSettings:
-    _openOnStart: 1
+    _shouldOpenOnStart: 1
     _toggleKey: 96
     _maxLogs: 200

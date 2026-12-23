@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ProjectCore.GameCore;
 using UnityEngine;
+using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -14,7 +15,17 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private EnemyBehaviourWaitingState _waitingState;
         [SerializeField] private EnemyBehaviourChasingState _chasingState;
 
-        public override void Init()
+        private ICombatHealthAccessor _health;
+        private IEnemyBehaviourStateAccessor _stateAccessor;
+
+        [Inject]
+        private void Construct(ICombatHealthAccessor health, IEnemyBehaviourStateAccessor stateAccessor)
+        {
+            _health = health;
+            _stateAccessor = stateAccessor;
+        }
+
+        protected override void OnInitialize()
         {
             InitializeStateMachine();
 
@@ -41,11 +52,16 @@ namespace ProjectCore.TechnicalPrototype
             };
         }
 
-        public override void NetworkTick()
+        protected override void OnNetworkTick()
         {
             if (!ParentNetworkBehaviour.HasStateAuthority)
             {
                 return;
+            }
+
+            if (_health.IsDead && _stateAccessor.CurrentBehaviourState != EnemyBehaviourStateType.Disabled)
+            {
+                ChangeState(EnemyBehaviourStateType.Disabled);
             }
 
             UpdateStates(default);

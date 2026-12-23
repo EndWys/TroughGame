@@ -22,6 +22,7 @@ namespace ProjectCore.TechnicalPrototype
             AddFeature<NetworkSessionFeature>();
             AddFeatureFromComponent<PlayerFeature>();
             AddFeatureFromComponent<EnemyFeature>();
+            AddFeatureFromComponent<MatchFeature>();
             AddFeatureFromComponent<LocalCameraFeature>();
         }
     }

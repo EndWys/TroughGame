@@ -1,69 +1,80 @@
 using System;
 using System.Collections.Generic;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "ProjectCore.TechnicalPrototype", sourceAssembly: "ProjectCore.Runtime", sourceClassName: "DodgeState")]
-    public sealed class PlayerDodgeState : BaseMovementState<PlayerMovementState, PlayerMovementPayload>
+    public sealed class PlayerDodgeState : BaseEntityState<PlayerEntityState, PlayerEntityPayload>
     {
-        [SerializeField] private TransformMovementBodyComponent _movementBody;
         [SerializeField] private DodgeMovementConfig _dodgeMovementConfig;
 
         private IInputBufferController _inputBufferController;
-        private IMovementStateTimerMutator _movementStateTimerMutator;
+        private IEntityStateTimerMutator _entityStateTimerMutator;
+        private ICombatInvulnerabilityMutator _invulnerability;
+        private IMovementBodyVelocityMutator _body;
+        private ActionTimingData _timing;
 
         [Inject]
         private void Construct(
             IInputBufferController inputBufferController,
-            IMovementStateTimerMutator movementStateTimerMutator)
+            IEntityStateTimerMutator entityStateTimerMutator,
+            ICombatInvulnerabilityMutator invulnerability,
+            IMovementBodyVelocityMutator body)
         {
+            _body = body ?? throw new ArgumentNullException(nameof(body));
+            _invulnerability = invulnerability;
             _inputBufferController = inputBufferController;
-            _movementStateTimerMutator = movementStateTimerMutator;
+            _entityStateTimerMutator = entityStateTimerMutator;
         }
+
+        public ActionPhase Phase => _timing.Evaluate(ElapsedTicks).Phase;
+
+        private int ElapsedTicks => _timing.TotalTicks - _entityStateTimerMutator.StateTimerRemainingTicks;
 
         public override void Enter()
         {
             if (_inputBufferController == null ||
-                _movementStateTimerMutator == null ||
+                _entityStateTimerMutator == null ||
                 _dodgeMovementConfig == null)
             {
                 throw new InvalidOperationException(
                     "Dodge state is not configured for the input command controller.");
             }
 
-            if (!_inputBufferController.BeginAction(MovementInputCommandConstants.DodgeCommandId))
+            if (!_inputBufferController.BeginAction(InputCommandConstants.DodgeCommandId))
             {
                 throw new InvalidOperationException("Dodge state entered without a pending Dodge command.");
             }
 
-            _movementStateTimerMutator.StartStateTimer(_dodgeMovementConfig.DurationSeconds);
+            // The body still moves in the transition tick, which already belongs to Preparation.
+            _body.Velocity = Vector2.zero;
+            _entityStateTimerMutator.StartStateTimerTicks(_timing.TotalTicks);
+            // The whole window is scheduled up front, so it does not depend on the entity tick order.
+            _invulnerability.StartInvulnerability(_timing.PreparationTicks, _timing.ActiveTicks);
         }
 
         public override void Exit()
         {
+            _invulnerability?.ClearInvulnerability();
             _inputBufferController?.EndAction();
-            _movementStateTimerMutator?.StopStateTimer();
+            _entityStateTimerMutator?.StopStateTimer();
         }
 
-        protected override IReadOnlyList<IMovementStateProcessor<PlayerMovementState, PlayerMovementPayload>>
-            CreateMovementProcessors()
+        protected override IReadOnlyList<IStateProcessor<PlayerEntityState, PlayerEntityPayload>>
+            CreateProcessors()
         {
-            if (_movementBody == null)
-            {
-                throw new InvalidOperationException("Dodge state requires a movement body reference.");
-            }
-
             if (_inputBufferController == null)
             {
                 throw new InvalidOperationException("Dodge state requires an input command controller.");
             }
 
-            if (_movementStateTimerMutator == null)
+            if (_entityStateTimerMutator == null)
             {
-                throw new InvalidOperationException("Dodge state requires movement state timing.");
+                throw new InvalidOperationException("Dodge state requires entity state timing.");
             }
 
             if (_dodgeMovementConfig == null)
@@ -72,18 +83,19 @@ namespace ProjectCore.TechnicalPrototype
                     "Dodge state requires a Dodge movement config reference.");
             }
 
-            MovementConfigValidation.ValidateDodge(_dodgeMovementConfig);
+            _timing = MovementConfigValidation.CompileDodgeTiming(
+                _dodgeMovementConfig, _entityStateTimerMutator.TickDeltaSeconds);
+            Func<ActionPhaseSnapshotData> phaseSource = () => _timing.Evaluate(ElapsedTicks);
 
-            return new IMovementStateProcessor<PlayerMovementState, PlayerMovementPayload>[]
+            return new IStateProcessor<PlayerEntityState, PlayerEntityPayload>[]
             {
-                new DodgeProcessor<PlayerMovementState, PlayerMovementPayload>(
-                    movementBodyVelocityMutator: _movementBody,
-                    movementStateTimerAccessor: _movementStateTimerMutator,
-                    dodgeMovementConfig: _dodgeMovementConfig,
-                    locomotionMovementState: PlayerMovementState.Locomotion),
+                CreateProcessor<DodgeProcessor<PlayerEntityState, PlayerEntityPayload>>(
+                    phaseSource,
+                    _dodgeMovementConfig,
+                    PlayerEntityState.Locomotion),
             };
         }
 
-        protected override PlayerMovementState FallbackState => PlayerMovementState.Dodge;
+        protected override PlayerEntityState FallbackState => PlayerEntityState.Dodge;
     }
 }

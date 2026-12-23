@@ -4,6 +4,7 @@ using Shared;
 using Fusion;
 using ProjectCore.GameCore;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
@@ -11,16 +12,30 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class PlayerNetworkEntityComponent :
         BaseNetworkEntityRoot,
         IColleague,
-        IMovementStateDataMutator<PlayerMovementState>,
-        IMovementStateTimerMutator,
+        IStateDataMutator<PlayerEntityState>,
+        IEntityStateTimerMutator,
         IInputBufferStateMutator,
-        IPlayerFacingDirectionMutator
+        IPlayerInputStateMutator,
+        ICombatInvulnerabilityMutator,
+        ICombatActionMutator,
+        IPlayerFacingDirectionMutator,
+        IPlayerAttackSelectionMutator,
+        ICombatHealthMutator,
+        ICombatHitReactionMutator
     {
         #region Components
 
+        [SerializeField] private CombatHitReactionComponent _combatHitReactionComponent;
+        [SerializeField] private CombatHealthComponent _combatHealthComponent;
+        [SerializeField] private CombatHurtboxComponent _combatHurtboxComponent;
+        [SerializeField] private CombatHitProbeComponent _combatHitProbeComponent;
+        [SerializeField] private CombatHitFeedbackComponent _combatHitFeedbackComponent;
+        [SerializeField] private CombatAnimationClockComponent _combatAnimationClockComponent;
+        [SerializeField] private CombatHealthBarComponent _combatHealthBarComponent;
         [SerializeField] private PlayerInputSourceComponent _inputSourceComponent;
         [SerializeField] private PlayerMediatorComponent _playerMediatorComponent;
-        [SerializeField] private PlayerMovementStateMachine _movementStateMachine;
+        [FormerlySerializedAs("_movementStateMachine")]
+        [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
         [SerializeField] private TransformMovementBodyComponent _movementBodyComponent;
         [SerializeField] private CameraTargetComponent _cameraTargetComponent;
         [SerializeField] private TargetableNetworkEntityComponent _targetableNetworkEntityComponent;
@@ -41,12 +56,21 @@ namespace ProjectCore.TechnicalPrototype
         #region Networked State
 
         [Networked, OnChangedRender(nameof(OnCurrentStateChanged))]
-        public PlayerMovementState CurrentState { get; private set; }
-        [Networked] public PlayerMovementState PreviousState { get; private set; }
+        public PlayerEntityState CurrentState { get; private set; }
+        [Networked] public PlayerEntityState PreviousState { get; private set; }
         [Networked, OnChangedRender(nameof(OnFacingDirectionChanged))]
         public PlayerFacingDirection FacingDirection { get; private set; }
-        [Networked] public TickTimer MovementStateTimer { get; private set; }
+        [Networked] public TickTimer EntityStateTimer { get; private set; }
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
+        [Networked] public NetworkButtons PreviousButtons { get; private set; }
+        [Networked] public Vector2 LatestInputDirection { get; private set; }
+        [Networked] public TickTimer InvulnerabilityStartTimer { get; private set; }
+        [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
+        [Networked] public CombatActionStateModel CombatAction { get; private set; }
+        [Networked] public CombatHealthStateModel CombatHealth { get; private set; }
+        [Networked] public CombatHitReactionStateModel CombatHitReaction { get; private set; }
+        // Default 0 is the first slot of the attack set, so no spawn-time initialization is needed.
+        [Networked] private byte SelectedAttackSlotValue { get; set; }
 
         #endregion
 
@@ -64,10 +88,10 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Timing
+        #region Entity State Timing
 
         public bool IsStateTimerFinished =>
-            MovementStateTimer.IsRunning && MovementStateTimer.ExpiredOrNotRunning(Runner);
+            EntityStateTimer.IsRunning && EntityStateTimer.ExpiredOrNotRunning(Runner);
 
         public void StartStateTimer(float durationSeconds)
         {
@@ -77,12 +101,132 @@ namespace ProjectCore.TechnicalPrototype
                     nameof(durationSeconds), "State timer duration must be positive.");
             }
 
-            MovementStateTimer = TickTimer.CreateFromSeconds(Runner, durationSeconds);
+            EntityStateTimer = TickTimer.CreateFromSeconds(Runner, durationSeconds);
+        }
+
+        public void StartStateTimerTicks(int durationTicks)
+        {
+            if (durationTicks <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(durationTicks), "State timer duration must be positive.");
+            }
+
+            EntityStateTimer = TickTimer.CreateFromTicks(Runner, durationTicks);
         }
 
         public void StopStateTimer()
         {
-            MovementStateTimer = TickTimer.None;
+            EntityStateTimer = TickTimer.None;
+        }
+
+        public int StateTimerRemainingTicks => EntityStateTimer.TargetTick.HasValue
+            ? Math.Max(0, EntityStateTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public float TickDeltaSeconds => Runner.DeltaTime;
+
+        #endregion
+
+        #region Player Input State
+
+        public void SetPreviousButtons(NetworkButtons buttons)
+        {
+            PreviousButtons = buttons;
+        }
+
+        public void SetLatestInputDirection(Vector2 direction)
+        {
+            LatestInputDirection = direction;
+        }
+
+        #endregion
+
+        #region Attack Selection
+
+        public int SelectedAttackIndex => SelectedAttackSlotValue;
+
+        public void SetSelectedAttackIndex(int index)
+        {
+            if (index < 0 || index > byte.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            SelectedAttackSlotValue = (byte)index;
+        }
+
+        #endregion
+
+        #region Invulnerability
+
+        public bool IsInvulnerable =>
+            InvulnerabilityStartTimer.Expired(Runner) &&
+            InvulnerabilityTimer.IsRunning && !InvulnerabilityTimer.Expired(Runner);
+
+        public void StartInvulnerability(int delayTicks, int durationTicks)
+        {
+            InvulnerabilityStartTimer = TickTimer.CreateFromTicks(Runner, delayTicks);
+            InvulnerabilityTimer = TickTimer.CreateFromTicks(Runner, delayTicks + durationTicks);
+        }
+
+        public void ClearInvulnerability()
+        {
+            InvulnerabilityStartTimer = TickTimer.None;
+            InvulnerabilityTimer = TickTimer.None;
+        }
+
+        #endregion
+
+        #region Combat Health
+
+        public int Health => CombatHealth.Health;
+
+        public bool IsDead => CombatHealth.Health <= 0;
+
+        public TickTimer DeathTimer => CombatHealth.DeathTimer;
+
+        public void SetCombatHealth(CombatHealthStateModel state)
+        {
+            CombatHealth = state;
+        }
+
+        #endregion
+
+        #region Combat Hit Reaction
+
+        public bool IsHitstunActive =>
+            CombatHitReaction.HitstunTimer.IsRunning && !CombatHitReaction.HitstunTimer.Expired(Runner);
+
+        public int HitstunRemainingTicks => CombatHitReaction.HitstunTimer.TargetTick.HasValue
+            ? Math.Max(0, CombatHitReaction.HitstunTimer.TargetTick.Value - Runner.Tick)
+            : 0;
+
+        public void SetCombatHitReaction(CombatHitReactionStateModel state)
+        {
+            CombatHitReaction = state;
+        }
+
+        #endregion
+
+        #region Combat Action
+
+        public void BeginCombatAction(ushort actionId, Vector2 direction)
+        {
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = actionId;
+            state.ExecutionId++;
+            state.Direction = direction;
+            CombatAction = state;
+        }
+
+        public void EndCombatAction()
+        {
+            // ExecutionId is never reset: consumers distinguish executions by it.
+            CombatActionStateModel state = CombatAction;
+            state.ActionId = 0;
+            state.Direction = default;
+            CombatAction = state;
         }
 
         #endregion
@@ -132,13 +276,6 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Data
-
-        public PlayerMovementState CurrentMovementStates => CurrentState;
-        public PlayerMovementState PreviousMovementStates => PreviousState;
-
-        #endregion
-
         #region Entity Lifecycle
 
         protected override void BeforeComponentsInitialized()
@@ -152,7 +289,7 @@ namespace ProjectCore.TechnicalPrototype
         protected override void AfterComponentsInitialized()
         {
             transform.SetParent(_entitiesContainer, true);
-            NotifyMovementStateChanged();
+            NotifyEntityStateChanged();
             NotifyFacingDirectionChanged();
         }
 
@@ -160,25 +297,27 @@ namespace ProjectCore.TechnicalPrototype
         {
             return new INetworkEntityComponent[]
             {
+                _combatHitReactionComponent,
+                _combatHealthComponent,
+                _combatHurtboxComponent,
+                _combatHitFeedbackComponent,
+                _combatAnimationClockComponent,
                 _inputSourceComponent,
                 _playerMediatorComponent,
-                _movementStateMachine,
+                _entityStateMachine,
                 _movementBodyComponent,
+                _combatHitProbeComponent,
                 _cameraTargetComponent,
                 _targetableNetworkEntityComponent,
+                _combatHealthBarComponent,
             };
         }
 
         #endregion
 
-        #region Movement State Mutation
+        #region Entity State Mutation
 
-        public void ChangeMovementState(PlayerMovementState newState)
-        {
-            ChangeState(newState);
-        }
-
-        public void ChangeState(PlayerMovementState newState)
+        public void ChangeState(PlayerEntityState newState)
         {
             PreviousState = CurrentState;
             CurrentState = newState;
@@ -186,11 +325,11 @@ namespace ProjectCore.TechnicalPrototype
 
         #endregion
 
-        #region Movement State Presentation
+        #region Entity State Presentation
 
         private void OnCurrentStateChanged()
         {
-            NotifyMovementStateChanged();
+            NotifyEntityStateChanged();
         }
 
         private void OnFacingDirectionChanged()
@@ -198,10 +337,10 @@ namespace ProjectCore.TechnicalPrototype
             NotifyFacingDirectionChanged();
         }
 
-        private void NotifyMovementStateChanged()
+        private void NotifyEntityStateChanged()
         {
             _playerMediatorComponent.Notify(
-                new PlayerMovementStateChangedPayload(this, CurrentState, PreviousState));
+                new PlayerEntityStateChangedPayload(this, CurrentState, PreviousState));
         }
 
         private void NotifyFacingDirectionChanged()

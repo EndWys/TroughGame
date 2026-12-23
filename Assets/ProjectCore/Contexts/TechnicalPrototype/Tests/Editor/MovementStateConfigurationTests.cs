@@ -3,9 +3,13 @@ using System.Reflection;
 using Fusion;
 using NUnit.Framework;
 using ProjectCore.GameCore;
+using ProjectCore.Template;
 using UnityEngine;
 using Zenject;
 using Object = UnityEngine.Object;
+
+using Support = ProjectCore.TechnicalPrototype.EnemyAttackValidationTests.Support;
+using FakeAttackState = ProjectCore.TechnicalPrototype.EnemyAttackValidationTests.FakeAttackState;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -15,6 +19,7 @@ namespace ProjectCore.TechnicalPrototype
         private GameObject _enemy;
         private DodgeMovementConfig _dodgeConfig;
         private DashMovementConfig _dashConfig;
+        private CombatActionProfileConfig _dashProfile;
         private PlayerDodgeState _dodgeState;
         private EnemyDashState _dashState;
 
@@ -30,17 +35,25 @@ namespace ProjectCore.TechnicalPrototype
             _dodgeState = _player.AddComponent<PlayerDodgeState>();
             _dashState = _enemy.AddComponent<EnemyDashState>();
 
-            SetField(_dodgeState, "_movementBody", _player.AddComponent<TransformMovementBodyComponent>());
             SetField(_dodgeState, "_dodgeMovementConfig", _dodgeConfig);
-            SetField(_dashState, "_movementBody", _enemy.AddComponent<TransformMovementBodyComponent>());
             SetField(_dashState, "_dashMovementConfig", _dashConfig);
+            _dashProfile = Support.CreateDashProfile();
+            _dashState.ApplyAttackProfile(_dashProfile);
 
             var container = new DiContainer();
             var movementState = new InitializationMovementState();
             container.Bind<IInputBufferController>().FromInstance(new InitializationInputController());
-            container.Bind<IMovementStateTimerMutator>().FromInstance((IMovementStateTimerMutator)movementState);
+            container.Bind<IClassFactory>().To<ClassFactory>().AsSingle();
+            var body = new InitializationBody();
+            container.Bind<IMovementBodyVelocityMutator>().FromInstance(body);
+            container.Bind<IMovementCollisionBodyAccessor>().FromInstance(body);
+            container.Bind<IEntityStateTimerMutator>().FromInstance((IEntityStateTimerMutator)movementState);
+            container.Bind<IEntityStateTimerAccessor>().FromInstance((IEntityStateTimerAccessor)movementState);
             container.Bind<IEnemyDashStateMutator>().FromInstance((IEnemyDashStateMutator)movementState);
+            container.Bind<IEnemyAttackStateMutator>().FromInstance(new InitializationAttackState());
+            container.Bind<ICombatActionMutator>().FromInstance(new InitializationCombatAction());
             container.Bind<IMovementObstacleProbe>().FromInstance(new InitializationObstacleProbe());
+            container.Bind<ICombatInvulnerabilityMutator>().FromInstance(new InitializationInvulnerability());
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new InitializationNetworkAccessor());
             container.Inject(_dodgeState);
             container.Inject(_dashState);
@@ -53,6 +66,7 @@ namespace ProjectCore.TechnicalPrototype
             Object.DestroyImmediate(_enemy);
             Object.DestroyImmediate(_dodgeConfig);
             Object.DestroyImmediate(_dashConfig);
+            Object.DestroyImmediate(_dashProfile);
         }
 
         [TestCase(0f)]
@@ -107,6 +121,28 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Initialization must not end an action.");
         }
 
+        private sealed class InitializationBody : IMovementBodyVelocityMutator, IMovementCollisionBodyAccessor
+        {
+            public Vector2 Velocity
+            {
+                get => throw new InvalidOperationException("Initialization must not read velocity.");
+                set => throw new InvalidOperationException("Initialization must not write velocity.");
+            }
+
+            public Vector2 Position => throw new InvalidOperationException("Initialization must not read position.");
+            public float CollisionRadius => throw new InvalidOperationException("Initialization must not read collision.");
+            public LayerMask CollisionMask => throw new InvalidOperationException("Initialization must not read collision.");
+        }
+
+        private sealed class InitializationInvulnerability : ICombatInvulnerabilityMutator
+        {
+            public bool IsInvulnerable => false;
+            public void StartInvulnerability(int delayTicks, int durationTicks) =>
+                throw new InvalidOperationException("Initialization must not grant invulnerability.");
+            public void ClearInvulnerability() =>
+                throw new InvalidOperationException("Initialization must not clear invulnerability.");
+        }
+
         private sealed class InitializationObstacleProbe : IMovementObstacleProbe
         {
             public bool TryProbe(
@@ -114,7 +150,7 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Initialization must not simulate movement.");
         }
 
-        private sealed class InitializationMovementState : IMovementStateTimerMutator, IEnemyDashStateMutator
+        private sealed class InitializationMovementState : IEntityStateTimerMutator, IEnemyDashStateMutator
         {
             public bool IsStateTimerFinished => throw new InvalidOperationException("Unexpected timer read.");
             public Vector2 DashTargetPosition => throw new InvalidOperationException("Unexpected dash state read.");
@@ -123,6 +159,13 @@ namespace ProjectCore.TechnicalPrototype
             public bool IsDashCooldownFinished => throw new InvalidOperationException("Unexpected dash state read.");
             public TickTimer DashActionTimer => throw new InvalidOperationException("Unexpected dash timer read.");
             public TickTimer DashCooldownTimer => throw new InvalidOperationException("Unexpected dash timer read.");
+
+            public float TickDeltaSeconds => 1f / 60f;
+            public TickTimer EntityStateTimer => throw new InvalidOperationException("Unexpected timer read.");
+            public int StateTimerRemainingTicks => throw new InvalidOperationException("Unexpected timer read.");
+
+            public void StartStateTimerTicks(int durationTicks) =>
+                throw new InvalidOperationException("Initialization must not start a timer.");
 
             public void StartStateTimer(float durationSeconds) =>
                 throw new InvalidOperationException("Initialization must not start a timer.");
@@ -135,6 +178,36 @@ namespace ProjectCore.TechnicalPrototype
 
             public void StopDash() =>
                 throw new InvalidOperationException("Initialization must not stop a dash.");
+        }
+
+        private sealed class InitializationAttackState : IEnemyAttackStateMutator
+        {
+            public TickTimer ActionTimer => throw new InvalidOperationException("Unexpected attack timer read.");
+            public TickTimer CooldownTimer => throw new InvalidOperationException("Unexpected attack timer read.");
+            public bool IsCooldownFinished => throw new InvalidOperationException("Unexpected cooldown read.");
+            public int ActionRemainingTicks => throw new InvalidOperationException("Unexpected timeline read.");
+            public float TickDeltaSeconds => 1f / 60f;
+
+            public void BeginAttackTimeline(int totalTicks) =>
+                throw new InvalidOperationException("Initialization must not start an attack.");
+
+            public void StartAttackCooldown(int ticks) =>
+                throw new InvalidOperationException("Initialization must not start an attack.");
+
+            public void EndAttackTimeline() =>
+                throw new InvalidOperationException("Initialization must not end an attack.");
+        }
+
+        private sealed class InitializationCombatAction : ICombatActionMutator
+        {
+            public CombatActionStateModel CombatAction =>
+                throw new InvalidOperationException("Unexpected combat action read.");
+
+            public void BeginCombatAction(ushort actionId, Vector2 direction) =>
+                throw new InvalidOperationException("Initialization must not begin an action.");
+
+            public void EndCombatAction() =>
+                throw new InvalidOperationException("Initialization must not end an action.");
         }
 
         private sealed class InitializationNetworkAccessor : INetworkBehaviourAccessor

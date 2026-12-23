@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Fusion;
 using ProjectCore.GameCore;
+using Shared;
 using UnityEngine;
 using Zenject;
 
@@ -16,7 +17,7 @@ namespace ProjectCore.TechnicalPrototype
         private INetworkBehaviourAccessor _networkBehaviourAccessor;
         private IEnemyTargetingService _targetingService;
         private IEnemySteeringService _steeringService;
-        private IMovementStateDataAccessor<EnemyMovementState> _movementStateDataAccessor;
+        private IStateDataAccessor<EnemyEntityState> _entityStateDataAccessor;
         private IEnemyAbilityCollection _abilityCollection;
         private IReadOnlyList<BaseEnemyChaseAbilityProcessor> _chaseAbilityProcessors;
         private NetworkEntityIdData _retargetCandidateId;
@@ -30,7 +31,7 @@ namespace ProjectCore.TechnicalPrototype
             INetworkBehaviourAccessor networkBehaviourAccessor,
             IEnemyTargetingService targetingService,
             IEnemySteeringService steeringService,
-            IMovementStateDataAccessor<EnemyMovementState> movementStateDataAccessor,
+            IStateDataAccessor<EnemyEntityState> entityStateDataAccessor,
             IEnemyAbilityCollection abilityCollection)
         {
             _inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));
@@ -40,8 +41,8 @@ namespace ProjectCore.TechnicalPrototype
                 throw new ArgumentNullException(nameof(networkBehaviourAccessor));
             _targetingService = targetingService ?? throw new ArgumentNullException(nameof(targetingService));
             _steeringService = steeringService ?? throw new ArgumentNullException(nameof(steeringService));
-            _movementStateDataAccessor = movementStateDataAccessor ??
-                throw new ArgumentNullException(nameof(movementStateDataAccessor));
+            _entityStateDataAccessor = entityStateDataAccessor ??
+                throw new ArgumentNullException(nameof(entityStateDataAccessor));
             _abilityCollection = abilityCollection ??
                 throw new ArgumentNullException(nameof(abilityCollection));
         }
@@ -73,7 +74,7 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Enemy chasing state requires a chase config reference.");
             }
 
-            if (_movementStateDataAccessor.CurrentMovementStates == EnemyMovementState.Dash)
+            if (EnemyEntityStateUtility.IsActionInProgress(_entityStateDataAccessor.CurrentState))
             {
                 _inputSource.SetInput(default);
                 return EnemyBehaviourStateType.Chasing;

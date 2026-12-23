@@ -22,10 +22,7 @@ namespace ProjectCore.TechnicalPrototype
             PlayerRef? inputAuthority,
             PlayerSpawnPayload payload)
         {
-            if (runner == null)
-            {
-                throw new ArgumentNullException(nameof(runner));
-            }
+            EnsureHost(runner);
 
             if (!prefab.IsValid)
             {
@@ -54,7 +51,9 @@ namespace ProjectCore.TechnicalPrototype
                 inputAuthority,
                 (_, spawnedNetworkObject) =>
                 {
-                    spawnedNetworkObject.GetComponent<PlayerNetworkEntityComponent>().SetEntityId(entityId);
+                    var player = spawnedNetworkObject.GetComponent<PlayerNetworkEntityComponent>();
+                    player.SetEntityId(entityId);
+                    player.SetSelectedAttackIndex(payload.SelectedAttackIndex);
                 });
 
             if (!networkObject.TryGetComponent(out PlayerNetworkEntityComponent spawnedPlayer))
@@ -74,7 +73,22 @@ namespace ProjectCore.TechnicalPrototype
                 return;
             }
 
+            EnsureHost(entity.Runner);
             entity.Runner.Despawn(entity.Object);
+        }
+
+        private static void EnsureHost(NetworkRunner runner)
+        {
+            if (runner == null)
+            {
+                throw new ArgumentNullException(nameof(runner));
+            }
+
+            if (!runner.IsRunning || !runner.IsServer)
+            {
+                throw new InvalidOperationException(
+                    "Player spawn and despawn require a running Solo/Host session.");
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ namespace ProjectCore.TechnicalPrototype
             BindFromInstance<Transform, Transform>(
                 _entitiesContainer, EnemyNetworkEntityConstants.EntitiesContainer);
             BindFromInstance<EnemySpawnComponent, EnemySpawnComponent>(_spawnComponent);
+            BindFromInstance<IEnemySpawner, EnemySpawnComponent>(_spawnComponent);
             BindAsSingle<INetworkEntityFactory, EnemyNetworkEntityFactory>();
             BindInterfacesAndSelfAsSingle<EnemyCheatHandler>();
         }

@@ -4,12 +4,11 @@ using Fusion;
 using ProjectCore.GameCore;
 using ProjectCore.Template;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
-    public sealed class EnemySpawnComponent : NetworkBehaviour
+    public sealed class EnemySpawnComponent : NetworkBehaviour, IEnemySpawner
     {
         [SerializeField] private NetworkPrefabRef _enemyPrefab;
         [SerializeField] private NetworkPrefabRef _dashEnemyPrefab;
@@ -33,35 +32,13 @@ namespace ProjectCore.TechnicalPrototype
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        public int EnemyCount => _networkEntityRegistry.GetByType(EnemyNetworkEntityConstants.Enemy).Count;
+
         public void ValidateConfiguration()
         {
             EnemySpawnValidation.ValidatePrefab(_enemyPrefab, "Enemy");
+            EnemySpawnValidation.ValidatePrefab(_dashEnemyPrefab, "Dash enemy");
             EnemySpawnValidation.ValidateSpawnPoints(_spawnPoints);
-        }
-
-        private void Update()
-        {
-            Keyboard keyboard = Keyboard.current;
-
-            if (keyboard == null)
-            {
-                return;
-            }
-
-            if (keyboard.f7Key.wasPressedThisFrame)
-            {
-                SpawnEnemy();
-            }
-
-            if (keyboard.f8Key.wasPressedThisFrame)
-            {
-                DespawnEnemies();
-            }
-
-            if (keyboard.f9Key.wasPressedThisFrame)
-            {
-                SpawnDashEnemy();
-            }
         }
 
         public bool SpawnEnemy()

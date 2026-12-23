@@ -42,6 +42,8 @@ namespace ProjectCore.TechnicalPrototype
 
         private sealed class TestTarget : ITargetableNetworkEntity
         {
+            public bool IsTargetable { get; set; } = true;
+
             public TestTarget(Vector2 targetPosition)
             {
                 TargetPosition = targetPosition;

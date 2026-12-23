@@ -21,13 +21,24 @@ namespace ProjectCore.TechnicalPrototype
             _localInputReader.Capture();
 
             Vector2 moveDirection = _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.Move);
-            LocalButtonStateData dodge = _localInputReader.ReadButton(PlayerInputActionConstants.Dodge);
+            NetworkButtons buttons = default;
+            SetButton(ref buttons, PlayerButton.Dodge, PlayerInputActionConstants.Dodge);
+            SetButton(ref buttons, PlayerButton.Attack, PlayerInputActionConstants.Attack);
+            SetButton(ref buttons, PlayerButton.CycleAttack, PlayerInputActionConstants.CycleAttack);
 
             input.Set(new PlayerInputData
             {
                 MoveDirection = Vector2.ClampMagnitude(moveDirection, 1f),
-                DodgePressed = dodge.WasPressed,
+                Buttons = buttons,
             });
+        }
+
+        private void SetButton(ref NetworkButtons buttons, PlayerButton button, string actionName)
+        {
+            LocalButtonStateData state = _localInputReader.ReadButton(actionName);
+
+            // A tap shorter than one input poll must still reach the simulation.
+            buttons.Set(button, state.IsHeld || state.WasPressed);
         }
     }
 }

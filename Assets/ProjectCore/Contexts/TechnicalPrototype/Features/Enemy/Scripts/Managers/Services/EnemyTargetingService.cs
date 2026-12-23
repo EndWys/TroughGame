@@ -22,7 +22,7 @@ namespace ProjectCore.TechnicalPrototype
         public bool HasAvailableTarget()
         {
             return _gameEntityComponentService.TryFindEntityId<ITargetableNetworkEntity>(
-                _ => true,
+                target => target.IsTargetable,
                 out _);
         }
 
@@ -31,7 +31,8 @@ namespace ProjectCore.TechnicalPrototype
             return targetEntityId.IsValid &&
                    _networkEntityRegistry.TryGetComponent(
                        targetEntityId,
-                       out ITargetableNetworkEntity _);
+                       out ITargetableNetworkEntity target) &&
+                   target.IsTargetable;
         }
 
         public bool TryGetTargetPosition(
@@ -40,7 +41,8 @@ namespace ProjectCore.TechnicalPrototype
         {
             if (_networkEntityRegistry.TryGetComponent(
                     targetEntityId,
-                    out ITargetableNetworkEntity target))
+                    out ITargetableNetworkEntity target) &&
+                target.IsTargetable)
             {
                 targetPosition = target.TargetPosition;
                 return true;
@@ -54,10 +56,14 @@ namespace ProjectCore.TechnicalPrototype
             Vector2 origin,
             out NetworkEntityIdData targetEntityId)
         {
-            return _gameEntityComponentService.TryFindFirstEntityIdSortedBy<
+            // Dead targets sort last, so a dead first result means there is no living target.
+            targetEntityId = default;
+            return HasAvailableTarget() && _gameEntityComponentService.TryFindFirstEntityIdSortedBy<
                 ITargetableNetworkEntity,
                 float>(
-                target => (target.TargetPosition - origin).sqrMagnitude,
+                target => target.IsTargetable
+                    ? (target.TargetPosition - origin).sqrMagnitude
+                    : float.PositiveInfinity,
                 out targetEntityId);
         }
     }

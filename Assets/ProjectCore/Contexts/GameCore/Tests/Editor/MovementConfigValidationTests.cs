@@ -32,6 +32,8 @@ namespace ProjectCore.GameCore
         [TestCase("_durationSeconds", float.NaN, "DurationSeconds")]
         [TestCase("_durationSeconds", float.PositiveInfinity, "DurationSeconds")]
         [TestCase("_durationSeconds", float.NegativeInfinity, "DurationSeconds")]
+        [TestCase("_preparationSeconds", 0f, "PreparationSeconds")]
+        [TestCase("_recoverySeconds", float.NaN, "RecoverySeconds")]
         [TestCase("_speed", -1f, "Speed")]
         [TestCase("_speed", float.NaN, "Speed")]
         [TestCase("_speed", float.PositiveInfinity, "Speed")]

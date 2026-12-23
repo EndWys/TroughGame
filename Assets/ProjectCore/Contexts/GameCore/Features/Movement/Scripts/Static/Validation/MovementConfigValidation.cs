@@ -13,8 +13,17 @@ namespace ProjectCore.GameCore
                     nameof(config), MovementConfigErrors.ConfigNotConfigured(nameof(DodgeMovementConfig)).Message);
             }
 
+            ValidateValue(config, nameof(config.PreparationSeconds), config.PreparationSeconds, isPositive: true);
             ValidateValue(config, nameof(config.DurationSeconds), config.DurationSeconds, isPositive: true);
+            ValidateValue(config, nameof(config.RecoverySeconds), config.RecoverySeconds, isPositive: true);
             ValidateValue(config, nameof(config.Speed), config.Speed, isPositive: false);
+        }
+
+        public static ActionTimingData CompileDodgeTiming(DodgeMovementConfig config, float tickDeltaSeconds)
+        {
+            ValidateDodge(config);
+            return ActionTimingValidation.Compile(
+                config.PreparationSeconds, config.DurationSeconds, config.RecoverySeconds, tickDeltaSeconds);
         }
 
         public static void ValidateDash(DashMovementConfig config)

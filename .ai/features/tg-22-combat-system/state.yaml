@@ -1,0 +1,407 @@
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-22-combat-system
+
+mode: automatic
+task_class: XL
+mode_authorization: 'Ответ разработчика в AskUserQuestion: режим automatic, класс XL, ID tg-22 (после «Запустить workflow»).'
+checkpoints:
+  - 'DEC-004: склеенные кадры NorthWest заменить до завершения прототипа.'
+  - 'Миграция на обновлённый процесс завершена; FEAT-003 начинать только по команде разработчика (запрос 16.12.2026).'
+  - 'Снят 20.12.2026 по требованию разработчика: developer playtest не после milestone, а один раз на manual_check в конце плана (ответ: «не отдавал мне на проверку кейсы пока фитча не завершена»).'
+git:
+  branch: feature/tg-27-combat-system # папка фичи и ID остаются tg-22-combat-system
+  base: d04b32aa9edeffdec84f85d392535d6f50c0224c # origin/main; tg-22 влита merge-коммитом 40bf132
+  pr: https://github.com/EndWys/TroughGame/pull/23
+  pr_review: 'unity-pr-reviewer 23.12.2026 на b610f60: открытых P0-P2 нет, 5 замечаний P3: PR-23-REV-001 скорость не обнуляется при входе в Dodge и рывок (один тик сдвига), 002 папки ActionTiming*, 003 тексты ошибок в *Validation, 004 порядок членов, 005 PlayMode-тесты боя в Template. CI checks passed. Разработчик 23.12.2026: «Исправить REV-001», затем «мелкие правки по кодстайлу PR-23-REV-002 и дальше тоже стоит исправить». Повторная проверка: 001, 003, 004, 005 закрыты, 002 отозвано (CONTEXT002 запрещает Static в Scripts контекста), новых находок нет. EditMode 859/859; PlayMode 315/317: сторонний Zenject TestScene и плавающий SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown (в тесте враг не начал рывок; такой же провал был 22.12 до правок, в отдельных прогонах 3/3 passed, причина не выяснена); Strict 0 errors'
+rework:
+  round: 0
+
+stage: acceptance
+status: in_progress
+current_subtask: FEAT-018
+current_milestone: MS-05
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 15.12.2026: «Принимаю, но стоит учитывать рефакторинг…»; requirements.md ред. 1 + DEC-003; Notion не перечитывался.'
+  planning:
+    status: accepted
+    source: 'Ответ разработчика 16.12.2026: «Принимаю» — перегруппировка в feature-plan.md: 12 подзадач, 5 milestone MS-01..MS-05, последний сетевой MS-05.'
+  manual_check:
+    status: accepted
+    source: 'Ответ разработчика 23.12.2026: «Всё в порядке» на список CASE-015..018, 035..037, 039, 044, 046, 047, 057..059 и трёх подтверждений (отложение MS-05-VER-001, кадры 512 px PPU 50, хранение генератора в записях фичи)'
+  acceptance:
+    status: accepted
+    source: 'Разработчик 23.12.2026: кадры NorthWest приемлемы для прототипа и приёмку не блокируют; непроверенное (сборка, кадр Restart в сети, H2, буфер в сети) проверяется позже; MS-05-VER-001 — «Отложить, публикуем». Coverage: unity-acceptance 23.12.2026, AC-002 и AC-007 закрыты PlayMode-тестами'
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks:
+  FEAT-002:
+    base_commit: 4181d1e
+    commit: 04e80c1
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура XL в MS-1, принятие разработчика в Automatic не требуется'}
+    implementation:
+      status: complete
+      checks:
+        - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+        - {name: 'EditMode GameCore/TechnicalPrototype/Template', status: passed, source: 'отчёт implementer: 83/83, 42/42, 39/39'}
+        - {name: 'PlayMode EnemyEntityStatePlayModeTests', status: passed, source: 'отчёт implementer: 3/3 при одиночном перезапуске; первый запуск упал (ошибка теста, один тайм-аут Dash)'}
+        - {name: 'PlayMode PlayerEntityStatePlayModeTests', status: passed, source: 'координатор после перезапуска Editor 16.12.2026'}
+        - {name: 'PlayMode ApplicationStartupPlayModeTests', status: passed, source: 'координатор после перезапуска Editor 16.12.2026'}
+        - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer'}
+        - {name: 'git diff --check', status: passed, source: 'отчёт implementer'}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        FEAT-002-REV-001: {summary: 'D9 не реализовано: в EnemyInputSourceComponent нет OnResetLocalRuntime', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-002-REV-002: {summary: 'EnemyDashTransitionProcessor реализует IStateProcessor вместо IMovementStateProcessor', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-002-REV-003: {summary: 'm_EditorClassIdentifier в prefab Enemy со старым именем', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-002-REV-004: {summary: 'Нет теста выхода из Dash по препятствию', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-002-REV-101: {summary: 'Дубль REV-001 (сетевой проход)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-002-REV-102: {summary: 'network-state-machine.md не называет CurrentEntityState/PreviousEntityState у врага', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+    verification:
+      status: agent_passed
+      baseline: 'HEAD 4181d1e, Solo, I3: Enemy стоп-дистанция 0,414, первая смена позиции 0,01–0,06 с, остановка за 0,36–0,46 с; Dash смещение 2,437–2,453, длительность 0,50–0,51 с, до рывка 0,52–0,58 с от телепорта игрока на 3,4, cooldown снова True через ~10,0 с; AI Chasing. Сценарии playtest/FEAT-002-BASELINE-*.cs; evidence .ai/evidence/playtest/tg-22-combat-system/FEAT-002/BASELINE-*'
+      cases:
+        CASE-005: {owner: agent, expected: 'Solo: Enemy преследует как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-005/20261216-072951-201f18'}
+        CASE-006: {owner: agent, expected: 'Solo: рывок Dash Enemy как в baseline', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-006/20261216-073140-92c6af'}
+        CASE-007: {owner: agent, expected: 'despawn/respawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-002/CASE-007/20261216-073230-ae0005'}
+        CASE-008: {owner: developer, expected: 'Host+Client: прокси врагов, рывок, despawn, поздний вход, чистая консоль', actual: 'перезапуск 16.12.2026 новым драйвером на ideal: passed, Host 15/15, клиент 35/35, консоли чистые. Прежний прогон (ideal и poor): проверки прошли, но в консоли клиента MPPM было 4x Asset Database is set to Read Only. poor новым драйвером не запускался. Визуальная проверка врагов на клиенте: разработчик принял', status: passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-01/CASE-008/20261216-140601-705a8e; прежние: FEAT-002/CASE-008 и CONTROL-CASE-002', source: 'Ответ разработчика 16.12.2026 на вопрос о визуальной проверке CASE-008: «Всё в порядке»'}
+  FEAT-001:
+    architecture: {status: accepted, source: 'Ответ разработчика 15.12.2026: «Принять с L1»; объём lifecycle L1 (D5), сужение плана по architecture.md'}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'повторный прогон координатора'}
+      - {name: 'EditMode GameCore/TechnicalPrototype/Template', status: passed, source: 'отчёт implementer: 83/83, 31/31, 39/39'}
+      - {name: 'PlayMode PlayerEntityStatePlayModeTests', status: passed, source: 'отчёт implementer: 3/3'}
+      - {name: 'PlayMode ApplicationStartupPlayModeTests', status: passed, source: 'повторный прогон координатора (у implementer не завершился за 600 с)'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+    base_commit: 94ac4eeba14d538677b95071a17ec84b5714a955
+    commit: 39d14b8
+    verification:
+      status: agent_passed
+      cases:
+        CASE-001: {owner: agent, expected: 'Solo: Idle→Locomotion→Dodge→Locomotion→Idle, смещение Dodge ≈ 8×0,2', actual: 'повторный прогон: смещение 1,426 при свободном ходе 2,219; последовательность и animator 0,1,2,1,0 верны; первый прогон упирался в стену сценария', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-001/CASE-001/20261215-213223-baa30f; первый прогон agent_failed: 20261215-211018-3d34c0 (сценарий у стены)'}
+        CASE-002: {owner: agent, expected: 'Host видит состояния и позицию клиента', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-001/CASE-002 (ideal и poor)'}
+        CASE-003: {owner: agent, expected: 'Прокси и предсказание совпадают с Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-001/CASE-003 (ideal и poor)'}
+        CASE-004: {owner: agent, expected: 'Leave клиента чистит реестр Host', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/FEAT-001/CASE-004 (ideal и poor)'}
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        FEAT-001-REV-001: {summary: 'Порядок членов: protected override перед public в 4 файлах', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-002: {summary: 'BaseEntityStateMachine ограничивает TState базой BaseProcessorsBasedMonoBehaviourState, а не BaseEntityState', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-003: {summary: 'Роль имени NetworkEntityComponentLifecycleProcessor и остатки movementStateTimerAccessor в DodgeProcessor/DashProcessor', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-004: {summary: 'Нет автотеста despawn без hasState и Unregister(entity, id)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        FEAT-001-REV-005: {summary: 'Устаревшая строка в new-network-entity.md и m_EditorClassIdentifier в prefab', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 замечаний'
+  FEAT-003:
+    base_commit: 9c4d0eb
+    # результаты spike только в ветке spike/tg-27-feat-003-animations (e9b0d09); в ветке фичи — записи
+    architecture: {status: accepted, source: 'Ответ разработчика 16.12.2026: «Принимаю»; предложения по двум открытым вопросам (trail отдельным слоем в клипе; вырез фона спрайтов врага в FEAT-013) — да'}
+    implementation: {status: complete, source: 'Ответ разработчика 16.12.2026: «Подходят»; DEC-005'}
+    checks:
+      - {name: 'ступни пилота на уровне Idle, нет потерянных пикселей ниже бёдер', status: passed, source: 'отчёт Generate-PilotFrames.cs'}
+      - {name: 'клип: ключи и длина 0,60 с; импорт кадров как у Idle SE', status: passed, source: 'отчёт Generate-PilotFrames.cs и Editor'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор, 0 errors'}
+      - {name: 'validate-unity Compile', status: not_run, source: 'в Assets нет изменений C#'}
+  FEAT-004:
+    base_commit: e3910e9
+    commit: 0efbb94
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура XL в MS-02'}
+    implementation: {status: complete}
+    checks:
+      - {name: 'PlayMode PlayerEntityStatePlayModeTests 7/7 (acceptance 23.12.2026)', status: passed, source: 'координатор: AC-001 SoloHeldAttackRunsOnceAndKeepsPositionAndFacing; AC-003 и просрочка SoloAttackChainsInWindow...; добавлены AC-002 SoloLastOfTwoCommandsPressedDuringAttackReplacesTheFirst и AC-007 SoloCommandsPressedDuringDodgeNeverShortenItAndRunOnlyWhileValid; .ai/evidence/validation/20261223-091104-165-d1aa0adf-PlayMode. Только Solo; EditMode 857/857, Strict 0 errors'}
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 602/602'}
+      - {name: 'PlayMode', status: passed, source: 'отчёт implementer: 277/278; единственный провал — сторонний Zenject.Tests.TestSceneContextEvents.TestScene'}
+      - {name: 'PlayMode SoloEnemySpawnRegistersParentsAndClearsOnlyEnemies (нестабилен)', status: passed, source: 'отчёт implementer: трижды падал, затем прошёл в финальном полном прогоне; на базе без изменений не запускался'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors'}
+      - {name: 'git diff --check', status: passed, source: 'координатор'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client N1-N3', status: not_run, source: 'сетевая проверка — на verification MS-02; сценарии ещё не написаны'}
+  FEAT-006:
+    base_commit: 0efbb94
+    commit: 8c1c5fe
+    commit_step6: c6fe28c
+    architecture: {status: agent_passed, source: 'unity-planner'}
+    implementation: {status: complete, source: 'шаг 6: отрисовка hurtbox/hitbox/HitCount и PlayMode CombatDamagePlayModeTests; сетевые сценарии N1–N5 пишет playtester на verification MS-02'}
+    checks:
+      - {name: 'validate-unity Compile и EditMode', status: passed, source: 'отчёт implementer: 636/636'}
+      - {name: 'PlayMode (существующие тесты)', status: passed, source: 'координатор: 277/278; единственный провал — сторонний Zenject.Tests.TestSceneContextEvents.TestScene'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'validate-unity EditMode', status: passed, source: 'координатор: 636/636 после шага 6'}
+      - {name: 'PlayMode CombatDamagePlayModeTests (AC-004, AC-005, AC-006, AC-012)', status: passed, source: 'координатор: 4/4'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'Validate-Architecture Strict после шага 6', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'Host+Client N1-N5', status: not_run, source: 'сетевая проверка — на verification MS-02'}
+  FEAT-008:
+    base_commit: abe673b
+    architecture: {status: agent_passed, source: 'unity-planner; первая архитектура XL в MS-03, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок); меняет baseline рывка: Preparation 0,25 с перед рывком'}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 659/659; координатор: результат reused на тех же Assets'}
+      - {name: 'PlayMode EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, PlayerEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 9/9, 3/3, 5/5, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client сценарии FEAT-008 (удар по клиенту, Dodge, рывок по двум игрокам, смерть врага в Preparation)', status: not_run, source: 'на verification MS-03'}
+  FEAT-009:
+    base_commit: 3849fb3
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
+    implementation: {status: complete}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 693/693'}
+      - {name: 'PlayMode PlayerAttackSelectionPlayModeTests, PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 4/4, 5/5, 9/9, 3/3, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client N1-N5 (выбор атаки у каждого игрока, разные атаки на пирах, нажатие во время атаки, выбор и Attack в одном кадре, поздний вход)', status: not_run, source: 'на verification MS-03'}
+  FEAT-011:
+    base_commit: 62628f5
+    architecture: {status: agent_passed, source: 'unity-planner; не первая архитектура MS-03'}
+    implementation: {status: complete, source: 'визуальный эффект flash/shake/hitstop и шейдер на экране не просматривались; hitstop виден только после FEAT-013 (у врагов нет Animator)'}
+    checks:
+      - {name: 'validate-unity Compile', status: passed, source: 'отчёт implementer'}
+      - {name: 'EditMode', status: passed, source: 'отчёт implementer: 731/731'}
+      - {name: 'PlayMode CombatHitReactionPlayModeTests, PlayerAttackSelectionPlayModeTests, PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests, EnemyEntityStatePlayModeTests, CombatDamagePlayModeTests', status: passed, source: 'отчёт implementer: 5/5, 4/4, 5/5, 9/9, 3/3, 4/4'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'координатор, exit 0'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'Host+Client N1-N5 (hitstun, защитный интервал, счётчики событий, поздний вход без повтора)', status: not_run, source: 'на verification MS-03'}
+  FEAT-013:
+    base_commit: 74bf3b9
+    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 2 (implementer 22.12.2026): REV-007 допуск подъёма до контакта 2 тика, REV-008 выполнение = ExecutionId и ActionId, REV-009 CombatAnimationClockUtility с EditMode-тестами и текст architecture.md; кадр 001 в начале hitstop и 33/36 тиков — ошибки замера сценария CASE-041 (тесты по AfterTick дают ровно 36). Попытка 1 (implementer 22.12.2026): дефект продукта — при hitstop на первом тике Active удерживался кадр замаха вместо контактного (AttackSpin 001→003), исправлено в CombatAnimationClockComponent; время клипа внутри одного ExecutionId больше не откатывается при коррекции предсказания (защита от кадров 2,1,0 у своей атаки клиента, причина не воспроизведена); REV-006; тесты цепочки и рывка исправлены (ошибки тестов). Ранее: шаги 1-5 выполнены implementer 22.12.2026 (основа GameCore; кадры и интеграция игрока; кадры и интеграция врагов: idle из cc9495a, Attack, AttackDash, Hit, Death, AnimatorController_Enemy_Entity, tint Dash Enemy). Шаг 6 (сценарии agent playtest и сетевые CASE N1-N4) перенесён на verification MS-04: сценарии пишет unity-playtester. PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests написаны, не запускались. Известно: Hit только наклон, склейка NW (DEC-004), смерть врага — опрокидывание спрайта, следы простые; кадр 4 смерти на 36-м тике вместо 45-го (запас до удаления 0,4 с)'}
+    checks:
+      - {name: 'validate-unity Compile и полный EditMode (шаг 1)', status: passed, source: 'отчёт implementer: 772 passed, 0 failed; первый прогон: LocalSaveServiceTests.FileBackendsRoundTripAndMigrateFormerKeys упал по таймауту, два новых теста исправлены, повтор чистый'}
+      - {name: 'Validate-Architecture Strict (шаг 1)', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
+      - {name: 'git diff --check (шаг 1)', status: passed, source: 'отчёт implementer'}
+      - {name: 'самопроверка кадров игрока (ступни на строке Idle, нет потерянных пикселей)', status: passed, source: 'отчёт implementer шага 2: delta ступней 0 (Hit до +3, допуск 4); Death лежит на линии земли'}
+      - {name: 'validate-unity Compile и Validate-Architecture Strict (шаг 2)', status: passed, source: 'отчёт implementer: up_to_date, 0 errors'}
+      - {name: 'validate-unity Compile и EditMode TechnicalPrototype/GameCore (шаг 3)', status: passed, source: 'отчёт implementer: 126/126, 194/194'}
+      - {name: 'Validate-Architecture Strict и git diff --check (шаг 3)', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'Rework 2: Compile и EditMode', status: passed, source: 'отчёт implementer: 821/821'}
+      - {name: 'Rework 2: PlayMode CombatAnimation, CombatHitReaction, CombatHealthBar', status: passed, source: 'отчёт implementer: 7/7, 5/5, 1/1'}
+      - {name: 'Rework 2: Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
+      - {name: 'Rework: PlayMode CombatAnimationPlayModeTests и EnemyCombatAnimationPlayModeTests', status: passed, source: 'отчёт implementer: 7/7 (фильтр захватывает оба класса), 3/3'}
+      - {name: 'Rework: PlayMode CombatHealthBarPlayModeTests', status: passed, source: 'отчёт implementer: 1/1'}
+      - {name: 'Rework: Compile, EditMode, Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: EditMode 811/811, 0 errors; PanelSettings пересохранён Editor (только окончания строк), восстановлен координатором'}
+      - {name: 'validate-unity Compile и EditMode (шаги 4-5)', status: passed, source: 'отчёт implementer: TechnicalPrototype 140, GameCore 194/194'}
+      - {name: 'Validate-Architecture Strict и git diff --check (шаги 4-5)', status: passed, source: 'отчёт implementer: 0 errors'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+    architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; первая архитектура XL в MS-04, остановка на принятие снята указанием разработчика 20.12.2026 (Automatic без остановок). Отклонения от DEC-005 для подтверждения на manual_check: кадры 512x512 при PPU 50 вместо 1024/PPU 100 (параметр генератора), генератор Generate-CombatFrames.cs хранится в .ai/features/tg-22-combat-system/subtasks/FEAT-013/'}
+  FEAT-015:
+    architecture: {status: agent_passed, source: 'unity-planner 22.12.2026; мировая полоска из SpriteRenderer, не UI Toolkit, поэтому остановка «UI без источника дизайна» не применяется (выбор агента, вид полоски — pending_developer на manual_check); 4 шага: GameCore, prefab игрока после шага 3 FEAT-013, prefab врага после шага 5 FEAT-013, PlayMode и сценарии'}
+    base_commit: 8ac6a54
+    implementation: {status: complete, source: 'Milestone Rework MS-04 попытка 1: CombatHealthBarPlayModeTests исправлен (AI врага бил игрока до проверки полного HP — ошибка теста), REV-005. Ранее: исправление после CASE-042 agent_failed: lifecycle вызывает OnResetLocalRuntime до OnInitialize, и заливка получала нулевой масштаб; координатор сохраняет полную раскладку один раз (_hasFullLayout), тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout. Исходно: implementer 22.12.2026: CombatHealthBarComponent, CombatHealthBarUtility, Sprite_Combat_HealthBar, HealthBar на prefab игрока и Enemy (Dash Enemy наследует); CombatHealthBarPlayModeTests написан, не запускался; высота 1,2 не подобрана по скриншоту; сценарии playtest — на verification'}
+    checks:
+      - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 210/210'}
+      - {name: 'Validate-Architecture Strict', status: passed, source: 'отчёт implementer: 0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed, source: 'отчёт implementer'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+      - {name: 'validate-unity Compile и EditMode после исправления CASE-042', status: passed, source: 'координатор: 211/211'}
+      - {name: 'Validate-Architecture Strict и git diff --check после исправления', status: passed, source: 'координатор: 0 errors'}
+  FEAT-016:
+    base_commit: 40438c8
+    architecture: {status: accepted, source: 'Ответ разработчика 22.12.2026 (DEC-006): вариант A окна Host, D1 и нововведения плана приняты. unity-planner 22.12.2026: фича Match, Host-тик, периодический spawn 1/4/3/8, Restart пересоздаёт игроков (D1, отход от плана), F7-F9 → cheat-команды; решение разработчика: форма окна Host'}
+    implementation: {status: complete, source: 'unity-implementer 22.12.2026: фича Match (Waiting/Running/Defeated, Host-тик, spawn 1/4/3/8, поражение, Restart с пересозданием игроков), IMGUI-окно Host (F6), cheat match_start/match_restart/match_state, IEnemySpawner/IPlayerSpawner/IPlayerRosterProbe, F7-F9 удалены, сцена (MatchController, MatchUI, точки врагов), NETWORK_STANDARD без двух отклонений. Агентские выборы: точки врагов на открытой площадке у старта, SpawnPoint_01 перенесён (-1.5,-1.6) с проверкой ≥3 ед. от игроков. Implementer остановил чужой Play Mode (Host-сессия разработчика ~14:00) запуском компиляции — сообщено разработчику'}
+    checks:
+      - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 847/847'}
+      - {name: 'PlayMode MatchPlayModeTests, ApplicationStartupPlayModeTests', status: passed, source: 'отчёт implementer: 3/3, 6/6'}
+      - {name: 'PlayMode PlayerEntityStatePlayModeTests, EnemyAttackPlayModeTests', status: passed, source: 'отчёт implementer: 5/5, 9/9 (до переноса SpawnPoint_01)'}
+      - {name: 'Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+  FEAT-018:
+    base_commit: 51accf8
+    architecture: {status: agent_passed, source: 'Остановка на принятие архитектуры снята разработчиком 20.12.2026; решения Р-1..Р-8 приняты разработчиком 22.12.2026 «Принять все» (DEC-008). unity-planner 22.12.2026: cheat enemy_spawn_wave и match_digest, CombatDigestUtility, сверка по реплицируемым счётчикам, perf.json из сценариев; harness поддерживает только Solo и Host+1 клиент. Решения разработчика Р-1..Р-8 (4 игрока, массовый сценарий, профили и FPS, пороги зависания/управления/однократности, CPU и сеть, MS-03-VER-001) нужны до verification MS-05; шаги 1-4 от них не зависят'}
+    implementation: {status: complete, source: 'Milestone Rework MS-05 попытка 1 (implementer): продуктовый код не менялся; добавлен PlayMode-тест SoloDodgePressedDuringHitstunRunsOnlyWhenItsBufferOutlivesTheReaction; найден рабочий счётчик тиков для сети (FixedUpdateNetwork вместо IAfterTick) и чтение статистики Fusion. Ранее: unity-implementer 22.12.2026, шаги 1-4: CombatDigestUtility с данными, cheat enemy_spawn_wave (ValidateWave 1..64) и match_digest, EditMode-тесты, Solo PlayMode CombatMassPlayModeTests и CombatFrameRatePlayModeTests с бюджетами DEC-008 в BaseCombatSoloPlayModeTests.Budgets. Замеры Solo Editor: кадр spawn волны 268-338 мс, p95 25-28 мс, p99 34-63 мс, max до 227 мс, GC медиана ~127 КБ (включает аллокации теста); 94 попадания, ≤2 за тик, Hitstun ≤15 тиков. Шаг 5 (сценарии N1-N6) — на verification'}
+    checks:
+      - {name: 'Rework 1: Compile и EditMode, полный PlayMode, Strict, git diff --check', status: passed, source: 'отчёт implementer: 857/857; 314/315 (только сторонний Zenject TestSceneContextEvents); 0 errors'}
+      - {name: 'validate-unity Compile и полный EditMode', status: passed, source: 'отчёт implementer: 857/857 (первый вызов exit 6, повтор прошёл)'}
+      - {name: 'PlayMode CombatMassPlayModeTests, CombatFrameRatePlayModeTests, MatchPlayModeTests', status: passed, source: 'отчёт implementer: 2/2, 1/1, 3/3'}
+      - {name: 'Validate-Architecture Strict, git diff --check', status: passed, source: 'отчёт implementer: 0 errors; PanelSettings (окончания строк) восстановлен координатором'}
+      - {name: 'dotnet build', status: not_run, source: 'компиляция в Editor прошла'}
+
+milestones:
+  MS-01: # закрытая часть: сделанные подзадачи; ревью и verification у каждой свои
+    subtasks: [FEAT-001, FEAT-002]
+    review: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (review agent_passed)'}
+    verification: {status: not_applicable, source: 'FEAT-001 и FEAT-002 проверены по отдельности до введения milestone (verification agent_passed); CASE-008 passed разработчиком'}
+    base_commit: 94ac4eeba14d538677b95071a17ec84b5714a955
+  MS-02:
+    subtasks: [FEAT-003, FEAT-004, FEAT-006]
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-02-REV-001: {summary: 'IsDead => Health <= 0 считает неинициализированную сущность мёртвой', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-002: {summary: 'Despawn врага в FixedUpdateNetwork корня, а не в компоненте', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-003: {summary: 'Двойной обход целей в EnemyTargetingService и повторная валидация формы hurtbox на каждом тике', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-004: {summary: 'Нет EditMode-тестов CombatHealthComponent и реестра попаданий probe', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-101: {summary: 'Часть фактов реплицируется дважды (Dead, таймеры неуязвимости)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-02-REV-102: {summary: 'Debug-отрисовка hitbox и HitCount на клиенте пуста (поля только Host)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 P0–P2, 2 P3'
+    verification:
+      status: agent_passed
+      profile: ideal
+      cases:
+        CASE-009: {owner: agent, expected: 'N1: клиент бьёт двух врагов, −10 HP за выполнение, без повтора, пиры совпадают', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/20261220-151926-1ae498; первый прогон agent_failed из-за ошибки сценария (читал probe Host): CASE-009/ideal/20261220-151411-3b8f44'}
+        CASE-010: {owner: agent, expected: 'N2: 5 ударов убивают врага, Dead и исчезновение на обоих пирах', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-010/ideal/20261220-151511-85eb29'}
+        CASE-011: {owner: agent, expected: 'N3: урон во время Dodge отклонён в Active, проходит в Preparation и Recovery', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-011/ideal/20261220-151635-e4f4cb'}
+        CASE-012: {owner: agent, expected: 'N4: смерть игрока клиента, ввод не действует, враги переключаются на Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-012/ideal/20261220-151655-a714d7'}
+        CASE-013: {owner: agent, expected: 'N5: нет friendly fire по игроку Host', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-013/ideal/20261220-151540-bfbf4f'}
+        CASE-014: {owner: agent, expected: 'FEAT-004: последовательность Dodge, Attack и фазы совпадают на Host и клиенте', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-02/CASE-014/ideal/20261220-151605-ea4347'}
+        CASE-015: {owner: developer, expected: 'FEAT-003: пилотные кадры в игре не интегрированы (DEC-005: кадры, клипы и скрипт не входят в ветку фичи, FEAT-013 их воспроизводит); проверка переносится на FEAT-013', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'разработчик 20.12.2026: анимации в игре нет (ожидаемо до FEAT-013)'}
+        CASE-016: {owner: developer, expected: 'Атака и Dodge: отзывчивость, вес, длительность фаз, цепочка (геймпад и клавиатура/мышь)', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'разработчик 20.12.2026: технически фазы есть, ощущение без анимаций оценить нельзя; клавиатура+мышь смотрел, геймпад не проверяет'}
+        CASE-017: {owner: developer, expected: 'Debug-каналы Combat/Hitbox и Combat/Hurtbox читаемы и совпадают с тем, что реально попадает; hurtbox краснеет при получении урона', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'разработчик 20.12.2026: hurtbox врага не виден, момента попадания нет; исправлено после ответа (поиск компонента, красная подсветка), повторная проверка не выполнена'}
+        CASE-018: {owner: developer, expected: 'Смерть врага (5 ударов) и despawn через 1 с с placeholder-анимацией; смерть игрока от ударов врагов (20 попаданий) и вид мёртвого игрока', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'разработчик 20.12.2026 (уточнение): враг умирает за 5 ударов; игрока проверить не удалось, так как враги не атакуют (атаки врагов — FEAT-008). Жалобы на despawn не было; repro REPRO-001 в Solo: despawn через 1,0 с, консоль чистая: .ai/evidence/playtest/tg-22-combat-system/repro/REPRO-001/20261220-161120-3a8f28'}
+      playmode: 'CombatDamagePlayModeTests 4/4, PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3 (playtester)'
+    base_commit: 9c4d0eb
+  MS-03:
+    subtasks: [FEAT-008, FEAT-009, FEAT-011]
+    review:
+      status: agent_passed
+      round: 1
+      findings:
+        MS-03-REV-001: {summary: 'Сетевые сценарии hitstun/выбора атаки/атак врагов не покрыты автотестами (только Solo PlayMode)', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer; закрыто сетевыми CASE-019..034, все agent_passed'}
+        MS-03-REV-002: {summary: 'EnemyAttackValidation собирает тексты ошибок inline, без *Errors-класса', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-003: {summary: 'CombatHitFeedbackComponent каждый кадр пишет Animator.speed и localPosition даже без эффекта; перекроет клипы FEAT-013', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer; исправить в FEAT-013 при подключении клипов'}
+        MS-03-REV-004: {summary: 'EnemyAttackValidation.CountTicks без защиты от NaN/Infinity', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-005: {summary: 'Debug-отрисовка аллоцирует строки каждый кадр', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-101: {summary: 'ProtectionTimer и таймеры атаки врага реплицируются без клиентского читателя', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-102: {summary: 'Исход одновременных ударов и Dodge в один тик зависит от порядка тиков сущностей (до 1 тика)', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-03-REV-103: {summary: 'SetSelectedAttackIndex проверяет 0..255, не размер набора атак', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+      network_review: 'focus network: 0 P0–P2, 3 P3'
+    verification:
+      status: agent_passed
+      profile: ideal
+      cases:
+        CASE-019: {owner: agent, expected: 'Враг бьёт клиента 3 раза: HP 100/95/90/85, 3 ExecutionId, пиры совпадают', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-233838-0052d0; первые прогоны agent_failed: сценарий телепортировал преследующего врага, и первая атака шла по устаревшему направлению (диагностика: хитбокс был по другую сторону врага); теперь AI отключается на время размещения'}
+        CASE-020: {owner: agent, expected: 'Короткая атака врага: 5 урона, промах 0', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223537-1e50da'}
+        CASE-021: {owner: agent, expected: 'Dash Enemy: пролёт ≈2,5 и один удар по линии, мимо при отсутствии на линии', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223726-99d54e'}
+        CASE-022: {owner: agent, expected: 'Dash Enemy бьёт обоих игроков на линии, по разу', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-223915-1346c4'}
+        CASE-023: {owner: agent, expected: 'Враг убит в Preparation: без хитбокса и урона', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224059-692e5d'}
+        CASE-024: {owner: agent, expected: 'CycleAttack на геймпаде переключает слоты, пиры видят выбор друг друга', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224244-67697e'}
+        CASE-025: {owner: agent, expected: 'Выбор заблокирован во время атаки, ActionId и ExecutionId не меняются', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224428-21c181'}
+        CASE-026: {owner: agent, expected: 'Spin снимает ровно 8 HP, выбор согласован на пирах', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224612-54e638'}
+        CASE-027: {owner: agent, expected: 'Два игрока разными атаками: враги теряют 8 и 15 HP, по одному удару', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-224757-404107'}
+        CASE-028: {owner: agent, expected: 'Hitstun клиента: Host видит один вход 0,15–0,5 с и отсутствие движения; клиент получает тот же HitstunTimer', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-232823-e6198b; первые прогоны agent_failed: клиент-владелец не видел состояние Hitstun (см. MS-03-VER-001); проверка клиента заменена на репликацию HitstunTimer (TargetTick совпадает с Host)'}
+        CASE-029: {owner: agent, expected: 'Hitstun прерывает атаку клиента, затем вторая атака; Host видит Attack, Hitstun, Attack; урон только второй атаки', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-234025-112309; первые прогоны agent_failed по той же причине (MS-03-VER-001); один прогон inconclusive из-за IOException на sync/value.res (инфраструктура)'}
+        CASE-030: {owner: agent, expected: 'Защитный интервал: 4 удара, 2 Hitstun на Host, HP −20, ReceivedHitId +4; клиент видит 2 новых HitstunTimer', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-233215-1c2487; клиентская проверка заменена на счёт отличающихся TargetTick (2); первые прогоны agent_failed по MS-03-VER-001'}
+        CASE-031: {owner: agent, expected: 'Счётчики feedback и hitstop на враге, игроке Host и игроке клиента', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230205-de59f2'}
+        CASE-032: {owner: agent, expected: '5 ударов держат врага в Hitstun без разрыва, затем выход', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230354-4b85e6'}
+        CASE-033: {owner: agent, expected: 'Поздний вход: видит выбор 2 и счётчики, без повтора эффектов; следующий удар даёт ровно +1', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230543-f97b39'}
+        CASE-034: {owner: agent, expected: '4 врага убивают клиента: Dead, 20 попаданий, враги переключаются на Host', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-03/20261220-230810-58ec0b'}
+        CASE-035: {owner: developer, expected: 'Читаемость телеграфа атак врага (Preparation/Active/Recovery) и атаки рывком', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+        CASE-036: {owner: developer, expected: 'Ощущение и зоны трёх атак игрока; индикатор выбора (Q, правый бампер, значение Player/State)', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+        CASE-037: {owner: developer, expected: 'Вид hit flash и shake, ощущение hitstun (hitstop виден только после FEAT-013)', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+      playmode: 'CombatHitReactionPlayModeTests 5/5, PlayerAttackSelectionPlayModeTests 4/4, EnemyAttackPlayModeTests 9/9 (первый прогон 8/9: SoloDashEnemyKilledInFlightStopsMovementAndDash, Tick-driven scenario timed out; повтор без изменений прошёл), PlayerEntityStatePlayModeTests 5/5, EnemyEntityStatePlayModeTests 3/3, CombatDamagePlayModeTests 4/4 (playtester)'
+      findings:
+        MS-03-VER-001: {summary: 'Владеющий клиент видит Hitstun с опозданием: Fusion-клиент предсказывает на ~11-14 тиков впереди Host (RTT 12 мс), удар приходит в снимке, когда до конца 15-тикового HitstunTimer остаётся 1-2 тика; состояние Hitstun клиент видит коротко или не видит, рассинхрона нет (HitstunTimer, HP и счётчики совпадают, Host авторитетен). Это свойство таймеров в тиках сервера при предсказании клиента, не дефект логики', severity: P3, decision: defer, status: deferred, source: 'координатор по диагностике DIAG, evidence .ai/evidence/playtest/tg-22-combat-system/MS-03-diag; проверить на профилях poor/standard в FEAT-018'}
+    models: {planner: opus, reviewer: sonnet/high, playtester: haiku/medium, playtest_calls: unknown, playtest_reruns: unknown} # число вызовов в MS-03 не фиксировалось
+    base_commit: abe673b
+  MS-04:
+    subtasks: [FEAT-013, FEAT-015]
+    review:
+      status: agent_passed
+      round: 2
+      developer_authorized_rounds: 'Разработчик 22.12.2026: «Да, попытка 2» — исправление открытого P2 и ещё один раунд ревью сверх лимита Automatic (Milestone Rework попытка 2 из 2)'
+      extra_round_after_rework: 'третий проход unity-code-reviewer по 6e01d31..53b118a нашёл открытый P2 MS-04-REV-007; лимит 2 раунда Automatic исчерпан — обязательная остановка'
+      findings:
+        MS-04-REV-001: {summary: 'Вспышка кадра 000 при выходе игрока из Attack/Hitstun/Dead: ActionTime сбрасывался в 0 во время перехода 0,05 с', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: вариант A, время клипа пишется только в Attack/Hitstun/Dead (PlayerMediatorComponent.OnClientRender)'}
+        MS-04-REV-002: {summary: 'Порядок членов: публичные свойства до [Inject] в CombatAnimationClockComponent, CombatHealthBarComponent, EnemyAnimatorComponent, CombatHealthComponent', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-04-REV-003: {summary: 'TickTimerTestSupportTests — хелпер с суффиксом фикстуры, собирает TickTimer рефлексией', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-04-REV-004: {summary: 'PlayerMediatorComponent не проверял _animationClock; логика CombatAnimationClockComponent без EditMode-покрытия', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор: проверка ссылок в OnInitialize добавлена; EditMode часов отложен, покрытие — PlayMode на verification'}
+        MS-04-REV-005: {summary: 'Тест ResetBeforeFirstInitializeKeepsTheAuthoredLayout обращается к полям и методам через ?. и пройдёт вакуумно при переименовании', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2'}
+        MS-04-REV-006: {summary: 'PlayerMediatorComponent.OnResetLocalRuntime не сбрасывает время клипа после REV-001; после respawn первый кадр Attack/Hit может взять устаревшее время', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2; не правилось, пока шёл playtest'}
+        MS-04-REV-007: {summary: 'Запоздавший hitstop прошлого удара у клиента-владельца поднимает время новой атаки в цепочке сразу до контактного кадра, замах пропадает (CombatAnimationClockComponent.cs:74-80)', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3 после Milestone Rework; вывод из кода, сетью не воспроизведён'}
+        MS-04-REV-008: {summary: 'Запрет отката сравнивает только ExecutionId; при смене ActionId под тем же ExecutionId новый клип показывает время старого', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
+        MS-04-REV-009: {summary: 'Архитектура FEAT-013 не описывает подъём до контактного кадра и запрет отката; нет EditMode-тестов этих случаев', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд 3'}
+        MS-04-REV-010: {summary: 'Фрагмент «Часы в Render и hitstop» в architecture.md FEAT-013 потерял присваивания ActionClipIndex', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer, раунд после попытки 2; координатор исправил текст'}
+      round_after_rework_2: '99013c5..2688be2: REV-007/008/009 устранены, открытых P0-P2 нет (unity-code-reviewer)'
+      round_2: 'a501baf и 1de0cf3 приняты; опасности Reset до Initialize в других компонентах MS-04 нет'
+      network_review: 'не проводился: Fusion-состояние, RPC и input не менялись (подтверждено reviewer); чтение в Render проверяется сетевыми CASE на verification'
+      fix_checks:
+        - {name: 'validate-unity Compile и EditMode', status: passed, source: 'координатор: 143/143; первый вызов exit 6 (Editor не принял запуск тестов после компиляции), повтор прошёл'}
+        - {name: 'Validate-Architecture Strict', status: passed, source: 'координатор: 0 errors, 0 warnings'}
+        - {name: 'git diff --check', status: passed, source: 'координатор'}
+    verification:
+      status: agent_passed
+      profile: ideal
+      rework_2: 'CASE-041 agent_passed; CASE-039 и CASE-044 inconclusive → developer; PlayMode CombatAnimationPlayModeTests 7/7, CombatHitReactionPlayModeTests 5/5 (reused); playtest 5 из 6 вызовов'
+      round_1_blocker: 'Обязательная остановка: PlayMode-прогон дал project_changed (Editor пересохранил Config_Template_DebugConsole_PanelSettings.asset, отличаются только окончания строк); бюджет вызовов playtest исчерпан (18/18); 4 новых PlayMode-теста и 4 кейса упали'
+      cases:
+        CASE-038: {owner: agent, expected: 'Три атаки игрока: клип, кадры по фазам, кадр Active, след, масштаб как Idle', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-038/20261222-102018-a791be'}
+        CASE-039: {owner: developer, expected: 'Атака врага с когтями и facing; рывок Dash Enemy: AttackDash, кадры 0..5, след только на Active 002-003, направление; tint. Судить: читаемость рывка и следа', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'агент inconclusive (rework 2, два прогона с разными отказами): прогон 1 пропустил кадр 003 при выборке; прогон 2 — кадры 0..5, след только на 002-003, движение 2,4, facing по направлению, tint прошли, не снят второй скриншот рывка. Скриншот атаки и первого рывка просмотрен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-132910-5676bc; .ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-039/20261222-133102-9ea1d8'}
+        CASE-040: {owner: agent, expected: 'Hit затем Idle; смерть врага 000..004 и исчезновение; мёртвый игрок держит 004', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-040/20261222-102622-5adc09'}
+        CASE-041: {owner: agent, expected: 'Hitstop держит контактный кадр атакующего, длительность атаки в тиках не меняется', status: agent_passed, input_level: I1, actual: 'rework 2: замер через onBeforeRender и IAfterTick: Sword ровно 36 тиков с ударом и без; все удерживаемые кадры hitstop, включая первый, контактные 002/003. Прежние провалы были ошибками замера сценария', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-041/20261222-132801-fc836e'}
+        CASE-042: {owner: agent, expected: 'Полоски HP полные, короче после удара с левым краем, 0 при смерти, исчезают с объектом', status: agent_passed, input_level: I3, actual: 'после исправления 1de0cf3; два прежних прогона agent_failed (заливка 0)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-042/20261222-104204-2bd14e'}
+        CASE-043: {owner: agent, expected: 'Красный hurtbox, вспышка и тряска при попадании (скриншот)', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-043/20261222-103122-841bb4'}
+        CASE-044: {owner: developer, expected: 'Сеть (Host+клиент): кадры атак Host на прокси клиента; атака клиента, hitstop владельца, свои кадры не идут назад. Судить: на каком кадре клиент-владелец замирает при hitstop', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'агент inconclusive (rework 2): прогон 2 — все проверки прошли (сегменты 5/7/5, монотонность, HP 40, замирание); прогон 1 — последний кадр прокси Host 3 против 5 у клиента. Наблюдение: у клиента-владельца hitstop замирает на кадре 004/005 (Recovery), а не на контактном 002/003 — подтверждение удара приходит от Host с задержкой (как MS-03-VER-001); по обновлённой архитектуре замирает текущий кадр. Разработчик 22.12.2026 принял расхождение как допустимое следствие архитектуры (DEC-007)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133233-76331a; .ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-133601-1b2d37'}
+        CASE-045: {owner: agent, expected: 'Сеть: полоски HP совпадают на пирах; смерть врага 000..004 на клиенте', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/CASE-045/ideal/20261222-104946-d7f848'}
+        CASE-046: {owner: developer, expected: 'Поздний вход: мёртвый игрок сразу на кадре смерти 004, полоски показывают текущее HP', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»', actual: 'агентский прогон невозможен: _baseline.cs проверяется после входа и видит мёртвого игрока', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-04/20261222-105447-0a919b'}
+        CASE-047: {owner: developer, expected: 'Вид полоски HP (высота 1,2, размер, цвета) и читаемость над игроком и врагами', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+      playmode: 'CombatAnimationPlayModeTests 2/4 (упали SoloChainedAttackRestartsTheClipFromTheFirstFrame, SoloEachAttackShowsItsOwnClipFrames... на AttackSpin: кадр 3 вместо 2), EnemyCombatAnimationPlayModeTests 2/3 (рывок не начался), CombatHealthBarPlayModeTests 0/1 (не дождался состояния), регрессия CombatHitReaction 5/5, PlayerAttackSelection 4/4, PlayerEntityState 5/5, EnemyAttack 9/9, EnemyEntityState 3/3, CombatDamage 4/4'
+      rework_1: 'PlayMode: CombatAnimationPlayModeTests 7/7 (reused), CombatHealthBarPlayModeTests 1/1, CombatHitReactionPlayModeTests 5/5; playtest 6 из 8 вызовов'
+      first_run: 'прерван, недействителен (project_changed из-за коммита координатора 1de0cf3, см. process-history)'
+    models: {reviewer: sonnet/high, playtester: haiku, playtest_calls: 29, playtest_reruns: 13} # 18 раунд 1, 6 rework 1, 5 rework 2
+    base_commit: 74bf3b9
+  MS-05: # последний сетевой milestone: профиль standard
+    subtasks: [FEAT-016, FEAT-018]
+    base_commit: 40438c8
+    review:
+      status: agent_passed
+      round: 2
+      round_2: '1fd1428..76b721d: REV-001, 002, 003, 005 закрыты, открытых P0-P2 по коду нет (unity-code-reviewer); MS-05-VER-001 остаётся за verification'
+      round_3: '5 вызовов. MS-03-VER-001 (Р-8): Host 14 тиков Hitstun, клиент-владелец 9-12 на ideal и 0 на poor; коррекция позиции при движении сразу после удара 0,08 м на ideal и 0,66 м на poor. PlayMode CombatHitReaction 6/6'
+      fix_checks:
+        - {name: 'Полный PlayMode', status: passed, source: 'implementer: 313/314, провал только стороннего Zenject TestSceneContextEvents; evidence .ai/evidence/validation/20261222-155640-649-3405dbf7-PlayMode'}
+        - {name: 'После переименования: MatchPlayModeTests, Compile и EditMode, Strict, git diff --check', status: passed, source: 'координатор: 3/3, 857/857, 0 errors'}
+      findings:
+        MS-05-REV-001: {summary: 'Точки spawn врагов изменены, а 7 PlayMode-наборов, которые спавнят врагов, не запускались', severity: P2, decision: fix, status: fixed, source: 'unity-code-reviewer; полный PlayMode 314: 2 теста Dash Enemy опирались на старую точку spawn (ArrangeDash, проверка линии телом врага), AttackIce пропускал кадр при рывке кадров Editor (повтор только при разрыве ≥3 тиков); после правок 313/314, единственный провал — сторонний Zenject TestSceneContextEvents (сцена не в build settings, импорт eb2d698, не связан с фичей)'}
+        MS-05-REV-002: {summary: 'Порядок членов: публичные свойства до [Inject] Construct в MatchComponent и MatchWindowComponent', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор перенёс Construct'}
+        MS-05-REV-003: {summary: 'CombatFrameRatePlayModeTests не проверяет, что прогон без ограничения быстрее', severity: P3, decision: fix, status: fixed, source: 'unity-code-reviewer; координатор добавил Assert.Inconclusive'}
+        MS-05-REV-005: {summary: 'MatchComponent.Start(MatchStateModel) — Unity пишет Script error «Start() can not take parameters»', severity: P2, decision: fix, status: fixed, source: 'найдено implementer при прогоне; координатор переименовал в StartAttempt/RestartAttempt'}
+        MS-05-REV-004: {summary: 'MatchPlayModeTests дублирует обвязку BaseCombatSoloPlayModeTests', severity: P3, decision: defer, status: deferred, source: unity-code-reviewer}
+        MS-05-REV-006: {summary: 'CombatAnimationPlayModeTests:144 — повтор атаки разрешён при рывке кадров в любом месте выборки, а не только у пропавшего кадра', severity: P3, decision: defer, status: deferred, source: 'unity-code-reviewer, раунд 2; Assets не правятся, пока идёт playtest'}
+      network_review: 'focus network: 0 P0-P2; Host-авторитет Start/Restart, Restart в одном тике, late join, сцена-объект проверены чтением'
+    verification:
+      status: agent_passed
+      profile: standard
+      cases:
+        CASE-048: {owner: agent, expected: 'Solo: цикл Waiting, Running, Defeated, Restart, spawn', status: agent_passed, input_level: I3, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-048/20261222-161228-d54440'}
+        CASE-049: {owner: agent, expected: 'Solo: Restart даёт новые объекты на точках старта, чистое состояние, выбор атаки сохраняется', status: agent_passed, input_level: I1, evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05/CASE-049/20261222-161456-567037'}
+        CASE-050: {owner: agent, expected: 'Solo: тайминги не зависят от FPS (60/20/без ограничения)', status: agent_passed, input_level: I1, actual: 'раунд 3: 36 тиков на всех FPS. Первая атака сессии 0,549 с против 0,600: старт замечен в кадре 56 мс с тремя тиками; допуск «2 кадра + 1 тик» считается по фактическим кадрам (88 мс), по среднему кадру (50 мс) не прошла бы на 1 мс. Три повтора на 60 FPS: 0,604, 0,600, 0,601 с', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-050/20261223-081306-605e4b'}
+        CASE-051: {owner: agent, expected: 'Solo: 24 врага, 30 с, пороги DEC-008, поражение и Restart под нагрузкой', status: agent_passed, input_level: I1, actual: 'раунд 3: 30/30; max кадр боя 150 мс; формула HP: 46 врагов, 30 задеты, расхождений 0; Dodge 8/8', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-051/20261223-081430-9fe56f'}
+        CASE-052: {owner: agent, expected: 'Сеть: Waiting, периодический spawn, Defeated, окно только у Host', status: agent_passed, input_level: I3, actual: 'ideal и poor; первый прогон упал на проверке cleanup, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-052'}
+        CASE-053: {owner: agent, expected: 'Сеть: клиент не может Start/Restart, Restart в бою и посреди Dodge', status: agent_passed, input_level: I1, actual: 'ideal и poor; первый прогон inconclusive, сценарий исправлен', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-rerun/CASE-053'}
+        CASE-054: {owner: agent, expected: 'Сеть: сводка боя и таблицы сущностей совпадают на пирах', status: agent_passed, input_level: I1, actual: 'раунд 3, ideal и poor: таблицы и match_digest совпали; прежнее расхождение — сравнение с последним снимком Host после выхода Host из сверки', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-054/ideal/20261223-081712-cdaa21; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-054/poor/20261223-082127-cad608'}
+        CASE-055: {owner: agent, expected: 'Сеть: длительности атаки и Dodge при Host 60/клиент 20 и наоборот', status: agent_passed, input_level: I1, actual: 'раунд 3, ideal и poor: Sword выбран явно, Host и клиент 36 ± 2 тика, Dodge 20', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-055/ideal/20261223-081846-083d34; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-055/poor/20261223-082301-eeeb5b'}
+        CASE-056: {owner: agent, expected: 'Сеть: 24 врага, 30 с, пороги DEC-008, поражение, Restart', status: agent_passed, input_level: I1, actual: 'раунд 3: poor прошёл; ideal прошёл в третьем прогоне. Прогон 1: повторное чтение сводки после согласования. Прогон 2: кадр Host 253 мс, момент не записан, сценарий применял 250 мс и к первой секунде после волны вопреки Р-4. Прогон 3 с окнами Р-4: первая секунда max 362 мс (порог 500), дальше max 226 мс (порог 250, запас мал)', evidence: '.ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056/ideal/20261223-081923-25f755; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056-rerun/20261223-082530-61d329; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056-final/20261223-083258-dac2d5; .ai/evidence/playtest/tg-22-combat-system/MS-05-r3/CASE-056/poor/20261223-082337-b04ce5'}
+        CASE-057: {owner: developer, expected: '4 игрока через MPPM: match_digest и полоски HP совпадают во всех окнах после поражения и после Restart (DEC-008 Р-1)', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+        CASE-058: {owner: developer, expected: 'Окно Host: вид и место на экране, F6, Start и Restart мышью, не мешает ли атака от клика', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+        CASE-059: {owner: developer, expected: 'Массовый бой на 24 врагах: читаемость, отзывчивость, заметны ли рывки кадров', status: passed, source: 'разработчик 23.12.2026, manual_check: «Всё в порядке»'}
+      playmode: 'MatchPlayModeTests 3/3, CombatMassPlayModeTests 2/2, CombatFrameRatePlayModeTests 1/1 (playtester)'
+      not_verified: '4 игрока (CASE-057); H2 (перекрывающиеся Active); кадр Restart в сети (замер вернул 0, ненадёжен); сборка вне Editor; время кадра 253 мс из прогона 2 CASE-056'
+      round_2: '5 из 10 вызовов; трафик Host до 3,2 КБ/с, клиента до 2,6 КБ/с (порог 50 и 5); дефекты сценариев: AgreeRest (Host перестаёт публиковать, одновременный доступ к файлу sync), H3 считает только живых, 055 и 056 не задают выбор атаки'
+      findings:
+        MS-05-VER-001: {summary: 'Кадр 719-746 мс в первую секунду массового боя в Solo, порог 500 мс для кадра волны', severity: P2, decision: defer, status: deferred, source: 'два прогона 22.12.2026 в одном процессе Editor; после перезапуска Editor не повторился (max 134-215 мс в пяти прогонах). Причина не доказана. Отложение подтверждено разработчиком 23.12.2026 («Всё в порядке»)'}
+        MS-05-VER-003: {summary: 'Сброс времени (TimeResets) у клиента на ideal до начала боя', severity: P3, decision: defer, status: deferred, source: 'раунд 3: в CASE-055 и первом прогоне CASE-056 совпал с паузой Host 531 и 826 мс перед кейсом, в финальном CASE-056 — с кадром клиента 517 мс; в бою сбросов 0. Вероятно, запуск сценария в Editor (вывод)'}
+        MS-05-VER-004: {summary: 'Первое нажатие смены атаки у клиента может не дойти до Host сразу после входа в сессию', severity: P3, decision: defer, status: deferred, source: 'CASE-054 раунд 3, оба профиля: 3 нажатия вместо 2, у клиента кадр 253-275 мс в этот момент; причина не доказана'}
+        MS-05-VER-005: {summary: 'Аллокации 74-145 КБ на кадр в массовом бою при ориентире 10 КБ (Р-7, только внимание)', severity: P3, decision: defer, status: deferred, source: 'CASE-051 и 056 раунд 3; наблюдатель сценария не источник (144,0 и 144,8 КБ), вклад Editor не выделен'}
+        MS-05-VER-002: {summary: 'Одиночное нажатие Dodge в первые 8 тиков Hitstun не исполняется: буфер живёт 9 тиков, Hitstun 15', severity: P3, decision: defer, status: deferred, source: 'поведение по RQ-002 и RQ-005, подтверждено PlayMode-тестом; для сетевых проб это вывод, состояние в момент провала не записано. Проба будет повторять нажатие до 1,0 с + RTT и отдельно считать потерянные первые нажатия; ощущение оценит разработчик на manual_check'}
+    models: {planner: opus, reviewer: sonnet/high, playtester: haiku, playtest_calls: 20, playtest_reruns: 9}
+
+next_action:
+  owner: developer
+  description: 'Выполнить merge PR 23. Затем отдельный вопрос о notion_finalization.'

@@ -11,6 +11,7 @@ namespace ProjectCore.TechnicalPrototype
         private const string InputChannel = "Player/Input";
         private const string InputLockChannel = "Player/Input/Lock";
         private const string NetworkChannel = "Player/Network";
+        private const string ReactionChannel = "Player/Reaction";
         private const float FacingDirectionLength = 0.45f;
         private const float InputDirectionLength = 0.6f;
         private const float VelocityLengthScale = 0.2f;
@@ -20,6 +21,12 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private PlayerNetworkEntityComponent _playerNetworkEntity;
         [SerializeField] private PlayerInputSourceComponent _inputSource;
         [SerializeField] private TransformMovementBodyComponent _movementBody;
+        [SerializeField] private PlayerEntityStateMachine _entityStateMachine;
+
+        private CombatHurtboxComponent _hurtbox;
+        private CombatHitProbeComponent _hitProbe;
+        private CombatHitFlashDebugData _hitFlash;
+        private CombatHitFeedbackComponent _feedback;
 
         public void DrawDebug(DebugVisualizationContextAdapter context)
         {
@@ -33,7 +40,63 @@ namespace ProjectCore.TechnicalPrototype
             DrawMovement(context, bodyPosition);
             DrawInput(context, bodyPosition);
             DrawNetwork(context);
+            DrawReaction(context);
+            DrawCombatShapes(context);
             DrawWorldLabels(context, bodyPosition);
+        }
+
+        private void DrawCombatShapes(DebugVisualizationContextAdapter context)
+        {
+            if (_hurtbox == null) _hurtbox = _playerNetworkEntity.GetComponentInChildren<CombatHurtboxComponent>(true);
+            if (_hitProbe == null) _hitProbe = _playerNetworkEntity.GetComponentInChildren<CombatHitProbeComponent>(true);
+            if (_hurtbox == null || !_hurtbox.IsComponentAvailable)
+            {
+                return;
+            }
+
+            float z = transform.position.z;
+            _hitFlash.Update(_playerNetworkEntity.CombatHitReaction.ReceivedHitId);
+            CombatShapeDebugUtility.Draw(
+                context,
+                _hurtbox.WorldShape,
+                z,
+                _hitFlash.IsActive ? CombatShapeDebugUtility.HurtboxHitChannel : CombatShapeDebugUtility.HurtboxChannel);
+
+            if (_hitProbe == null)
+            {
+                return;
+            }
+
+            context.Value(CombatShapeDebugUtility.HitboxChannel, "Hit Count", _hitProbe.HitCount);
+            if (_hitProbe.HasHitbox)
+            {
+                CombatShapeDebugUtility.Draw(
+                    context, _hitProbe.LastHitbox, z, CombatShapeDebugUtility.HitboxChannel);
+            }
+        }
+
+        private void DrawReaction(DebugVisualizationContextAdapter context)
+        {
+            CombatHitReactionStateModel reaction = _playerNetworkEntity.CombatHitReaction;
+            if (_playerNetworkEntity.Runner != null)
+            {
+                context.Value(ReactionChannel, "Hitstun Active", _playerNetworkEntity.IsHitstunActive);
+                context.Value(ReactionChannel, "Hitstun Ticks Left", _playerNetworkEntity.HitstunRemainingTicks);
+                context.Value(
+                    ReactionChannel,
+                    "Protection Active",
+                    reaction.ProtectionTimer.IsRunning && !reaction.ProtectionTimer.Expired(_playerNetworkEntity.Runner));
+            }
+
+            context.Value(ReactionChannel, "Received Hit Id", reaction.ReceivedHitId);
+            context.Value(ReactionChannel, "Confirmed Hit Id", reaction.ConfirmedHitId);
+
+            if (_feedback == null) _feedback = _playerNetworkEntity.GetComponentInChildren<CombatHitFeedbackComponent>(true);
+            if (_feedback != null && _feedback.IsComponentAvailable)
+            {
+                context.Value(ReactionChannel, "Flash", _feedback.FlashAmount);
+                context.Value(ReactionChannel, "Hitstop", _feedback.IsHitstopActive);
+            }
         }
 
         private void DrawState(DebugVisualizationContextAdapter context, Vector3 bodyPosition)
@@ -43,7 +106,22 @@ namespace ProjectCore.TechnicalPrototype
             context.Value(
                 StateChannel,
                 "Action Timer",
-                GetTimerStatus(_playerNetworkEntity.MovementStateTimer));
+                GetTimerStatus(_playerNetworkEntity.EntityStateTimer));
+
+            if (_playerNetworkEntity.Runner == null || _entityStateMachine == null)
+            {
+                return;
+            }
+
+            context.Value(
+                StateChannel,
+                "Selected Attack",
+                $"{_playerNetworkEntity.SelectedAttackIndex} {_entityStateMachine.SelectedAttackLabel}");
+            context.Value(StateChannel, "Phase", _entityStateMachine.CurrentActionPhase);
+            context.Value(StateChannel, "Action Id", _playerNetworkEntity.CombatAction.ActionId);
+            context.Value(StateChannel, "Execution Id", _playerNetworkEntity.CombatAction.ExecutionId);
+            context.Value(StateChannel, "Invulnerable", _playerNetworkEntity.IsInvulnerable);
+            context.Value(StateChannel, "Health", _playerNetworkEntity.Health);
         }
 
         private void DrawMovement(DebugVisualizationContextAdapter context, Vector3 bodyPosition)
@@ -132,6 +210,14 @@ namespace ProjectCore.TechnicalPrototype
                 labelsBasePosition - Vector3.up * WorldLabelSpacing * 3f,
                 GetInputBufferWorldLabel(),
                 InputChannel);
+
+            if (_entityStateMachine != null)
+            {
+                context.Label(
+                    labelsBasePosition - Vector3.up * WorldLabelSpacing * 4f,
+                    $"Attack: {_entityStateMachine.SelectedAttackLabel}",
+                    StateChannel);
+            }
         }
 
         private string GetInputBufferWorldLabel()

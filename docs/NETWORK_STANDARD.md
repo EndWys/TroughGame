@@ -127,7 +127,7 @@ it for a critical decision.
   value changes in `Render`; it does not fire for the initial value on a client. *(Fusion manual; not in the SDK reference)*.
   Presentation therefore initializes from current state in `Spawned` /
   `AfterComponentsInitialized` and updates on change, as
-  `PlayerNetworkEntityComponent.NotifyMovementStateChanged` does.
+  `PlayerNetworkEntityComponent.NotifyEntityStateChanged` does.
 - For gameplay reactions in host mode use a `ChangeDetector`
   (`GetChangeDetector(...)`) inside `FixedUpdateNetwork`; in `Render` for visuals.
 - A value that can change and return within one snapshot (a repeated trigger) needs a
@@ -250,10 +250,7 @@ that touches it; do not copy these patterns.
 
 | Where | Deviation | Standard |
 | --- | --- | --- |
-| `TechnicalPrototype` `PlayerInputData.DodgePressed` | dodge is a `bool` edge computed on the client and sent in the input struct | `NetworkButtons` in input; edges from networked previous buttons in the simulation |
 | `GameCore` `TransformMovementBodyComponent._velocity` | predicted velocity is a plain field, not rolled back on resimulation | `[Networked]` or derived each tick |
 | `GameCore` `TickTimerExtensions.IsEnabled` | returns `ExpiredOrNotRunning` (true when the timer is not active); the name reads the opposite | name by meaning (`IsInactive`) when touched |
-| `TechnicalPrototype` `PlayerNetworkEntityFactory` | no state-authority guard (Enemy factory has `EnsureHost`) | factories check state authority |
-| `TechnicalPrototype` `EnemySpawnComponent.Update` | debug spawn reads `Keyboard.current` in `Update` | debug input through the debug tooling, spawn on the state authority |
 | legacy `Prototype` context | older player prefab with `NetworkRigidbody3D` | not a reference; follow the current reference entities |
 | `GameCore` `BaseNetworkStateMachine` | unused legacy base (no subclasses); keeps the state on the machine and calls `SetIsSimulated(Object, true)` on every peer | do not use; network state machines derive from `BaseNetworkEntityStateMachine` |

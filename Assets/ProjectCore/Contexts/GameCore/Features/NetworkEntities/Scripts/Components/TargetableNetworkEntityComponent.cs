@@ -1,4 +1,5 @@
 using UnityEngine;
+using Zenject;
 
 namespace ProjectCore.GameCore
 {
@@ -6,6 +7,16 @@ namespace ProjectCore.GameCore
         BaseNetworkEntityComponent,
         ITargetableNetworkEntity
     {
+        private ICombatHealthAccessor _health;
+
+        [Inject]
+        private void Construct([InjectOptional] ICombatHealthAccessor health)
+        {
+            _health = health;
+        }
+
         public Vector2 TargetPosition => transform.position;
+
+        public bool IsTargetable => _health == null || !_health.IsDead;
     }
 }
