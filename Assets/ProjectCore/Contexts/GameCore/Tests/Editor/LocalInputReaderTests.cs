@@ -61,6 +61,7 @@ namespace ProjectCore.GameCore
             Assert.That(firstRead.IsHeld, Is.False);
             Assert.That(firstRead.WasPressed, Is.False);
             Assert.That(secondRead.WasReleased, Is.False);
+            Assert.That(firstRead.LastPressDevice, Is.EqualTo(LocalInputDeviceKind.Unknown));
         }
 
         [Test]

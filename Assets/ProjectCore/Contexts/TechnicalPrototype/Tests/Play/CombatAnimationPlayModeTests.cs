@@ -12,6 +12,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
+using ScriptedPlayerInputReader =
+    ProjectCore.TechnicalPrototype.BaseCombatSoloPlayModeTests.ScriptedPlayerInputReader;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -82,7 +84,7 @@ namespace ProjectCore.TechnicalPrototype
             SpriteRenderer visual = animator.GetComponent<SpriteRenderer>();
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
             EnemyNetworkEntityComponent enemy = SpawnEnemy();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
 
             for (int slot = 0; slot < 3; slot++)
             {
@@ -208,7 +210,7 @@ namespace ProjectCore.TechnicalPrototype
             SpriteRenderer visual = animator.GetComponent<SpriteRenderer>();
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
             // No enemy: a hit on the player would interrupt the attack and swallow the press.
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             var samples = new List<Sample>();
             uint lastExecution = 0;
             int chains = 0;
@@ -288,8 +290,9 @@ namespace ProjectCore.TechnicalPrototype
             SpriteRenderer visual = animator.GetComponent<SpriteRenderer>();
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
             EnemyNetworkEntityComponent enemy = SpawnEnemy();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             input.Move = Vector2.right;
+            input.AimPoint = (Vector2)player.transform.position + Vector2.right * 5f;
             input.Attack = true;
             var samples = new List<Sample>();
             bool placed = false;
@@ -361,7 +364,7 @@ namespace ProjectCore.TechnicalPrototype
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
             var hurtbox = player.GetComponentInChildren<CombatHurtboxComponent>();
             EnemyNetworkEntityComponent enemy = SpawnEnemy();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             bool killed = false;
             string facing = player.FacingDirection.ToString();
 
@@ -428,32 +431,13 @@ namespace ProjectCore.TechnicalPrototype
             };
         }
 
-        private static ScriptedInputReader UseScriptedInput()
+        private static ScriptedPlayerInputReader UseScriptedInput()
         {
-            var reader = new ScriptedInputReader();
+            var reader = new ScriptedPlayerInputReader();
             typeof(PlayerNetworkInputComponent)
                 .GetField("_localInputReader", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(Object.FindFirstObjectByType<PlayerNetworkInputComponent>(), reader);
             return reader;
-        }
-
-        private sealed class ScriptedInputReader : ILocalInputReader
-        {
-            public Vector2 Move;
-            public bool Attack;
-            public bool Dodge;
-
-            public void Capture() { }
-
-            public T ReadValue<T>(string actionPath) where T : struct =>
-                typeof(T) == typeof(Vector2) ? (T)(object)Move : default;
-
-            public LocalButtonStateData ReadButton(string actionPath)
-            {
-                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
-                    actionPath == PlayerInputActionConstants.Dodge && Dodge;
-                return new LocalButtonStateData(isHeld, false, false, false);
-            }
         }
 
         private static T Resolve<T>()

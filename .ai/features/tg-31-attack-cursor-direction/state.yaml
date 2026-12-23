@@ -1,0 +1,62 @@
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-31-attack-cursor-direction
+
+mode: automatic
+task_class: L
+mode_authorization: 'Запуск 23.12.2026: задача разработчика требует режим Automatic; класс L и ID tg-31 выбраны в AskUserQuestion.'
+checkpoints: []
+git:
+  branch: feature/tg-31-attack-cursor-direction
+  base: d3faceb6ce6c36dca2f8537078b041f081eff8df
+rework:
+  round: 0
+
+stage: implementation
+status: in_progress
+current_subtask: FEAT-02
+current_milestone: MS-01
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 23.12.2026: «Принимаю». Notion: карточка «Игровой персонаж» и связанные принятые решения; ответы разработчика 23.12.2026.'
+  planning:
+    status: agent_passed
+    summary: 'feature-plan.md: FEAT-01 и FEAT-02 в MS-01, все RQ/AC покрыты.'
+  manual_check:
+    status: pending
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed, summary: 'Для мыши во ввод идёт мировая точка курсора, а не готовое направление, как предлагал план; состав подзадач и покрытие не изменились.'}
+    implementation: {status: agent_passed}
+    base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261223-181736-286-787f1f60-Compile'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '235/235, .ai/evidence/validation/20261223-182056-107-22a33cbb-EditMode'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '191/191, .ai/evidence/validation/20261223-182118-096-7be7dc7a-EditMode'}
+      - {name: 'PlayMode: PlayerAim 4/4, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, PlayerEntityState 7/7', status: passed, source: '.ai/evidence/validation/20261223-182153-113-048e7887-PlayMode и пять следующих до 182713-227'}
+  FEAT-02:
+    architecture: {status: agent_passed, summary: 'Опирается на ещё не скомпилированный код FEAT-01; сверить после его проверки.'}
+    implementation: {status: in_progress}
+    checks: []
+milestones:
+  MS-01:
+    subtasks: [FEAT-01, FEAT-02]
+    base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+    checks: []
+
+next_action:
+  owner: agent
+  description: Реализовать FEAT-02 по architecture.md.

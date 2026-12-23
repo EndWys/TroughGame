@@ -6,5 +6,6 @@ namespace ProjectCore.TechnicalPrototype
         public const string Dodge = "Gameplay/Dodge";
         public const string Attack = "Gameplay/Attack";
         public const string CycleAttack = "Gameplay/CycleAttack";
+        public const string AimPoint = "Gameplay/AimPoint";
     }
 }

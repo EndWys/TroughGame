@@ -12,6 +12,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
+using ScriptedPlayerInputReader =
+    ProjectCore.TechnicalPrototype.BaseCombatSoloPlayModeTests.ScriptedPlayerInputReader;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -50,7 +52,7 @@ namespace ProjectCore.TechnicalPrototype
             yield return StartSolo();
 
             PlayerNetworkEntityComponent player = FindPlayer();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             EnemyNetworkEntityComponent enemy = SpawnEnemy();
             Assert.That(player.SelectedAttackIndex, Is.Zero);
 
@@ -87,7 +89,7 @@ namespace ProjectCore.TechnicalPrototype
             yield return StartSolo();
 
             PlayerNetworkEntityComponent player = FindPlayer();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             // Behind, side, close in front, far in front, out of reach.
             Vector2[] offsets =
             {
@@ -132,7 +134,7 @@ namespace ProjectCore.TechnicalPrototype
             yield return StartSolo();
 
             PlayerNetworkEntityComponent player = FindPlayer();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             yield return Cycle(player, input, 1);
             yield return Cycle(player, input, 2);
 
@@ -209,7 +211,7 @@ namespace ProjectCore.TechnicalPrototype
             yield return StartSolo();
 
             PlayerNetworkEntityComponent player = FindPlayer();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             bool dodged = false;
             bool changedInDodge = false;
             bool finished = false;
@@ -268,7 +270,7 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         /// <summary>Presses CycleAttack until the target slot is selected, then releases it.</summary>
-        private IEnumerator Cycle(PlayerNetworkEntityComponent player, ScriptedInputReader input, int targetSlot)
+        private IEnumerator Cycle(PlayerNetworkEntityComponent player, ScriptedPlayerInputReader input, int targetSlot)
         {
             input.CycleAttack = true;
 
@@ -311,7 +313,7 @@ namespace ProjectCore.TechnicalPrototype
 
         private IEnumerator PerformAttack(
             PlayerNetworkEntityComponent player,
-            ScriptedInputReader input,
+            ScriptedPlayerInputReader input,
             AttackResult result,
             EnemyNetworkEntityComponent[] enemies)
         {
@@ -321,6 +323,7 @@ namespace ProjectCore.TechnicalPrototype
             bool started = false;
             bool finished = false;
             input.Move = Vector2.right;
+            input.AimPoint = (Vector2)player.transform.position + Vector2.right * 5f;
             input.Attack = true;
 
             yield return RunTickSequence(() =>
@@ -364,33 +367,13 @@ namespace ProjectCore.TechnicalPrototype
             Physics2D.SyncTransforms();
         }
 
-        private static ScriptedInputReader UseScriptedInput()
+        private static ScriptedPlayerInputReader UseScriptedInput()
         {
-            var reader = new ScriptedInputReader();
+            var reader = new ScriptedPlayerInputReader();
             typeof(PlayerNetworkInputComponent)
                 .GetField("_localInputReader", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(Object.FindFirstObjectByType<PlayerNetworkInputComponent>(), reader);
             return reader;
-        }
-
-        private sealed class ScriptedInputReader : ILocalInputReader
-        {
-            public Vector2 Move;
-            public bool Attack;
-            public bool Dodge;
-            public bool CycleAttack;
-
-            public void Capture() { }
-
-            public T ReadValue<T>(string actionPath) where T : struct =>
-                typeof(T) == typeof(Vector2) ? (T)(object)Move : default;
-
-            public LocalButtonStateData ReadButton(string actionPath)
-            {
-                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
-                    actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
-                return new LocalButtonStateData(isHeld, false, false, false);
-            }
         }
 
         private static T Resolve<T>()

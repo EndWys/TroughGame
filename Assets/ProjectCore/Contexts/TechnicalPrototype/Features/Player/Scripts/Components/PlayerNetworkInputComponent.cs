@@ -10,10 +10,13 @@ namespace ProjectCore.TechnicalPrototype
     {
         private ILocalInputReader _localInputReader;
 
+        private ILocalCamera _localCamera;
+
         [Inject]
-        private void Construct(ILocalInputReader localInputReader)
+        private void Construct(ILocalInputReader localInputReader, ILocalCamera localCamera)
         {
             _localInputReader = localInputReader ?? throw new ArgumentNullException(nameof(localInputReader));
+            _localCamera = localCamera ?? throw new ArgumentNullException(nameof(localCamera));
         }
 
         public override void OnInput(NetworkRunner runner, NetworkInput input)
@@ -30,7 +33,24 @@ namespace ProjectCore.TechnicalPrototype
             {
                 MoveDirection = Vector2.ClampMagnitude(moveDirection, 1f),
                 Buttons = buttons,
+                Aim = ReadAim(),
             });
+        }
+
+        // Read on every poll, so a buffered attack takes the aim of the moment it starts.
+        private PlayerAimStateModel ReadAim()
+        {
+            LocalInputDeviceKind device =
+                _localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice;
+
+            if (device == LocalInputDeviceKind.KeyboardMouse &&
+                _localCamera.TryGetWorldPoint(
+                    _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimPoint), out Vector2 point))
+            {
+                return new PlayerAimStateModel { Kind = PlayerAimKind.Point, Value = point };
+            }
+
+            return default;
         }
 
         private void SetButton(ref NetworkButtons buttons, PlayerButton button, string actionName)

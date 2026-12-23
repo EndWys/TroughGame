@@ -186,6 +186,49 @@ namespace ProjectCore.TechnicalPrototype
             _tickDriver = null;
         }
 
+        /// <summary>Scripted replacement of the local input shared by the combat play tests.</summary>
+        public sealed class ScriptedPlayerInputReader : ILocalInputReader
+        {
+            public Vector2 Move;
+            public bool Attack;
+            public bool Dodge;
+            public bool CycleAttack;
+            /// <summary>World point under the scripted mouse; without it the attack has no aim.</summary>
+            public Vector2? AimPoint;
+
+            public void Capture() { }
+
+            public T ReadValue<T>(string actionPath) where T : struct
+            {
+                if (typeof(T) != typeof(Vector2))
+                {
+                    return default;
+                }
+
+                return (T)(object)(actionPath == PlayerInputActionConstants.AimPoint ? ReadAimScreenPosition() : Move);
+            }
+
+            public LocalButtonStateData ReadButton(string actionPath)
+            {
+                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
+                    actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
+                return new LocalButtonStateData(isHeld, false, false, false,
+                    AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown);
+            }
+
+            // Through the scene camera, so the production conversion back to the world is exercised.
+            private Vector2 ReadAimScreenPosition()
+            {
+                if (!AimPoint.HasValue)
+                {
+                    return default;
+                }
+
+                Camera camera = Object.FindFirstObjectByType<LocalCameraComponent>().GetComponent<Camera>();
+                return camera.WorldToScreenPoint(AimPoint.Value);
+            }
+        }
+
         public sealed class ForwardTickDriver : SimulationBehaviour, IAfterTick
         {
             public Action Work;
