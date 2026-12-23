@@ -115,7 +115,7 @@ export function stripHeredocs(cmd) {
       const m = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2/.exec(line.slice(i));
       if (m) { ends.push({ word: m[3], tabs: m[1] === '-' }); i += m[0].length - 1; }
     }
-    if (!ends.length || /(^|[\s|;&(\/])(ba|z|da)?sh(\.exe)?(\s|$)|(powershell|pwsh)|(^|[\s|;&(])(\.|source|eval)\s/i.test(line)) continue;
+    if (!ends.length || /(^|[\s|;&(\/])(ba|z|da)?sh(\.exe)?(\s|$)|(powershell|pwsh)|(^\s*|[|;&({]\s*|\b(then|do|else)\s+)(\.|source|eval)\s/i.test(line)) continue;
     for (const { word, tabs } of ends) {
       const close = lines.findIndex((l, k) => k > n && (tabs ? l.replace(/^\t+/, '') : l).replace(/\r$/, '') === word);
       if (close < 0) break;
