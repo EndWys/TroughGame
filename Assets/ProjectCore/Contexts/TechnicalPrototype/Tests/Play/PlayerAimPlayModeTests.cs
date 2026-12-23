@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,9 +87,155 @@ namespace ProjectCore.TechnicalPrototype
 
             PlayerNetworkEntityComponent player = FindPlayer();
             ScriptedPlayerInputReader input = UseScriptedInput();
-            Vector2 firstPoint = Position(player) + new Vector2(-3f, -2f);
-            Vector2 secondPoint = Position(player) + new Vector2(2f, 3f);
-            input.AimPoint = firstPoint;
+            Vector2 origin = Position(player);
+            input.AimPoint = origin + new Vector2(-3f, -2f);
+            yield return ChainAndCheck(player, input,
+                () => input.AimPoint = origin + new Vector2(2f, 3f), new Vector2(-3f, -2f), new Vector2(2f, 3f));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloStickMovedDuringTheAttackAppliesToTheChainedExecutionOnly()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.AttackDevice = LocalInputDeviceKind.Gamepad;
+            input.AimStick = new Vector2(-0.6f, -0.4f);
+            yield return ChainAndCheck(player, input,
+                () => input.AimStick = new Vector2(0.4f, 0.6f), new Vector2(-3f, -2f), new Vector2(2f, 3f));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloAimOnTheCharacterAttacksAlongTheFacing()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.Move = new Vector2(-1f, 1f).normalized;
+            yield return WaitTicks(10);
+            input.Move = Vector2.zero;
+            yield return WaitTicks(3);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+
+            input.AimPoint = Position(player) + new Vector2(0.05f, 0f);
+            yield return WaitTicks(3);
+            var result = new AttackResult();
+            yield return PerformAttack(player, input, result);
+
+            AssertAngle(result.Direction, new Vector2(-1f, 1f));
+            Assert.That(result.Facing, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloGamepadAttackFollowsTheStickAndKeepsItsLastDirectionAfterRelease()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.AttackDevice = LocalInputDeviceKind.Gamepad;
+            input.Move = new Vector2(1f, -1f).normalized;
+            input.AimStick = new Vector2(-0.4f, 0.2f);
+            yield return WaitTicks(6);
+
+            var result = new AttackResult();
+            yield return PerformAttack(player, input, result);
+            AssertAngle(result.Direction, new Vector2(-2f, 1f));
+            Assert.That(result.Facing, Is.EqualTo(PlayerFacingDirection.NorthWest));
+
+            input.AimStick = Vector2.zero;
+            input.Move = new Vector2(1f, -1f).normalized;
+            yield return WaitTicks(12);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthEast));
+
+            yield return PerformAttack(player, input, result);
+            AssertAngle(result.Direction, new Vector2(-2f, 1f));
+            Assert.That(result.Facing, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloStickMovedWhileTheMouseAttacksIsRememberedForTheGamepad()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            Vector2 point = Position(player) + new Vector2(3f, 1f);
+            input.AimPoint = point;
+            input.AimStick = new Vector2(-0.5f, -0.5f);
+            yield return WaitTicks(3);
+            yield return AttackAndCheck(player, input, point, PlayerFacingDirection.NorthEast);
+
+            input.AimStick = Vector2.zero;
+            input.AttackDevice = LocalInputDeviceKind.Gamepad;
+            yield return WaitTicks(3);
+
+            var result = new AttackResult();
+            yield return PerformAttack(player, input, result);
+            AssertAngle(result.Direction, new Vector2(-1f, -1f));
+            Assert.That(result.Facing, Is.EqualTo(PlayerFacingDirection.SouthWest));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloUntouchedStickGivesOneUnitDirectionUntilItIsDeflected()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.AttackDevice = LocalInputDeviceKind.Gamepad;
+            input.Move = Vector2.right;
+            yield return WaitTicks(6);
+
+            var first = new AttackResult();
+            yield return PerformAttack(player, input, first);
+            Assert.That(player.LatestAim.Kind, Is.EqualTo(PlayerAimKind.Direction));
+            Assert.That(player.LatestAim.Value.magnitude, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(first.Direction.magnitude, Is.EqualTo(1f).Within(0.001f));
+            AssertAngle(first.Direction, player.LatestAim.Value);
+
+            input.Move = Vector2.left;
+            yield return WaitTicks(12);
+            var second = new AttackResult();
+            yield return PerformAttack(player, input, second);
+            AssertAngle(second.Direction, first.Direction);
+
+            input.AimStick = Vector2.up;
+            yield return WaitTicks(3);
+            yield return PerformAttack(player, input, second);
+            AssertAngle(second.Direction, Vector2.up);
+        }
+
+        private sealed class AttackResult
+        {
+            public Vector2 Direction;
+            public Vector2 Origin;
+            public PlayerFacingDirection Facing;
+        }
+
+        private IEnumerator AttackAndCheck(
+            PlayerNetworkEntityComponent player,
+            ScriptedPlayerInputReader input,
+            Vector2 point,
+            PlayerFacingDirection facing)
+        {
+            var result = new AttackResult();
+            yield return PerformAttack(player, input, result);
+
+            AssertAngle(result.Direction, point - result.Origin);
+            Assert.That(result.Facing, Is.EqualTo(facing));
+        }
+
+        /// <summary>Two chained sword attacks south-west and north-east; the aim changes during the first.</summary>
+        private IEnumerator ChainAndCheck(
+            PlayerNetworkEntityComponent player,
+            ScriptedPlayerInputReader input,
+            Action changeAim,
+            Vector2 firstAim,
+            Vector2 secondAim)
+        {
             yield return WaitTicks(3);
 
             uint firstExecution = 0;
@@ -115,7 +262,7 @@ namespace ProjectCore.TechnicalPrototype
                     firstExecution = player.CombatAction.ExecutionId;
                     firstDirection = player.CombatAction.Direction;
                     input.Attack = false;
-                    input.AimPoint = secondPoint;
+                    changeAim();
                 }
 
                 if (player.CombatAction.ExecutionId == firstExecution)
@@ -138,51 +285,9 @@ namespace ProjectCore.TechnicalPrototype
 
             Assert.That(chained, Is.True, "the chained execution ran");
             Assert.That(firstTicks, Is.GreaterThan(20));
-            AssertAngle(firstDirection, firstPoint - Position(player));
-            AssertAngle(secondDirection, secondPoint - Position(player));
+            AssertAngle(firstDirection, firstAim);
+            AssertAngle(secondDirection, secondAim);
             Assert.That(secondFacing, Is.EqualTo(PlayerFacingDirection.NorthEast));
-        }
-
-        [UnityTest]
-        public IEnumerator SoloAimOnTheCharacterAttacksAlongTheFacing()
-        {
-            yield return StartSolo();
-
-            PlayerNetworkEntityComponent player = FindPlayer();
-            ScriptedPlayerInputReader input = UseScriptedInput();
-            input.Move = new Vector2(-1f, 1f).normalized;
-            yield return WaitTicks(10);
-            input.Move = Vector2.zero;
-            yield return WaitTicks(3);
-            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
-
-            input.AimPoint = Position(player) + new Vector2(0.05f, 0f);
-            yield return WaitTicks(3);
-            var result = new AttackResult();
-            yield return PerformAttack(player, input, result);
-
-            AssertAngle(result.Direction, new Vector2(-1f, 1f));
-            Assert.That(result.Facing, Is.EqualTo(PlayerFacingDirection.NorthWest));
-        }
-
-        private sealed class AttackResult
-        {
-            public Vector2 Direction;
-            public Vector2 Origin;
-            public PlayerFacingDirection Facing;
-        }
-
-        private IEnumerator AttackAndCheck(
-            PlayerNetworkEntityComponent player,
-            ScriptedPlayerInputReader input,
-            Vector2 point,
-            PlayerFacingDirection facing)
-        {
-            var result = new AttackResult();
-            yield return PerformAttack(player, input, result);
-
-            AssertAngle(result.Direction, point - result.Origin);
-            Assert.That(result.Facing, Is.EqualTo(facing));
         }
 
         /// <summary>One attack press; the result is read on the first tick of the attack.</summary>

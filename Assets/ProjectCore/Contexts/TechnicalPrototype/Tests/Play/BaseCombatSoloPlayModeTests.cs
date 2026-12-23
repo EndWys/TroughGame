@@ -195,6 +195,9 @@ namespace ProjectCore.TechnicalPrototype
             public bool CycleAttack;
             /// <summary>World point under the scripted mouse; without it the attack has no aim.</summary>
             public Vector2? AimPoint;
+            public Vector2 AimStick;
+            /// <summary>Device of the attack press; by default the mouse when there is an aim point.</summary>
+            public LocalInputDeviceKind? AttackDevice;
 
             public void Capture() { }
 
@@ -205,7 +208,12 @@ namespace ProjectCore.TechnicalPrototype
                     return default;
                 }
 
-                return (T)(object)(actionPath == PlayerInputActionConstants.AimPoint ? ReadAimScreenPosition() : Move);
+                return (T)(object)(actionPath switch
+                {
+                    PlayerInputActionConstants.AimPoint => ReadAimScreenPosition(),
+                    PlayerInputActionConstants.AimStick => AimStick,
+                    _ => Move,
+                });
             }
 
             public LocalButtonStateData ReadButton(string actionPath)
@@ -213,7 +221,8 @@ namespace ProjectCore.TechnicalPrototype
                 bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
                     actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
                 return new LocalButtonStateData(isHeld, false, false, false,
-                    AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown);
+                    AttackDevice ??
+                    (AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown));
             }
 
             // Through the scene camera, so the production conversion back to the world is exercised.

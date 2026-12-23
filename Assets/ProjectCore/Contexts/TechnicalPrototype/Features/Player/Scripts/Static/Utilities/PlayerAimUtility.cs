@@ -27,5 +27,20 @@ namespace ProjectCore.TechnicalPrototype
                 ? offset / Mathf.Sqrt(sqrLength)
                 : PlayerFacingDirectionUtility.ToVector(facing).normalized;
         }
+
+        /// <summary>Unit direction of a deflected stick; the last direction while the stick is released.</summary>
+        public static Vector2 GetStickDirection(Vector2 stick, Vector2 lastDirection)
+        {
+            return stick.sqrMagnitude >= MinDirectionLength * MinDirectionLength
+                ? stick.normalized
+                : lastDirection;
+        }
+
+        /// <summary>Unit direction for a fraction of the full turn, 0..1, counted from the right.</summary>
+        public static Vector2 GetTurnDirection(float turn)
+        {
+            float angle = turn * 2f * Mathf.PI;
+            return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        }
     }
 }

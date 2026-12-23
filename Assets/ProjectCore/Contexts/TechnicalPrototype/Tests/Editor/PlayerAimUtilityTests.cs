@@ -43,6 +43,45 @@ namespace ProjectCore.TechnicalPrototype
             }
         }
 
+        [TestCase(0.3f)]
+        [TestCase(1f)]
+        public void DeflectedStickGivesItsUnitDirection(float length)
+        {
+            Vector2 expected = new Vector2(-3f, 1f).normalized;
+
+            AssertDirection(PlayerAimUtility.GetStickDirection(expected * length, Vector2.right), expected);
+        }
+
+        [Test]
+        public void ReleasedStickKeepsTheLastDirection()
+        {
+            Vector2 start = PlayerAimUtility.GetTurnDirection(0.37f);
+            Vector2 direction = start;
+
+            for (int poll = 0; poll < 100; poll++)
+            {
+                direction = PlayerAimUtility.GetStickDirection(Vector2.zero, direction);
+            }
+
+            Assert.That(direction, Is.EqualTo(start), "never deflected");
+
+            direction = PlayerAimUtility.GetStickDirection(Vector2.up, direction);
+            direction = PlayerAimUtility.GetStickDirection(Vector2.zero, direction);
+
+            AssertDirection(direction, Vector2.up);
+        }
+
+        [TestCase(0f, 0f)]
+        [TestCase(0.25f, 90f)]
+        [TestCase(0.6f, 216f)]
+        [TestCase(1f, 360f)]
+        public void TurnFractionGivesAUnitDirection(float turn, float degrees)
+        {
+            Vector2 expected = Quaternion.Euler(0f, 0f, degrees) * Vector2.right;
+
+            AssertDirection(PlayerAimUtility.GetTurnDirection(turn), expected);
+        }
+
         private static Vector2 Resolve(PlayerAimKind kind, Vector2 value) => PlayerAimUtility.ResolveDirection(
             new PlayerAimStateModel { Kind = kind, Value = value }, Origin, PlayerFacingDirection.NorthWest);
 

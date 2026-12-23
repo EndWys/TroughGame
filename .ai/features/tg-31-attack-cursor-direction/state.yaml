@@ -12,7 +12,7 @@ git:
 rework:
   round: 0
 
-stage: implementation
+stage: review
 status: in_progress
 current_subtask: FEAT-02
 current_milestone: MS-01
@@ -38,6 +38,7 @@ subtasks:
     architecture: {status: agent_passed, summary: 'Для мыши во ввод идёт мировая точка курсора, а не готовое направление, как предлагал план; состав подзадач и покрытие не изменились.'}
     implementation: {status: agent_passed}
     base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
+    commit: 09f1921
     checks:
       - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
       - {name: 'git diff --check', status: passed}
@@ -46,17 +47,23 @@ subtasks:
       - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '191/191, .ai/evidence/validation/20261223-182118-096-7be7dc7a-EditMode'}
       - {name: 'PlayMode: PlayerAim 4/4, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, PlayerEntityState 7/7', status: passed, source: '.ai/evidence/validation/20261223-182153-113-048e7887-PlayMode и пять следующих до 182713-227'}
   FEAT-02:
-    architecture: {status: agent_passed, summary: 'Опирается на ещё не скомпилированный код FEAT-01; сверить после его проверки.'}
-    implementation: {status: in_progress}
-    checks: []
+    architecture: {status: agent_passed, summary: 'Память стика — поле PlayerNetworkInputComponent.'}
+    implementation: {status: agent_passed}
+    base_commit: 09f1921
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '198/198, .ai/evidence/validation/20261223-182926-295-c7a17483-EditMode'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '235/235, .ai/evidence/validation/20261223-183138-659-4cce231c-EditMode'}
+      - {name: 'PlayMode PlayerAimPlayModeTests', status: passed, source: '8/8, .ai/evidence/validation/20261223-183018-043-5c0f2072-PlayMode'}
 milestones:
   MS-01:
     subtasks: [FEAT-01, FEAT-02]
     base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
-    review: {status: pending, round: 0}
+    review: {status: in_progress, round: 1}
     verification: {status: pending}
     checks: []
 
 next_action:
   owner: agent
-  description: Реализовать FEAT-02 по architecture.md.
+  description: Независимое ревью MS-01: общее и сетевое.

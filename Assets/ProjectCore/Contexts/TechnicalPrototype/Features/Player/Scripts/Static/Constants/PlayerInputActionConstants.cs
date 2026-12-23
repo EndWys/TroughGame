@@ -7,5 +7,6 @@ namespace ProjectCore.TechnicalPrototype
         public const string Attack = "Gameplay/Attack";
         public const string CycleAttack = "Gameplay/CycleAttack";
         public const string AimPoint = "Gameplay/AimPoint";
+        public const string AimStick = "Gameplay/AimStick";
     }
 }
