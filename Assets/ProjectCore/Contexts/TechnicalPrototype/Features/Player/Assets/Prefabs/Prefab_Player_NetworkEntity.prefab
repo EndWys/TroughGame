@@ -332,7 +332,6 @@ MonoBehaviour:
   _CurrentState: 0
   _PreviousState: 0
   _FacingDirection: 0
-  _LatestInputDirection: {x: 0, y: 0}
 --- !u!114 &7885406040919925618
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -208,13 +208,6 @@ namespace ProjectCore.TechnicalPrototype
             AssertAngle(second.Direction, Vector2.up);
         }
 
-        private sealed class AttackResult
-        {
-            public Vector2 Direction;
-            public Vector2 Origin;
-            public PlayerFacingDirection Facing;
-        }
-
         private IEnumerator AttackAndCheck(
             PlayerNetworkEntityComponent player,
             ScriptedPlayerInputReader input,
@@ -367,6 +360,13 @@ namespace ProjectCore.TechnicalPrototype
             return registry.GetByType(EnemyNetworkEntityConstants.Enemy)
                 .OfType<EnemyNetworkEntityComponent>()
                 .Single(enemy => !known.Contains(enemy.EntityId));
+        }
+
+        private sealed class AttackResult
+        {
+            public Vector2 Direction;
+            public Vector2 Origin;
+            public PlayerFacingDirection Facing;
         }
     }
 }

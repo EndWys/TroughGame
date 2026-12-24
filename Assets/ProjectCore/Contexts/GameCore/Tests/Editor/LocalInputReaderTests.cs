@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace ProjectCore.GameCore
 {
     public sealed class LocalInputReaderTests
     {
+        // Input System internal feature flag: outside Play Mode actions ignore device state without it.
+        private const string PlayerUpdatesInEditModeFlag = "RUN_PLAYER_UPDATES_IN_EDIT_MODE";
+
         private InputActionAsset _inputActions;
         private LocalInputProvider _provider;
 
@@ -65,6 +69,42 @@ namespace ProjectCore.GameCore
         }
 
         [Test]
+        public void CaptureKeepsTheDeviceOfTheLastPress()
+        {
+            InputAction attack = _inputActions.FindActionMap("Gameplay")
+                .AddAction("Attack", InputActionType.Button);
+            attack.AddBinding("<Mouse>/leftButton");
+            attack.AddBinding("<Gamepad>/buttonWest");
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
+
+            InputSystem.settings.SetInternalFeatureFlag(PlayerUpdatesInEditModeFlag, true);
+
+            try
+            {
+                _provider.Initialize(_inputActions);
+
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                UpdateAndAssertAttack(true, LocalInputDeviceKind.KeyboardMouse);
+
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                UpdateAndAssertAttack(false, LocalInputDeviceKind.KeyboardMouse);
+
+                InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.West));
+                UpdateAndAssertAttack(true, LocalInputDeviceKind.Gamepad);
+
+                InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                UpdateAndAssertAttack(false, LocalInputDeviceKind.Gamepad);
+            }
+            finally
+            {
+                InputSystem.settings.SetInternalFeatureFlag(PlayerUpdatesInEditModeFlag, false);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(gamepad);
+            }
+        }
+
+        [Test]
         public void InitializeRejectsSecondInitialization()
         {
             _provider.Initialize(_inputActions);
@@ -81,6 +121,16 @@ namespace ProjectCore.GameCore
             _provider.Dispose();
 
             Assert.That(_inputActions.enabled, Is.False);
+        }
+
+        private void UpdateAndAssertAttack(bool wasPressed, LocalInputDeviceKind device)
+        {
+            InputSystem.Update();
+            _provider.Capture();
+            LocalButtonStateData state = _provider.ReadButton("Gameplay/Attack");
+
+            Assert.That(state.WasPressed, Is.EqualTo(wasPressed));
+            Assert.That(state.LastPressDevice, Is.EqualTo(device));
         }
     }
 }
