@@ -9,6 +9,8 @@ checkpoints: []
 git:
   branch: feature/tg-31-attack-cursor-direction
   base: d3faceb6ce6c36dca2f8537078b041f081eff8df
+  pr: https://github.com/EndWys/TroughGame/pull/28
+  pr_review: 'unity-pr-reviewer 25.12.2026 на 82c0d93: P0-P2 нет, 4 замечания P3. PR-28-REV-001 нет автотеста записи устройства нажатия в LocalInputProvider; 002 поле _LatestInputDirection в префабе (то же, что MS-01-REV-002); 003 статус PlayMode-набора в записях был passed при 56/57, исправлено; 004 порядок членов в PlayerAimPlayModeTests. Решение по 001, 002, 004 за разработчиком.'
 rework:
   round: 0
 
@@ -100,7 +102,7 @@ milestones:
         CASE-009: {owner: developer, expected: 'Настоящая мышь: атака идёт к курсору стоя и на ходу, короткий клик, курсор на персонаже и за окном', status: passed, source: 'Ответ разработчика 23.12.2026 после ручной проверки: «Всё хорошо»', criteria: 'AC-01, AC-03, AC-06'}
         CASE-010: {owner: developer, expected: 'Настоящий геймпад: удобство прицела правым стиком, переход между мышью и геймпадом', status: passed, source: 'Ответ разработчика 23.12.2026 после ручной проверки: «Всё хорошо»', criteria: 'AC-04, AC-05'}
     checks:
-      - {name: 'PlayMode ProjectCore.TechnicalPrototype', status: passed, source: '56/57, .ai/evidence/validation/20261223-183807-124-bc3c007a-PlayMode/TestResults.xml; провал SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown известен как плавающий по записям tg-22, отдельный прогон файла 3/3: 20261223-184532-122-0e74dcb5-PlayMode'}
+      - {name: 'PlayMode ProjectCore.TechnicalPrototype', status: failed, source: '56/57, .ai/evidence/validation/20261223-183807-124-bc3c007a-PlayMode/TestResults.xml; провал SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown известен как плавающий по записям tg-22, отдельный прогон файла 3/3: 20261223-184532-122-0e74dcb5-PlayMode'}
 
 next_action:
   owner: developer
