@@ -10,12 +10,12 @@ git:
   branch: feature/tg-31-attack-cursor-direction
   base: d3faceb6ce6c36dca2f8537078b041f081eff8df
   pr: https://github.com/EndWys/TroughGame/pull/28
-  pr_review: 'unity-pr-reviewer 25.12.2026 на 82c0d93: P0-P2 нет, 4 замечания P3. PR-28-REV-001 нет автотеста записи устройства нажатия в LocalInputProvider; 002 поле _LatestInputDirection в префабе (то же, что MS-01-REV-002); 003 статус PlayMode-набора в записях был passed при 56/57, исправлено; 004 порядок членов в PlayerAimPlayModeTests. Решение по 001, 002, 004 за разработчиком.'
+  pr_review: 'unity-pr-reviewer 25.12.2026 на 82c0d93: P0-P2 нет, 4 замечания P3. PR-28-REV-001 нет автотеста записи устройства нажатия в LocalInputProvider; 002 поле _LatestInputDirection в префабе (то же, что MS-01-REV-002); 003 статус PlayMode-набора в записях был passed при 56/57, исправлено; 004 порядок членов в PlayerAimPlayModeTests. Разработчик 25.12.2026: «Исправить все три»; исправлено в 1d6fb94. Повторная проверка: все четыре закрыты, новых находок нет. EditMode 236/236 и 198/198, PlayerAimPlayModeTests 8/8, PlayerEntityStatePlayModeTests 7/7, Strict 0 errors; полный PlayMode-набор после правок не повторялся.'
 rework:
   round: 0
 
-stage: notion_finalization
-status: waiting_for_approval
+stage: complete
+status: complete
 current_subtask: FEAT-02
 current_milestone: MS-01
 
@@ -34,9 +34,12 @@ results:
     source: 'Ответ разработчика 25.12.2026: «Принять и опубликовать» (приёмка всей фичи и публикация ветки).'
     summary: 'Source Recheck 23.12.2026: отличий в правилах направления атаки нет. Независимая сверка: все RQ и AC покрыты, пробелов нет.'
   notion_finalization:
-    status: pending
+    status: complete
+    source: 'Сообщение разработчика 25.12.2026: «Мы же должны были просто записать в ноушен».'
+    summary: 'В карточку «Игровой персонаж» добавлены четыре правила прицела; статусы не менялись. Запись проверена повторным чтением.'
   retrospective:
-    status: pending
+    status: complete
+    summary: 'Предложения даны в итоговом отчёте в чате.'
 
 subtasks:
   FEAT-01:
@@ -80,8 +83,9 @@ milestones:
         MS-01-REV-002:
           summary: 'В префабе Prefab_Player_NetworkEntity осталось неиспользуемое поле _LatestInputDirection.'
           severity: P3
-          decision: defer
-          status: deferred
+          decision: fix
+          status: fixed
+          solution: 'Исправлено в 1d6fb94 вместе с PR-28-REV-002.'
         MS-01-REV-003:
           summary: 'ScriptedPlayerInputReader вложен в базовый класс тестов, но используется другими файлами.'
           severity: P3
@@ -106,4 +110,4 @@ milestones:
 
 next_action:
   owner: developer
-  description: 'Ветка публикуется по разрешению разработчика; запись результата в Notion требует отдельного ответа.'
+  description: 'Merge PR 28.'
