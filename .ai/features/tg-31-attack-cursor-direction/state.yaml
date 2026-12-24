@@ -1,0 +1,113 @@
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-31-attack-cursor-direction
+
+mode: automatic
+task_class: L
+mode_authorization: 'Запуск 23.12.2026: задача разработчика требует режим Automatic; класс L и ID tg-31 выбраны в AskUserQuestion.'
+checkpoints: []
+git:
+  branch: feature/tg-31-attack-cursor-direction
+  base: d3faceb6ce6c36dca2f8537078b041f081eff8df
+  pr: https://github.com/EndWys/TroughGame/pull/28
+  pr_review: 'unity-pr-reviewer 25.12.2026 на 82c0d93: P0-P2 нет, 4 замечания P3. PR-28-REV-001 нет автотеста записи устройства нажатия в LocalInputProvider; 002 поле _LatestInputDirection в префабе (то же, что MS-01-REV-002); 003 статус PlayMode-набора в записях был passed при 56/57, исправлено; 004 порядок членов в PlayerAimPlayModeTests. Разработчик 25.12.2026: «Исправить все три»; исправлено в 1d6fb94. Повторная проверка: все четыре закрыты, новых находок нет. EditMode 236/236 и 198/198, PlayerAimPlayModeTests 8/8, PlayerEntityStatePlayModeTests 7/7, Strict 0 errors; полный PlayMode-набор после правок не повторялся.'
+rework:
+  round: 0
+
+stage: complete
+status: complete
+current_subtask: FEAT-02
+current_milestone: MS-01
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 23.12.2026: «Принимаю». Notion: карточка «Игровой персонаж» и связанные принятые решения; ответы разработчика 23.12.2026.'
+  planning:
+    status: agent_passed
+    summary: 'feature-plan.md: FEAT-01 и FEAT-02 в MS-01, все RQ/AC покрыты.'
+  manual_check:
+    status: accepted
+    source: 'Ответ разработчика 23.12.2026: «Всё хорошо».'
+  acceptance:
+    status: accepted
+    source: 'Ответ разработчика 25.12.2026: «Принять и опубликовать» (приёмка всей фичи и публикация ветки).'
+    summary: 'Source Recheck 23.12.2026: отличий в правилах направления атаки нет. Независимая сверка: все RQ и AC покрыты, пробелов нет.'
+  notion_finalization:
+    status: complete
+    source: 'Сообщение разработчика 25.12.2026: «Мы же должны были просто записать в ноушен».'
+    summary: 'В карточку «Игровой персонаж» добавлены четыре правила прицела; статусы не менялись. Запись проверена повторным чтением.'
+  retrospective:
+    status: complete
+    summary: 'Предложения даны в итоговом отчёте в чате.'
+
+subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed, summary: 'Для мыши во ввод идёт мировая точка курсора, а не готовое направление, как предлагал план; состав подзадач и покрытие не изменились.'}
+    implementation: {status: agent_passed}
+    base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
+    commit: 09f1921
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261223-181736-286-787f1f60-Compile'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '235/235, .ai/evidence/validation/20261223-182056-107-22a33cbb-EditMode'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '191/191, .ai/evidence/validation/20261223-182118-096-7be7dc7a-EditMode'}
+      - {name: 'PlayMode: PlayerAim 4/4, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, PlayerEntityState 7/7', status: passed, source: '.ai/evidence/validation/20261223-182153-113-048e7887-PlayMode и пять следующих до 182713-227'}
+  FEAT-02:
+    architecture: {status: agent_passed, summary: 'Память стика — поле PlayerNetworkInputComponent.'}
+    implementation: {status: agent_passed}
+    base_commit: 09f1921
+    commit: f5fb83b
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '198/198, .ai/evidence/validation/20261223-182926-295-c7a17483-EditMode'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '235/235, .ai/evidence/validation/20261223-183138-659-4cce231c-EditMode'}
+      - {name: 'PlayMode PlayerAimPlayModeTests', status: passed, source: '8/8, .ai/evidence/validation/20261223-183018-043-5c0f2072-PlayMode'}
+milestones:
+  MS-01:
+    subtasks: [FEAT-01, FEAT-02]
+    base_commit: d3faceb6ce6c36dca2f8537078b041f081eff8df
+    review:
+      status: agent_passed
+      round: 2
+      summary: 'Раунд 2: открытых P0-P2 нет; сетевое ревью без замечаний. Провал теста Dash Enemy признан старым: тот же провал был 22.12.2026.'
+      findings:
+        MS-01-REV-001:
+          summary: 'Нет PlayMode-регрессии на итоговом коде, MatchPlayModeTests не запускались.'
+          severity: P2
+          decision: fix
+          status: fixed
+          solution: 'Прогон всего набора ProjectCore.TechnicalPrototype на f5fb83b; код не менялся.'
+        MS-01-REV-002:
+          summary: 'В префабе Prefab_Player_NetworkEntity осталось неиспользуемое поле _LatestInputDirection.'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Исправлено в 1d6fb94 вместе с PR-28-REV-002.'
+        MS-01-REV-003:
+          summary: 'ScriptedPlayerInputReader вложен в базовый класс тестов, но используется другими файлами.'
+          severity: P3
+          decision: reject
+          status: rejected
+          solution: 'Отдельный файл запрещает правило SUFFIX001 валидатора: в Tests допустим только суффикс Tests; ревьюер отозвал замечание.'
+    verification:
+      status: agent_passed
+      cases:
+        CASE-001: {owner: agent, expected: 'Solo, геймпад как устройство: LastPressDevice становится Gamepad, атака идёт по правому стику, после отпускания по последнему направлению, отклонение 0,15 игнорируется', status: agent_passed, evidence: '.ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/CASE-001/20261223-185631-20e907', input_level: I1, criteria: 'AC-04'}
+        CASE-002: {owner: agent, expected: 'Прицел-точка: атака стоя и при движении в другую сторону идёт к точке, взгляд ближайший', status: agent_passed, input_level: I2, evidence: 'PlayerAimPlayModeTests.SoloAttackTurnsToTheAimPointStandingAndWhileMovingAway', criteria: 'AC-01'}
+        CASE-003: {owner: agent, expected: 'Короткая и длинная атаки ранят только цель со стороны прицела', status: agent_passed, input_level: I2, evidence: 'PlayerAimPlayModeTests.SoloShortAndLongAttacksDamageOnlyTheAimedSide', criteria: 'AC-02'}
+        CASE-004: {owner: agent, expected: 'Прицел, сдвинутый во время атаки, действует только на следующую', status: agent_passed, input_level: I2, evidence: 'PlayerAimPlayModeTests, два теста ...AppliesToTheChainedExecutionOnly', criteria: 'AC-03'}
+        CASE-005: {owner: agent, expected: 'Прицел на персонаже: атака по взгляду', status: agent_passed, input_level: I2, evidence: 'PlayerAimPlayModeTests.SoloAimOnTheCharacterAttacksAlongTheFacing', criteria: 'AC-06'}
+        CASE-006: {owner: agent, expected: 'Сеть, геймпад: Host и клиент видят одно направление и взгляд атаки при нетронутом, отклонённом и отпущенном стике', status: agent_passed, evidence: 'ideal .ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/CASE-006/ideal/20261223-191835-fbc855; poor .ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/CASE-006/poor/20261223-192904-6f9c8a', input_level: I1, criteria: 'AC-05, AC-07'}
+        CASE-007: {owner: agent, expected: 'Сеть, прицел-точка клиента, в том числе сразу после ходьбы: направление совпадает, урон только цели со стороны прицела', status: agent_passed, evidence: 'ideal .ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/20261223-194624-78a4ee; poor .ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/poor/20261223-194347-3a27fe', input_level: I2, criteria: 'AC-07'}
+        CASE-008: {owner: agent, expected: 'Solo: взгляд при ходьбе, уклонение по движению и смена атаки прежние', status: agent_passed, evidence: '.ai/evidence/playtest/tg-31-attack-cursor-direction/MS-01/CASE-008/20261223-185722-dc45d0', input_level: I1, criteria: 'AC-08'}
+        CASE-009: {owner: developer, expected: 'Настоящая мышь: атака идёт к курсору стоя и на ходу, короткий клик, курсор на персонаже и за окном', status: passed, source: 'Ответ разработчика 23.12.2026 после ручной проверки: «Всё хорошо»', criteria: 'AC-01, AC-03, AC-06'}
+        CASE-010: {owner: developer, expected: 'Настоящий геймпад: удобство прицела правым стиком, переход между мышью и геймпадом', status: passed, source: 'Ответ разработчика 23.12.2026 после ручной проверки: «Всё хорошо»', criteria: 'AC-04, AC-05'}
+    checks:
+      - {name: 'PlayMode ProjectCore.TechnicalPrototype', status: failed, source: '56/57, .ai/evidence/validation/20261223-183807-124-bc3c007a-PlayMode/TestResults.xml; провал SoloDashEnemyDashesOnceThenReturnsToLocomotionAndHonoursCooldown известен как плавающий по записям tg-22, отдельный прогон файла 3/3: 20261223-184532-122-0e74dcb5-PlayMode'}
+
+next_action:
+  owner: developer
+  description: 'Merge PR 28.'

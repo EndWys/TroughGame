@@ -80,6 +80,28 @@ namespace ProjectCore.TechnicalPrototype
             _zoomFactor = Mathf.Clamp(zoomFactor, -1f, 1f);
         }
 
+        public bool TryGetWorldPoint(Vector2 screenPosition, out Vector2 worldPoint)
+        {
+            worldPoint = default;
+
+            if (_camera == null || !_camera.orthographic || !IsFinite(screenPosition))
+            {
+                return false;
+            }
+
+            Vector2 point = _camera.ScreenToWorldPoint(screenPosition);
+
+            if (!IsFinite(point))
+            {
+                return false;
+            }
+
+            worldPoint = point;
+            return true;
+        }
+
+        private static bool IsFinite(Vector2 value) => float.IsFinite(value.x) && float.IsFinite(value.y);
+
         private void OnTargetChanged(ICameraTarget cameraTarget)
         {
             _target = cameraTarget?.TargetTransform;

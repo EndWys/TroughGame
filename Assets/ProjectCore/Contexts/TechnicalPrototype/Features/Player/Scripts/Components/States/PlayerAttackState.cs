@@ -20,6 +20,7 @@ namespace ProjectCore.TechnicalPrototype
         private IPlayerFacingDirectionMutator _facing;
         private IMovementBodyVelocityMutator _body;
         private IPlayerAttackSelectionAccessor _selection;
+        private INetworkBehaviourAccessor _networkBehaviourAccessor;
         private ActionTimingData[] _timings;
 
         [Inject]
@@ -30,7 +31,8 @@ namespace ProjectCore.TechnicalPrototype
             IPlayerInputStateAccessor inputState,
             IPlayerFacingDirectionMutator facing,
             IMovementBodyVelocityMutator body,
-            IPlayerAttackSelectionAccessor selection)
+            IPlayerAttackSelectionAccessor selection,
+            INetworkBehaviourAccessor networkBehaviourAccessor)
         {
             _inputBufferController = inputBufferController;
             _entityStateTimerMutator = entityStateTimerMutator;
@@ -39,6 +41,7 @@ namespace ProjectCore.TechnicalPrototype
             _facing = facing;
             _body = body;
             _selection = selection;
+            _networkBehaviourAccessor = networkBehaviourAccessor;
         }
 
         public int SlotCount => _attackSet.Slots.Count;
@@ -126,7 +129,8 @@ namespace ProjectCore.TechnicalPrototype
                 _inputState == null ||
                 _facing == null ||
                 _body == null ||
-                _selection == null)
+                _selection == null ||
+                _networkBehaviourAccessor == null)
             {
                 throw new InvalidOperationException("Attack state dependencies are not configured.");
             }
@@ -150,23 +154,18 @@ namespace ProjectCore.TechnicalPrototype
                 throw new InvalidOperationException("Attack started without a pending Attack command.");
             }
 
-            Vector2 direction = _inputState.LatestInputDirection;
-
-            if (direction.sqrMagnitude > 0f)
-            {
-                _facing.SetFacingDirection(PlayerFacingDirectionUtility.FromVector(
-                    direction, _facing.FacingDirection, FacingAxisThreshold));
-            }
-            else
-            {
-                direction = PlayerFacingDirectionUtility.ToVector(_facing.FacingDirection);
-            }
+            // The hitbox is built from the same root position.
+            Vector2 origin = _networkBehaviourAccessor.ParentNetworkBehaviour.transform.position;
+            Vector2 direction = PlayerAimUtility.ResolveDirection(
+                _inputState.LatestAim, origin, _facing.FacingDirection);
+            _facing.SetFacingDirection(PlayerFacingDirectionUtility.FromVector(
+                direction, _facing.FacingDirection, FacingAxisThreshold));
 
             _body.Velocity = Vector2.zero;
 
             // The selection of this tick is already applied: the state machine writes it before the states update.
             int slot = Mathf.Clamp(_selection.SelectedAttackIndex, 0, _timings.Length - 1);
-            _combatAction.BeginCombatAction(_attackSet.Slots[slot].Profile.ActionId, direction.normalized);
+            _combatAction.BeginCombatAction(_attackSet.Slots[slot].Profile.ActionId, direction);
             _entityStateTimerMutator.StartStateTimerTicks(_timings[slot].TotalTicks);
         }
 

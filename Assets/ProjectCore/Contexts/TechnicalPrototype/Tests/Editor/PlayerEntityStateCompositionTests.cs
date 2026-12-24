@@ -13,6 +13,8 @@ namespace ProjectCore.TechnicalPrototype
     public sealed class PlayerEntityStateCompositionTests
     {
         private GameObject _owner;
+        private GameObject _root;
+        private TestInputState _inputState;
         private DodgeMovementConfig _dodgeConfig;
         private LocomotionMovementConfig _locomotionConfig;
         private PlayerIdleState _idle;
@@ -40,6 +42,10 @@ namespace ProjectCore.TechnicalPrototype
         public void SetUp()
         {
             _owner = new GameObject("PlayerEntityStateCompositionTest");
+            // The character root stands apart from the states: the aim is measured from the root.
+            _root = new GameObject("PlayerEntityStateCompositionRoot");
+            _root.transform.position = new Vector3(3f, -2f, 0f);
+            _inputState = new TestInputState();
             _dodgeConfig = ScriptableObject.CreateInstance<DodgeMovementConfig>();
             _dodgeConfig.name = "TestDodge";
             _locomotionConfig = ScriptableObject.CreateInstance<LocomotionMovementConfig>();
@@ -93,14 +99,15 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IPlayerFacingDirectionMutator>().FromInstance(_facing);
             container.Bind<IMovementBodyVelocityMutator>().FromInstance(_body);
             container.Bind<ICombatActionMutator>().FromInstance(_combatAction);
-            container.Bind<IPlayerInputStateAccessor>().FromInstance(new TestInputState());
+            container.Bind<IPlayerInputStateAccessor>().FromInstance(_inputState);
             container.Bind<IPlayerAttackSelectionAccessor>().FromInstance(_selection);
             container.Bind<IPlayerAttackSelectionMutator>().FromInstance(_selection);
             container.Bind<IStateDataMutator<PlayerEntityState>>().FromInstance(_stateData);
             container.Bind<IPlayerInputAccessor>().FromInstance(_inputAccessor);
             container.Bind<ICombatHealthAccessor>().FromInstance(_health);
             container.Bind<ICombatHitReactionAccessor>().FromInstance(_hitReaction);
-            container.Bind<INetworkBehaviourAccessor>().FromInstance(new TestNetworkAccessor());
+            container.Bind<INetworkBehaviourAccessor>().FromInstance(
+                new TestNetworkAccessor(_root.AddComponent<TestRootBehaviour>()));
             container.Inject(_machine);
             container.Inject(_attack);
             container.Inject(_idle);
@@ -114,6 +121,7 @@ namespace ProjectCore.TechnicalPrototype
         public void TearDown()
         {
             Object.DestroyImmediate(_owner);
+            Object.DestroyImmediate(_root);
             Object.DestroyImmediate(_dodgeConfig);
             Object.DestroyImmediate(_locomotionConfig);
             Object.DestroyImmediate(_attackSet);
@@ -224,6 +232,42 @@ namespace ProjectCore.TechnicalPrototype
                 Assert.That(_attack.RunningProfile, Is.Null);
                 Assert.That(_attack.Phase, Is.EqualTo(ActionPhase.None));
             }
+        }
+
+        [Test]
+        public void AttackStartTurnsTheCharacterAndTheActionToTheAimPoint()
+        {
+            _attack.Init();
+            _inputState.LatestAim = AimAt(new Vector2(-3f, 4f));
+
+            _attack.Enter();
+
+            AssertDirection(new Vector2(-0.6f, 0.8f));
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
+        [Test]
+        public void AimChangedDuringTheAttackAppliesOnlyToTheChainedExecution()
+        {
+            _attack.Init();
+            _inputState.LatestAim = AimAt(new Vector2(-3f, 4f));
+            _buffer.AttackBuffered = true;
+            _attack.Enter();
+            _inputState.LatestAim = AimAt(new Vector2(4f, -3f));
+            _buffer.AttackBuffered = false;
+            _buffer.Buffered = false;
+
+            _timer.StateTimerRemainingTicks = 36 - 10;
+            Assert.That(_attack.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Attack));
+            AssertDirection(new Vector2(-0.6f, 0.8f));
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+
+            _timer.StateTimerRemainingTicks = 36 - 27;
+            _buffer.AttackBuffered = true;
+            Assert.That(_attack.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Attack));
+            Assert.That(_combatAction.CombatAction.ExecutionId, Is.EqualTo(2u));
+            AssertDirection(new Vector2(0.8f, -0.6f));
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthEast));
         }
 
         [Test]
@@ -423,6 +467,18 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(error.Message, Does.Contain("TestDodge"));
         }
 
+        private PlayerAimStateModel AimAt(Vector2 offsetFromRoot) => new PlayerAimStateModel
+        {
+            Kind = PlayerAimKind.Point,
+            Value = (Vector2)_root.transform.position + offsetFromRoot,
+        };
+
+        private void AssertDirection(Vector2 expected)
+        {
+            Assert.That(Vector2.Distance(_combatAction.CombatAction.Direction, expected), Is.LessThan(0.0001f),
+                _combatAction.CombatAction.Direction.ToString("F4"));
+        }
+
         private void InitForTransitions()
         {
             _attack.Init();
@@ -535,8 +591,15 @@ namespace ProjectCore.TechnicalPrototype
 
         private sealed class TestNetworkAccessor : INetworkBehaviourAccessor
         {
-            public Fusion.NetworkBehaviour ParentNetworkBehaviour => null;
+            public TestNetworkAccessor(Fusion.NetworkBehaviour parent)
+            {
+                ParentNetworkBehaviour = parent;
+            }
+
+            public Fusion.NetworkBehaviour ParentNetworkBehaviour { get; }
         }
+
+        private sealed class TestRootBehaviour : Fusion.NetworkBehaviour { }
 
         private sealed class TestBuffer : IInputBufferController
         {
@@ -566,7 +629,7 @@ namespace ProjectCore.TechnicalPrototype
         private sealed class TestInputState : IPlayerInputStateAccessor
         {
             public Fusion.NetworkButtons PreviousButtons => default;
-            public Vector2 LatestInputDirection => Vector2.zero;
+            public PlayerAimStateModel LatestAim { get; set; }
         }
 
         private sealed class TestCombatAction : ICombatActionMutator

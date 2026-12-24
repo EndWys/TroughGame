@@ -1,5 +1,4 @@
 using Fusion;
-using UnityEngine;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -7,6 +6,6 @@ namespace ProjectCore.TechnicalPrototype
     {
         void SetPreviousButtons(NetworkButtons buttons);
 
-        void SetLatestInputDirection(Vector2 direction);
+        void SetLatestAim(PlayerAimStateModel aim);
     }
 }

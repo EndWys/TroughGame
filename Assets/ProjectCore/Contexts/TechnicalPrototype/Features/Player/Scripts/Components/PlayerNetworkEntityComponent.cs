@@ -63,7 +63,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public TickTimer EntityStateTimer { get; private set; }
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
         [Networked] public NetworkButtons PreviousButtons { get; private set; }
-        [Networked] public Vector2 LatestInputDirection { get; private set; }
+        [Networked] public PlayerAimStateModel LatestAim { get; private set; }
         [Networked] public TickTimer InvulnerabilityStartTimer { get; private set; }
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
@@ -136,9 +136,9 @@ namespace ProjectCore.TechnicalPrototype
             PreviousButtons = buttons;
         }
 
-        public void SetLatestInputDirection(Vector2 direction)
+        public void SetLatestAim(PlayerAimStateModel aim)
         {
-            LatestInputDirection = direction;
+            LatestAim = aim;
         }
 
         #endregion

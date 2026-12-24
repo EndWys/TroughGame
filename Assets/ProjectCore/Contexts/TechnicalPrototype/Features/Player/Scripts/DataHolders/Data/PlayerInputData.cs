@@ -7,5 +7,6 @@ namespace ProjectCore.TechnicalPrototype
     {
         public Vector2 MoveDirection { get; set; }
         public NetworkButtons Buttons { get; set; }
+        public PlayerAimStateModel Aim { get; set; }
     }
 }

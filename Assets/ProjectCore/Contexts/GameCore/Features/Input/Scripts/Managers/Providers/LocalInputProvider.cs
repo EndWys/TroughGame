@@ -61,7 +61,8 @@ namespace ProjectCore.GameCore
                     action.IsPressed(),
                     buttonState.WasPressed,
                     buttonState.WasReleased,
-                    buttonState.WasPerformed);
+                    buttonState.WasPerformed,
+                    buttonState.LastPressDevice);
                 buttonState.ResetTransitions();
             }
 
@@ -138,7 +139,9 @@ namespace ProjectCore.GameCore
 
         private void OnActionStarted(InputAction.CallbackContext context)
         {
-            _buttonStates[context.action.id].WasPressed = true;
+            ButtonInputState buttonState = _buttonStates[context.action.id];
+            buttonState.WasPressed = true;
+            buttonState.LastPressDevice = LocalInputDeviceUtility.GetKind(context.control?.device);
         }
 
         private void OnActionPerformed(InputAction.CallbackContext context)
@@ -161,6 +164,7 @@ namespace ProjectCore.GameCore
             public bool WasPressed { get; set; }
             public bool WasReleased { get; set; }
             public bool WasPerformed { get; set; }
+            public LocalInputDeviceKind LastPressDevice { get; set; }
             public LocalButtonStateData CapturedState { get; set; }
 
             public void ResetTransitions()

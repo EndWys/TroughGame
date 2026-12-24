@@ -56,11 +56,7 @@ namespace ProjectCore.TechnicalPrototype
             // Edges are derived by the simulation; a missing input tick keeps the previous buttons.
             NetworkButtons pressed = input.Buttons.GetPressed(_inputState.PreviousButtons);
             _inputState.SetPreviousButtons(input.Buttons);
-
-            if (direction.sqrMagnitude > 0f)
-            {
-                _inputState.SetLatestInputDirection(direction);
-            }
+            _inputState.SetLatestAim(input.Aim);
 
             if (pressed.IsSet(PlayerButton.Attack))
             {

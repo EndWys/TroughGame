@@ -12,6 +12,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Zenject;
 using Object = UnityEngine.Object;
+using ScriptedPlayerInputReader =
+    ProjectCore.TechnicalPrototype.BaseCombatSoloPlayModeTests.ScriptedPlayerInputReader;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -51,8 +53,9 @@ namespace ProjectCore.TechnicalPrototype
             var probe = player.GetComponentInChildren<CombatHitProbeComponent>();
             EnemyNetworkEntityComponent first = SpawnEnemy();
             EnemyNetworkEntityComponent second = SpawnEnemy();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             input.Move = Vector2.right;
+            input.AimPoint = (Vector2)player.transform.position + Vector2.right * 5f;
             input.Attack = true;
             bool placed = false;
             ActionPhase? firstDamagePhase = null;
@@ -210,7 +213,7 @@ namespace ProjectCore.TechnicalPrototype
             PlayerNetworkEntityComponent player = FindPlayer();
             var machine = player.GetComponentInChildren<PlayerEntityStateMachine>();
             var hurtbox = player.GetComponentInChildren<CombatHurtboxComponent>();
-            ScriptedInputReader input = UseScriptedInput();
+            ScriptedPlayerInputReader input = UseScriptedInput();
             input.Move = Vector2.right;
             input.Dodge = true;
             var accepted = new Dictionary<ActionPhase, int>();
@@ -257,33 +260,13 @@ namespace ProjectCore.TechnicalPrototype
             Physics2D.SyncTransforms();
         }
 
-        private static ScriptedInputReader UseScriptedInput()
+        private static ScriptedPlayerInputReader UseScriptedInput()
         {
-            var reader = new ScriptedInputReader();
+            var reader = new ScriptedPlayerInputReader();
             typeof(PlayerNetworkInputComponent)
                 .GetField("_localInputReader", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(Object.FindFirstObjectByType<PlayerNetworkInputComponent>(), reader);
             return reader;
-        }
-
-        private sealed class ScriptedInputReader : ILocalInputReader
-        {
-            public Vector2 Move;
-            public bool Attack;
-            public bool Dodge;
-            public bool CycleAttack;
-
-            public void Capture() { }
-
-            public T ReadValue<T>(string actionPath) where T : struct =>
-                typeof(T) == typeof(Vector2) ? (T)(object)Move : default;
-
-            public LocalButtonStateData ReadButton(string actionPath)
-            {
-                bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
-                    actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
-                return new LocalButtonStateData(isHeld, false, false, false);
-            }
         }
 
         private static T Resolve<T>()
