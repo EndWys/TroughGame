@@ -778,7 +778,9 @@ public sealed class VirtualPad : IDisposable
     public VirtualPad()
     {
         _device = InputSystem.AddDevice<Gamepad>("AgentPlaytestPad");
-        _muted = InputSystem.devices.Where(d => (d is Mouse || d is Keyboard) && d.enabled).ToList();
+        // Also those the Input System itself turned off because the Editor has no focus: it would turn them on again
+        // when the focus returns.
+        _muted = InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList();
         foreach (var device in _muted) InputSystem.DisableDevice(device);
         // Also when Play Mode ends without Finish (a stalled run).
         Application.quitting += RestoreDevices;

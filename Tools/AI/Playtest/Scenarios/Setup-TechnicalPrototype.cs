@@ -45,6 +45,14 @@ public static class PlaytestScenario
         catch (PlaytestSetupException e) { refused = e.Message; }
         pt.Check("place.blocked_refused", refused != null, refused ?? $"placed inside an obstacle at {Playtest.F(wall)}");
 
+        if (Mouse.current != null)
+        {
+            var probe = new VirtualPad();
+            pt.Check("devices.muted", !Mouse.current.enabled, $"focused={Application.isFocused}");
+            probe.Dispose();
+            pt.Check("devices.restored", Mouse.current.enabled, $"focused={Application.isFocused}");
+        }
+
         foreach (Vector2 wanted in new[] { new Vector2(0.5f, 0f), new Vector2(-0.3f, 0.4f), Vector2.up })
         {
             pt.Pad.RightStick(VirtualPad.AfterDeadZone(wanted));
