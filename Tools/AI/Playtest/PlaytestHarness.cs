@@ -16,6 +16,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Fusion;
+using ProjectCore.GameCore;
+using ProjectCore.TechnicalPrototype;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -52,6 +54,7 @@ public sealed class Playtest
     private string _setupProblem;
     private bool _peerFailed;
     private float _nextPeerCheck;
+    private Action _restoreInput;
     private readonly List<MonoBehaviour> _hiddenOverlays = new List<MonoBehaviour>();
     private readonly Dictionary<string, bool> _toolOriginal = new Dictionary<string, bool>();
 
@@ -382,6 +385,143 @@ public sealed class Playtest
 
     public void MarkInputLevel(string level) => InputLevel = level;
 
+    // ---------- setup (a problem here throws: the case ends inconclusive, it is no verdict about the product) ----------
+
+    /// Ends the scenario when its own setup is wrong. For the product's behavior use Check.
+    public static void Require(bool ok, string problem)
+    {
+        if (!ok) throw new PlaytestSetupException(problem);
+    }
+
+    /// The character controlled by this process.
+    public PlayerNetworkEntityComponent LocalPlayer
+    {
+        get
+        {
+            var player = Runner == null ? null : Object.FindObjectsByType<PlayerNetworkEntityComponent>(FindObjectsSortMode.None)
+                .FirstOrDefault(p => p.Object != null && p.Object.InputAuthority == Runner.LocalPlayer);
+            Require(player != null, "no character of the local player");
+            return player;
+        }
+    }
+
+    /// The component that reads the local input. It is a scene object, not a part of the character.
+    public static PlayerNetworkInputComponent InputComponent
+    {
+        get
+        {
+            var input = Object.FindFirstObjectByType<PlayerNetworkInputComponent>();
+            Require(input != null, "no PlayerNetworkInputComponent in the scene");
+            return input;
+        }
+    }
+
+    /// The reader the game uses now: ReadValue shows what the game gets from the device.
+    public static ILocalInputReader InputReader => (ILocalInputReader)InputReaderField.GetValue(InputComponent);
+
+    private static FieldInfo InputReaderField =>
+        typeof(PlayerNetworkInputComponent).GetField("_localInputReader", BindingFlags.Instance | BindingFlags.NonPublic)
+        ?? throw new PlaytestSetupException("PlayerNetworkInputComponent has no field _localInputReader");
+
+    /// Input level I2: the game reads this reader until the scenario ends (Finish puts the original back).
+    public void ReplaceInputReader(ILocalInputReader reader)
+    {
+        var input = InputComponent;
+        object original = InputReaderField.GetValue(input);
+        if (_restoreInput == null) _restoreInput = () => { if (input != null) InputReaderField.SetValue(input, original); };
+        InputReaderField.SetValue(input, reader);
+        InputLevel = "I2-reader";
+    }
+
+    /// True when the character's collision body fits at the position and can go the distance in each direction.
+    public static bool IsFree(PlayerNetworkEntityComponent player, Vector2 position, float distance = 0f, params Vector2[] directions)
+    {
+        var body = Body(player);
+        Vector2 center = position + body.Offset;
+        var filter = new ContactFilter2D { useTriggers = false };
+        filter.SetLayerMask(body.CollisionMask);
+        Physics2D.SyncTransforms();
+        if (Physics2D.OverlapCircle(center, body.CollisionRadius, filter, new Collider2D[1]) > 0) return false;
+        return directions.All(d => Physics2D.CircleCast(center, body.CollisionRadius, d.normalized, filter, new RaycastHit2D[1], distance) == 0);
+    }
+
+    /// The free place nearest to `near`, inside the level walls, with free paths of the distance in each direction.
+    /// The camera stops at the level edge: for a camera case choose `near` in the middle of the level.
+    public static Vector2 FindFreeGround(PlayerNetworkEntityComponent player, Vector2 near, float distance = 0f, params Vector2[] directions)
+    {
+        const float Step = 0.2f;
+        const int Range = 30;
+        var candidates = from x in Enumerable.Range(-Range, 2 * Range + 1)
+                         from y in Enumerable.Range(-Range, 2 * Range + 1)
+                         orderby x * x + y * y
+                         select near + new Vector2(x, y) * Step;
+        // A place outside the level is free too, but from it at least one side has no wall.
+        var sides = new[] { Vector2.up, Vector2.down, Vector2.left, Vector2.right };
+        foreach (Vector2 place in candidates)
+            if (IsFree(player, place, distance, directions) && sides.All(side => !IsFree(player, place, 100f, side))) return place;
+        throw new PlaytestSetupException($"no free ground within {F(Range * Step)} of {F(near)} for {F(distance)} in {directions.Length} direction(s)");
+    }
+
+    /// Puts a character (also the client's) on a free place inside a simulation tick and waits until it stands there.
+    /// Host or solo only; release the sticks first.
+    public async Task PlacePlayer(PlayerNetworkEntityComponent player, Vector2 position)
+    {
+        Require(Runner != null && Runner.IsServer, "only the host or a solo session places characters");
+        Require(IsFree(player, position), $"the place {F(position)} is blocked");
+        var driver = new GameObject("Playtest placement").AddComponent<PlaytestTickAction>();
+        try
+        {
+            bool placed = false;
+            driver.Work = () =>
+            {
+                player.transform.position = new Vector3(position.x, position.y, player.transform.position.z);
+                Physics2D.SyncTransforms();
+                placed = true;
+            };
+            Runner.AddGlobal(driver);
+            Require(await Until(() => placed, 5f), "no simulation tick placed the character");
+        }
+        finally
+        {
+            if (Runner != null) Runner.RemoveGlobal(driver);
+            Object.Destroy(driver.gameObject);
+        }
+        await WaitStill(() => player.transform.position, player.name);
+        Require(Vector2.Distance(player.transform.position, position) < 0.05f,
+            $"the character stands at {F(player.transform.position)} instead of {F(position)}");
+    }
+
+    /// Waits until the value has moved less than the tolerance for 0.3 s. Call it before a measurement starts.
+    public async Task WaitStill(Func<Vector3> value, string name, float tolerance = 0.005f, float timeoutSeconds = 5f)
+    {
+        Vector3 reference = value();
+        float since = Time.realtimeSinceStartup;
+        bool still = await Until(() =>
+        {
+            Vector3 now = value();
+            if (Vector3.Distance(now, reference) >= tolerance) { reference = now; since = Time.realtimeSinceStartup; }
+            return Time.realtimeSinceStartup - since >= 0.3f;
+        }, timeoutSeconds);
+        Require(still, $"{name} did not come to rest in {F(timeoutSeconds)} s, last at {F(value())}");
+    }
+
+    /// Waits until the local character and the main camera (its follow and look shift) stand still.
+    public async Task WaitSettled()
+    {
+        var player = LocalPlayer;
+        var camera = Camera.main;
+        Require(camera != null, "no main camera");
+        await WaitStill(() => player.transform.position, "the character");
+        await WaitStill(() => camera.transform.position, "the camera");
+    }
+
+    private static TransformMovementBodyComponent Body(PlayerNetworkEntityComponent player)
+    {
+        var body = player.GetComponentInChildren<TransformMovementBodyComponent>();
+        Require(body != null, "the character has no TransformMovementBodyComponent");
+        return body;
+    }
+
     // ---------- evidence ----------
 
     public void Check(string id, bool ok, string detail = "")
@@ -560,6 +700,7 @@ public sealed class Playtest
     public string Finish(string error)
     {
         _pad?.Dispose();
+        _restoreInput?.Invoke();
         RestoreNetworkConditions();
         RestoreDebugOverlays();
         var console = ConsoleErrors();
@@ -628,7 +769,23 @@ public sealed class VirtualPad : IDisposable
 
     public VirtualPad() { _device = InputSystem.AddDevice<Gamepad>("AgentPlaytestPad"); }
 
+    /// Raw left stick. The game reads less than a partial deflection, see AfterDeadZone.
     public void Stick(Vector2 value) { _state.leftStick = value; Push(); }
+    /// Raw right stick (aim).
+    public void RightStick(Vector2 value) { _state.rightStick = value; Push(); }
+
+    /// Raw deflection for which the game reads `wanted` (length up to 1). The dead zone applies twice, in the gamepad's
+    /// stick control and in the action binding, so a raw 0.5 is read as 0.43.
+    public static Vector2 AfterDeadZone(Vector2 wanted)
+    {
+        float min = InputSystem.settings.defaultDeadzoneMin;
+        float max = InputSystem.settings.defaultDeadzoneMax;
+        float length = Mathf.Min(wanted.magnitude, 1f);
+        if (length <= 0f) return Vector2.zero;
+        for (int pass = 0; pass < 2; pass++) length = min + length * (max - min);
+        return wanted.normalized * length;
+    }
+
     public void Down(GamepadButton button) { _state = _state.WithButton(button, true); Push(); }
     public void Up(GamepadButton button) { _state = _state.WithButton(button, false); Push(); }
     public void Neutral() { _state = new GamepadState(); Push(); }
@@ -644,6 +801,26 @@ public sealed class VirtualPad : IDisposable
     private void Push() => InputSystem.QueueStateEvent(_device, _state);
 
     public void Dispose() { if (_device != null && _device.added) InputSystem.RemoveDevice(_device); }
+}
+
+/// A mistake or a missing condition in the scenario's own setup.
+public sealed class PlaytestSetupException : Exception
+{
+    public PlaytestSetupException(string message) : base(message) { }
+}
+
+/// Runs its work once, after a forward simulation tick of the server.
+public sealed class PlaytestTickAction : SimulationBehaviour, IAfterTick
+{
+    public Action Work;
+
+    public void AfterTick()
+    {
+        if (Work == null || !Runner.IsForward || !Runner.IsServer) return;
+        Action work = Work;
+        Work = null;
+        work();
+    }
 }
 
 public static class PlaytestEntry

@@ -43,8 +43,11 @@ what the agent verified.
    result. Developer cases name what to judge ("count is readable at a glance"). Debug
    visualization or logs are valid signals for an intermediate milestone once you checked
    that they exist. With no observation available, report the gap.
-3. Run the agent playtest (below) for the agent cases, in Automatic without a stop
-   together with the available EditMode/PlayMode tests (`Tools/AI/validate-unity.ps1`).
+3. Map the agent cases to the milestone's PlayMode tests: a case is covered when a test
+   exercises its expected behavior at the input level the case needs. Name that test in the
+   case. Run the agent playtest (below) for the smoke scenario and the cases without a test,
+   in Automatic without a stop together with the available EditMode/PlayMode tests
+   (`Tools/AI/validate-unity.ps1`).
    Record actual statuses including `unavailable`. `agent_failed` reopens the affected
    subtask (coordinator, Milestone Rework); Manual: present the failing case with its
    evidence and the developer decides. Never diagnose or fix here.
@@ -91,17 +94,23 @@ Matching cases become `passed`; remarks go to
 
 The coordinator dispatches the independent `unity-playtester` with this skill's path, the
 feature, milestone and subtask IDs, class, requirements, the `architecture.md` files, the
-agent `CASE-*` list and the comparison base. It never runs in the implementer's context.
+agent `CASE-*` list (covered cases with their test names, the rest for scenarios) and the
+comparison base. It never runs in the implementer's context.
 How to write scenarios and how the driver works:
 [playtest driver](references/playtest-driver.md).
 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
-  observable. M: smoke and one case scenario per agent case. L/XL: as M, plus the PlayMode
-  regression tests for key `AC-*` that the architectures planned, run only as
+  observable. M: smoke, one case scenario per agent case that no test covers, and the
+  PlayMode tests that cover the others. L/XL: as M, plus the PlayMode regression tests for
+  key `AC-*` that the architectures planned. PlayMode tests run only as
   `Tools/AI/validate-unity.ps1 -Mode PlayMode [-Filter <name>]`. Before and after those
   tests record `git status --porcelain --ignored -- Assets ProjectSettings Packages`; a
   difference stops verification as `project_changed` and the report names the files. A
   tracked file with an empty `git diff --ignore-cr-at-eol` is not a change.
+- **Tests before scenarios.** A covered case gets no scenario: its test passing on the
+  reviewed code is `agent_passed`, with the test name, its result and the input level as
+  evidence. A failed or missing test closes nothing. A solo test with a replaced reader (I2)
+  does not cover replication, roles, latency, an AC about controls (I1) or a visible fact.
 - **Scenario from the expected result.** Write it before the first run; every claim is a
   `pt.Check`. Start through the player's path or note the shortcut. Build extra data in
   memory; never write under `Assets/` or mutate loaded assets. Behavior that needs an
@@ -127,10 +136,14 @@ How to write scenarios and how the driver works:
   `next_step` what to do; follow it.
 - **Repeats.** At most one repeat per case, alone: after `agent_failed`, or after
   `inconclusive` when a mistake in the scenario itself caused it (an exception, a wrong
-  setup) and is fixed first. The same check failing twice is `agent_failed`; different
-  outcomes are `inconclusive`. Report both evidence paths and do not run the case again to
-  diagnose it. `setup_failed` is not repeated. A stall allows one recovery.
-- **Run budget.** Per milestone and profile at most `2 x <number of agent cases>` calls of
-  `Invoke-Playtest.ps1` (compile checks are not counted) and 45 minutes per batch profile.
+  setup) and is fixed first. A second repeat only when the evidence of the first one (error,
+  trace, screenshot) proves another mistake in the setup or the measurement; fix it, leave
+  the case's expected result as it is and name the mistake in the report. Without that proof
+  the same check failing twice is `agent_failed` and different outcomes are `inconclusive`.
+  Report every evidence path and do not run the case again to diagnose it. `setup_failed` is
+  not repeated. A stall allows one recovery.
+- **Run budget.** Per milestone and profile at most `2 x <number of scenarios>` calls of
+  `Invoke-Playtest.ps1`, the smoke scenario and all repeats included, compile checks not,
+  and 45 minutes per batch profile.
   The playtester returns its count. At the limit it stops and reports the cases not run;
   the coordinator or the developer decides the next step.

@@ -153,8 +153,8 @@ function Get-ActiveMarker {
 function Get-NextStep {
     param([string]$Status, [AllowNull()][object]$Scenario)
     $texts = @{
-        failed = 'Read the failed checks and console errors. A mistake in the scenario setup, not in its expected result, may be fixed. If the case was not repeated yet, run it once more, alone. After the repeat: the same check failed again = agent_failed, a different outcome = inconclusive; report both evidence paths and do not run it again.'
-        inconclusive = 'Read "error" and "notes" in the result of the case. If a mistake in the scenario itself is the cause (an exception, a wrong setup) and the case was not repeated yet, fix it and run the case once more, alone. Otherwise report it as inconclusive with the reason and do not run it again.'
+        failed = 'Read the failed checks and console errors. A mistake in the scenario setup, not in its expected result, may be fixed. If the case was not repeated yet, run it once more, alone. After the repeat: only if its evidence proves another mistake in the setup or measurement, fix that and run a second and last repeat. Otherwise the same check failed again = agent_failed, a different outcome = inconclusive; report all evidence paths and do not run it again.'
+        inconclusive = 'Read "error" and "notes" in the result of the case. If a mistake in the scenario itself is the cause (an exception, a wrong setup) fix it and run the case once more, alone; a second and last repeat needs evidence of another such mistake. Otherwise report it as inconclusive with the reason and do not run it again.'
         setup_failed = 'The starting state was dirty, this is no verdict about the case. Report the baseline text and the evidence paths; do not run it again to diagnose it.'
         not_run = 'Report as not_run with the reason. A case skipped because it failed in an earlier profile runs in both profiles after the fix.'
         stalled = 'At most one recovery per case: do the suggested action from the message (also in diagnosis.txt). If this already was the recovery run, report the diagnosis and the evidence path. Start no Editor.'
