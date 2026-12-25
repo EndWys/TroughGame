@@ -19,7 +19,8 @@ ID together with mode and class; without one, propose the number after the highe
 `tg-` branch in `git branch -a` and ask once.
 
 1. `git status --porcelain`. Uncommitted tracked changes: stop and ask whether to
-   commit, stash or leave them; never carry them into the new branch silently.
+   commit, stash or leave them, unless the developer already said so in this task; never
+   carry them into the new branch silently.
    Untracked files that belong to no task may stay.
 2. `git fetch origin`.
 3. Branch name: `<type>/<task-id>-<name>` in lowercase with hyphens, for example
@@ -38,7 +39,9 @@ a PR into `main` ([unity-spike](../unity-spike/SKILL.md)).
 
 Precondition: the developer's explicit "yes" to publish this branch in the current
 session (the feature coordinator asks for it with the whole-feature acceptance), all
-work and records committed, a clean tree, the current branch is not `main`.
+work and records of this task committed, the current branch is not `main`. Uncommitted
+files that belong to no task or that the developer told to leave do not block publishing:
+name them in the report and never stage them.
 
 1. `git fetch origin`; report when the branch is behind `origin/main` (the developer
    decides about updating it; the agent does not merge or rebase).

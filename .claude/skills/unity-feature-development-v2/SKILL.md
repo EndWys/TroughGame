@@ -85,9 +85,9 @@ decision; there is no plan-update stage.
 | `implementation` | `unity-feature-implementation-v2` | permission to enter; developer accepts the subtask diff | implement, run the light checks, local commit |
 | `review` (milestone) | `unity-feature-review-v2` (`unity-code-reviewer`) | developer decides each finding and accepts the fixes | fix P0–P2, record P3, at most 2 rounds, then commit the fixes |
 | `verification` (milestone) | `unity-feature-verification-v2` (`unity-playtester`) | agent playtest; developer accepts the milestone verification | agent playtest and EditMode/PlayMode checks; `agent_failed` reopens the affected subtask (see Milestone Rework) |
-| `manual_check` | this skill | — | first the [Source Recheck](../unity-feature-acceptance-v2/SKILL.md#source-recheck) for Notion sources, then **stop**: final developer playtest of all `pending_developer` cases, what was not verified, list of commits |
-| `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | coverage summary, then developer decision |
-| `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and a separate explicit "yes" |
+| `manual_check` | this skill | — | first the [Source Recheck](../unity-feature-acceptance-v2/SKILL.md#source-recheck) for Notion sources and the coverage check of `acceptance`, then **stop** with the one [final message](../unity-feature-acceptance-v2/SKILL.md#final-message-in-automatic) |
+| `acceptance` | `unity-feature-acceptance-v2` | final developer playtest, then developer acceptance | decided by the answer to the final message; no second question unless a point is unanswered |
+| `notion_finalization` | `notion-feature-finalization` (`notion-finalizer`) | permission to enter | only after acceptance and an explicit "yes" to the listed Notion changes, given in the final message |
 | `retrospective` | `unity-feature-retrospective-v2` | developer decides proposals | short proposals in the final report, no stop, no self-editing of the process |
 
 Developer remarks after the final developer playtest go to
@@ -203,6 +203,8 @@ and when needed `state-closed.yaml`, `decisions.md`, `process-history.md` and
   developer-reported instruction or response problem, avoidable return or repeated
   correction, consequential tool blocker, mandatory stop or agreed process adjustment;
   also a model override or substituted role. The coordinator is the only writer.
+- **Public repository:** records never name the developer's other programs, windows,
+  accounts or private files; write "another program".
 - **Run card:** only on developer request, any class: `run-card.md` from the
   [run card template](templates/run-card.md) with the output of
   `node ./Tools/AI/Run-Report.mjs --feature <feature>` (check the listed sessions; narrow
@@ -214,8 +216,9 @@ Commit per the AGENTS Git rules and record each commit in state. Record a milest
 `base_commit` before its first subtask; it is the review comparison base. At completion make one
 final local commit of `.ai/features/<feature>/` only; it needs no separate request.
 
-The whole-feature acceptance question also asks whether to publish the branch. With
-the developer's "yes", after the final records commit run
+The whole-feature acceptance question also asks whether to publish the branch and whether
+to write the listed changes to Notion; each point needs its own "yes". With the "yes" to
+publish, after Notion finalization (when it was permitted) and the final records commit run
 [git-flow Publish](../git-flow/SKILL.md#publish): push, PR into `main` and the
 independent PR review; then record the PR URL (`git.pr`) and the review result
 (`run-card.md` when present, else `git.pr_review`) in one records commit, push it under the same "yes" and present both.

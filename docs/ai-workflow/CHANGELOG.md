@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Failed Network Cases End at Once, One Final Question — 2026-12-25
+
+- Playtest harness: when one role's scenario fails, the other role's waits end at once. Under `standard` a scenario that
+  failed in `ideal` is not started in `poor`.
+- `validate-unity.ps1` waits 480 s for PlayMode tests and advises an Editor restart only when the Editor does not answer.
+  A failed compilation without compiler errors is `not_completed`, not a verdict about the code. The state `compiling`
+  is no longer read as a failure when the previous compilation had failed.
+- Automatic: the coverage check runs before `manual_check`; playtest, acceptance, publication and the Notion changes are
+  asked in one message, each point with its own "yes".
+- `agent-guard` names the Write or Edit tool when it refuses a shell write of the planner or playtester. `git-flow`:
+  uncommitted files of no task do not block publishing. Records never name the developer's other programs.
+- Reason: in the attack-aim feature (tg-31) three failed runs of one network case took about 24 minutes, almost all of it
+  waiting for a role that had already stopped; the developer answered three times after the playtest.
+
 ## Less Record Keeping: Run Card on Request, Closed Milestones Apart — 2026-12-23
 
 - The coordinator no longer records start and end usage, permission mode or models per milestone. `run-card.md` is

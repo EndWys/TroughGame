@@ -144,12 +144,12 @@ export function decide(input) {
   }
   if (agent === 'unity-playtester') {
     if (isWrite && file && !isPlaytestPath(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-playtester writes only .ai/features/<f>/playtest/, .ai/bugs/<id>/playtest/ and .ai/evidence/playtest/`;
-    if (isShell) { const r = playtesterShell(ti.command, cwd, posix); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1, PlayMode tests through validate-unity.ps1 and read-only queries`; }
+    if (isShell) { const r = playtesterShell(ti.command, cwd, posix); if (r) return `${r}: unity-playtester only runs Invoke-Playtest.ps1, PlayMode tests through validate-unity.ps1 and read-only queries; change scenario files with the Edit or Write tool`; }
     return null;
   }
   if (agent === 'unity-planner') {
     if (isWrite && file && !isPlanDoc(resolveFrom(cwd, file)) && !inTemp(resolveFrom(cwd, file))) return `${tool} ${file}: unity-planner writes only feature-plan.md or subtasks/<FEAT>/architecture.md`;
-    if (isShell) { const r = readOnlyShell(ti.command, cwd, posix); if (r) return `${r}: unity-planner inspects only; return the document to the coordinator`; }
+    if (isShell) { const r = readOnlyShell(ti.command, cwd, posix); if (r) return `${r}: unity-planner's shell is read-only; write feature-plan.md or architecture.md with the Write or Edit tool`; }
     return null;
   }
   if (NOTION_WRITERS.has(agent)) {

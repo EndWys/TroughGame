@@ -1,6 +1,6 @@
 ---
 name: notion-finalizer
-description: Notion finalization worker for a whole accepted TroughGame feature. Use only at the notion_finalization stage after developer whole-feature acceptance and a separate explicit "yes"; the feature workflow's only Notion writer.
+description: Notion finalization worker for a whole accepted TroughGame feature. Use only at the notion_finalization stage after developer whole-feature acceptance and an explicit "yes" to the listed Notion changes; the feature workflow's only Notion writer.
 model: sonnet
 effort: low
 tools: Read, Grep, Glob, Write, mcp__notion__notion-search, mcp__notion__notion-fetch, mcp__notion__notion-query-data-sources, mcp__notion__notion-update-page, mcp__notion__notion-get-async-task

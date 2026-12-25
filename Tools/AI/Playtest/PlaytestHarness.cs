@@ -50,6 +50,8 @@ public sealed class Playtest
     private NetworkRunner _startRunner;
     private VirtualPad _pad;
     private string _setupProblem;
+    private bool _peerFailed;
+    private float _nextPeerCheck;
     private readonly List<MonoBehaviour> _hiddenOverlays = new List<MonoBehaviour>();
     private readonly Dictionary<string, bool> _toolOriginal = new Dictionary<string, bool>();
 
@@ -87,13 +89,19 @@ public sealed class Playtest
         }
     }
 
-    public async Task<bool> Until(Func<bool> condition, float timeoutSeconds, Action everyFrame = null)
+    /// In a network run every wait ends early once the peer's scenario has failed: the case has its verdict, and the
+    /// state this role waits for will not come.
+    public Task<bool> Until(Func<bool> condition, float timeoutSeconds, Action everyFrame = null) =>
+        Poll(condition, timeoutSeconds, everyFrame, endOnPeerFailure: true);
+
+    private async Task<bool> Poll(Func<bool> condition, float timeoutSeconds, Action everyFrame, bool endOnPeerFailure)
     {
         float deadline = Time.realtimeSinceStartup + timeoutSeconds;
         while (Time.realtimeSinceStartup < deadline)
         {
             everyFrame?.Invoke();
             if (condition()) return true;
+            if (endOnPeerFailure && PeerFailed()) return condition();
             await Task.Yield();
         }
         return condition();
@@ -282,10 +290,32 @@ public sealed class Playtest
 
     public void Signal(string name) => File.WriteAllText(SyncPath("signal." + name), Role);
 
+    /// False on a timeout or as soon as the peer's scenario ended without this signal.
     public async Task<bool> WaitSignal(string name, float timeoutSeconds = -1)
     {
         string path = SyncPath("signal." + name);
-        return await Until(() => File.Exists(path), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        await Until(() => File.Exists(path) || PeerSignaled("ended"), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        return File.Exists(path);
+    }
+
+    /// Written by Finish() with the final status; the peer then stops waiting for this role.
+    private void SignalEnd(bool failed)
+    {
+        if (failed) Signal("failed." + Role);
+        Signal("ended." + Role);
+    }
+
+    private bool PeerSignaled(string state) =>
+        _syncDirectory != null && File.Exists(SyncPath("signal." + state + (IsHost ? ".client" : ".host")));
+
+    private bool PeerFailed()
+    {
+        if (_peerFailed || _syncDirectory == null) return _peerFailed;
+        if (Time.realtimeSinceStartup < _nextPeerCheck) return false;
+        _nextPeerCheck = Time.realtimeSinceStartup + 0.5f;
+        _peerFailed = PeerSignaled("failed");
+        if (_peerFailed) Note("the peer's scenario failed first: waits of this role were cut short, so its later failed checks may only follow from that");
+        return _peerFailed;
     }
 
     public void Publish(string key, object value) =>
@@ -299,7 +329,7 @@ public sealed class Playtest
 
     public async Task<string> WaitValue(string key, float timeoutSeconds = -1)
     {
-        await Until(() => Read(key) != null, timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        await Until(() => Read(key) != null || PeerSignaled("ended"), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
         return Read(key);
     }
 
@@ -411,13 +441,14 @@ public sealed class Playtest
         // The Game view writes the file asynchronously: done when its size is above 0 and has not changed for 0.3 s.
         long lastLength = -1;
         float changedAt = Time.realtimeSinceStartup;
-        bool saved = await Until(() =>
+        // This role's own work, not shared state: the peer's failure does not end it, the image is evidence of it.
+        bool saved = await Poll(() =>
         {
             if (!File.Exists(path)) return false;
             long length = new FileInfo(path).Length;
             if (length != lastLength) { lastLength = length; changedAt = Time.realtimeSinceStartup; return false; }
             return length > 0 && Time.realtimeSinceStartup - changedAt > 0.3f;
-        }, Math.Min(TimeoutSeconds, 10f));
+        }, Math.Min(TimeoutSeconds, 10f), null, endOnPeerFailure: false);
         if (!saved) { Note($"capture {name}: the Game view did not render a frame"); return null; }
         _frames.Add(Json(Path.GetFileName(path)));
         InputLevelNoteScreen();
@@ -539,9 +570,15 @@ public sealed class Playtest
         if (ignored > 0) Note($"ignored {ignored} console message(s) of the virtual player: {CloneAssetNoise}");
         if (_setupProblem != null && error == null) error = "setup_failed: " + _setupProblem;
         string baselineProblem = _startRunner != null ? BaselineProblem() : null;
-        string status = error != null ? "inconclusive"
+        // An exception after the peer's failure usually follows from the cut waits (a value that never came), so it does
+        // not turn the peer's failed check into "no verdict". A peer that threw is itself inconclusive.
+        bool followsPeer = error != null && _setupProblem == null && PeerSignaled("failed");
+        if (followsPeer) Note("this role's exception came after the peer's scenario had failed; it is not a separate verdict");
+        string status = followsPeer ? "failed"
+            : error != null ? "inconclusive"
             : _failed > 0 || console.Count > 0 ? "failed"
             : _checks.Count == 0 ? "inconclusive" : "passed";
+        if (_syncDirectory != null) try { SignalEnd(error != null || status == "failed"); } catch { }
         var sb = new StringBuilder();
         sb.Append("{");
         sb.Append($"\"status\":{Json(status)},\"role\":{Json(Role)},\"network_profile\":{Json(NetworkProfile)},");
@@ -652,7 +689,6 @@ public static class PlaytestEntry
         catch (Exception e)
         {
             error = e.GetType().Name + ": " + e.Message;
-            try { pt.Signal("failed." + role); } catch { }
         }
         return pt.Finish(error);
     }
