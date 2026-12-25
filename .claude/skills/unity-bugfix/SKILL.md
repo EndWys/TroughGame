@@ -51,8 +51,9 @@ reports.
    results with limits. The developer accepts the diff; a developer retest is needed
    only when the defect concerns feel or something the agent cannot observe, otherwise
    the developer accepts the agent evidence. A failed retest returns to step 1.
-   Standalone: then one scoped local commit (AGENTS.md Git); the same question asks
-   whether to publish, and with "yes" run [git-flow Publish](../git-flow/SKILL.md#publish). Embedded: return to the same
+   Standalone: after the accepted diff and verification and passing checks, one scoped
+   local commit; the same question asks whether to publish, and with "yes" run
+   [git-flow Publish](../git-flow/SKILL.md#publish). Embedded: return to the same
    feature subtask under its gates; commits belong to the feature. A developer
    instruction to fix and continue already authorizes that return.
 

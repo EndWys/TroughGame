@@ -3,7 +3,9 @@
 Audit of 2026-12-23 against [harness-audit-criteria.md](harness-audit-criteria.md).
 Applied on 2026-12-23: R1, R2, R5, S3, S4, S5 and S6 (see [CHANGELOG](CHANGELOG.md)); their line numbers are from before the
 change. S1 was applied on 2026-12-25; the comparison on tg-34 proved neither a gain nor a loss. S2 and S9 are postponed: in
-tg-34 the planner used 8% of the session's tokens and the pull request review 2%. The other candidates are proposals.
+tg-34 the planner used 8% of the session's tokens and the pull request review 2%. R4 (as one merged page), S7, S8 and S10
+were applied on 2026-12-25. R3 and R6 are not decided; for R3, the retrospectives of tg-31 and tg-34 led to tg-32 and tg-35,
+which speaks for keeping the stage.
 
 ## Evidence and limits
 
@@ -35,7 +37,7 @@ Ranked by expected benefit. Confidence is about the claim that nothing useful is
 | R1 | XL stops in Automatic: developer playtest after every milestone, acceptance of each milestone's first architecture | [coordinator](../../.claude/skills/unity-feature-development-v2/SKILL.md) lines 53-55 and 94, [verification](../../.claude/skills/unity-feature-verification-v2/SKILL.md) 55-56, [architecture](../../.claude/skills/unity-feature-architecture-v2/SKILL.md) 73-74, [README](README.md) 48-49 | A4, G2. It contradicts "no stops up to `manual_check`". The developer cancelled it on 2026-12-20 for tg-22; the rule text still holds it. | `checkpoints`, set by the developer when wanted | A wrong architecture is found later | high |
 | R2 | Cost ceremony: start and end usage, permission mode, `models` per milestone, the run card's hand-filled tables | coordinator 62-67, 177-180, 207-214; [run card template](../../.claude/skills/unity-feature-development-v2/templates/run-card.md) | B3. The tg-22 run card was filled at the end, but its usage percentages span limit resets and show no cost, developer turns include service messages, and playtest call counts are `unknown` outside MS-04 and MS-05. | `Run-Report.mjs` on request; it rebuilds the token tables from logs afterwards | Usage percent at start cannot be rebuilt | high |
 | R3 | Retrospective as a stage with its own skill | [retrospective](../../.claude/skills/unity-feature-retrospective-v2/SKILL.md), coordinator 35-36, 101 | B3. The process fixes tg-23 to tg-28 came during the run from developer remarks; the tg-22 retrospective has not run yet. S and most M features already reduce it to one line. | At most three proposals in the final report; `process-history.md` stays | Fewer planned process reviews | medium |
-| R4 | `project-map.md` and `project-overview.md` | [map](../project-map.md), [overview](../project-overview.md) | A1, A3. They restate the code structure, are linked only from `docs/README.md`, and the map lists neither `Match` nor `NetworkSession`. | Code, `ARCHITECTURE_RULES.md`; move the startup chain there if it is missing | A reader loses a short introduction | medium |
+| R4 | `project-map.md` and `project-overview.md` | `docs/project-map.md` (merged), [overview](../project-overview.md) | A1, A3. They restate the code structure, are linked only from `docs/README.md`, and the map lists neither `Match` nor `NetworkSession`. | Code, `ARCHITECTURE_RULES.md`; move the startup chain there if it is missing | A reader loses a short introduction | medium |
 | R5 | Advice to switch the session from Opus to Sonnet | coordinator 68-69, README 61-62 | F1. Written before 5.6. The developer chooses the session model with `/model`. The Opus limit in `CLAUDE.md` stays. | nothing | none found | high |
 | R6 | Old entries of the workflow changelog | [CHANGELOG](CHANGELOG.md), 31.6 KB | A1. Git history holds the changes. No stage loads the file, so the benefit is small. | Git log; keep the reasons for guards that still exist | Reasons for old rules are harder to find | medium |
 

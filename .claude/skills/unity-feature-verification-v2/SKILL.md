@@ -66,12 +66,12 @@ passing test counts only when it exercises the case's expected behavior), `agent
 ## Response Standard
 
 1. **Agent cases:** a table of `CASE-*` with a short name, expected result, status with
-   input level and evidence link. *(S)*
+   input level and evidence link.
 2. **Developer cases:** a table of `CASE-*`, what to judge and how to reach it; marked
-   for the final developer playtest. *(S)*
-3. **Not verified:** what no case covers, and why. *(S)*
+   for the final developer playtest.
+3. **Not verified:** what no case covers, and why.
 4. **Decision:** Manual: accept this milestone's verification, or name the case to
-   correct. *(S)*
+   correct.
 
 No request to re-check agent cases, no build summary. Ask for screenshots or logs only
 to clarify a failure.

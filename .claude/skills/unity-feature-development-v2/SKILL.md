@@ -212,7 +212,10 @@ and when needed `state-closed.yaml`, `decisions.md`, `process-history.md` and
 
 ## Commits and Completion
 
-Commit per the AGENTS Git rules and record each commit in state. Record a milestone's
+One scoped local commit per subtask, staging only its paths and related records; record it
+in state. Manual: after the developer accepts the diff and the light checks pass.
+Automatic: after the light checks pass. Fixes from the milestone's review and playtest,
+and each rework round, are committed separately under the same rule. Record a milestone's
 `base_commit` before its first subtask; it is the review comparison base. At completion make one
 final local commit of `.ai/features/<feature>/` only; it needs no separate request.
 

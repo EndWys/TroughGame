@@ -55,11 +55,10 @@ branch, commit and path.
 
 ## Response Standard
 
-1. Goal: the expected game outcome in one or two sentences. *(S)*
-2. Requirements: each `RQ-*`, its behavior or constraint and source. *(S)*
-3. Acceptance criteria: each `AC-*`, the observable condition and related `RQ-*`. *(S)*
-4. Scope boundaries, dependencies and blocking questions, if any. *(S)*
-5. The acceptance decision requested. *(S)*
+1. Goal: the expected game outcome in one or two sentences.
+2. Requirements: each `RQ-*`, its behavior or constraint and source.
+3. Acceptance criteria: each `AC-*`, the observable condition and related `RQ-*`.
+4. Scope boundaries and dependencies, if any.
 
 No implementation inventories, architecture options, invented estimates or raw
 source dumps.

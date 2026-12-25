@@ -47,14 +47,15 @@ document: `.ai/features/<feature>/feature-plan.md` from the
 
 ## Response Standard
 
-1. Research summary: existing mechanisms that affect the plan, reuse or new work and
-   why.
-2. Each subtask before the table: purpose, concept of how it works, expected assets,
-   key existing or proposed entities and their responsibilities. *(S: one short paragraph)*
-3. One plan table: milestone, `FEAT-ID`, observable outcome, covered `RQ/AC`, scope, dependencies
-   with reason, how to check; explicit order. *(S)*
-4. Blocking questions or material risks, if any. *(S)*
-5. The acceptance decision requested. *(S)*
+1. The concept of the subtasks in one short paragraph.
+2. One plan table: milestone, `FEAT-ID`, observable outcome, covered `RQ/AC`, scope, dependencies
+   with reason, how to check; explicit order.
+
+Full answer adds, before the table:
+
+- research summary: existing mechanisms that affect the plan, reuse or new work and why;
+- each subtask: purpose, how it works, expected assets, key existing or proposed entities
+  and their responsibilities.
 
 No detailed architecture or artificial alternative plans.
 

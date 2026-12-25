@@ -58,28 +58,24 @@ replace the developer's playtest.
 
 ## Response Standard
 
-Describe the actual implementation, not the design proposal (Automatic: only the *(S)*
-items, see Common Stage Rules, Response):
+Describe the actual implementation, not the design proposal:
 
-1. **Implementation brief:** the subtask, the new or changed functionality and how it
-   works, in a short paragraph; no check statuses. *(S)*
-2. **Important details:** each main mechanism, what triggers it, how it processes
-   state and what it produces. *(S: two or three bullets)*
-3. **Call chains:** each key runtime flow as an ordered list of
-   `Object/Class.Method()` — its role, using real methods; mark callbacks and events.
-4. **Objects and scripts:** a table of entity, file link, state (`new`, `changed`,
-   `reused`, `removed`), role or change, usage; scripts and Unity objects in separate
-   tables. *(S)*
-5. **Unity integration:** for each new or changed prefab or scene, a compact tree of
-   relevant GameObjects and components, new items marked, important assignments as
-   owner.component.field → target; then tables of created and changed assets (name,
-   type, purpose, where used).
-6. **Key implemented code:** the fragments that show the core behavior, each with a
-   title, file link with line, a focused code block and a plain explanation.
-7. **Blocking or remaining issues:** only unresolved errors, incomplete integration,
-   unavailable mandatory checks or open design decisions, with impact and action. *(S)*
+1. **Implementation:** the new or changed functionality and how it works: each main
+   mechanism, what triggers it and what it produces.
+2. **Objects and scripts:** a table of entity, file link, state (`new`, `changed`,
+   `reused`, `removed`), role or change; scripts and Unity objects apart.
+3. **Remaining issues:** only unresolved errors, incomplete integration, unavailable
+   mandatory checks or open design decisions, with impact and action.
 
-Use the same entity names across sections; no pasted classes or diffs.
+Full answer adds:
+
+- **Call chains:** each key runtime flow as an ordered list of
+  `Object/Class.Method()` — its role, using real methods; mark callbacks and events.
+- **Unity integration:** for each new or changed prefab or scene, a compact tree of
+  relevant GameObjects and components, new items marked, important assignments as
+  owner.component.field → target; created and changed assets with purpose and use.
+- **Key implemented code:** the fragments that show the core behavior, each with a file
+  link and a plain explanation; no pasted classes or diffs.
 
 ## Completion
 
