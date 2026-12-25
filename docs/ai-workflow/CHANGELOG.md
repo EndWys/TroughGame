@@ -4,10 +4,11 @@
 
 - The verification skill keeps case owners, input levels, network profiles, repeats and the run budget. How to write
   scenarios and how the driver handles batches, baselines, stalls and leftover Play Mode moved to
-  `Tools/AI/Playtest/README.md`; the playtester reads its later sections only when a result points to them.
+  `references/playtest-driver.md` of the same skill; the playtester reads its later sections only when a result points to them.
 - `Invoke-Playtest.ps1` returns `next_step` with every result that is not a pass: repeat once, fix the setup, one
   recovery after a stall, or report.
-- The rules themselves did not change.
+- One rule changed: a case that ends `inconclusive` because of a mistake in its own scenario gets the one repeat a failed
+  case has. The other rules are meant to be the same.
 - Reason: audit candidate S1. The skill described what the driver does itself, and in milestone MS-04 of tg-22 the
   playtester made 29 calls, 13 of them re-runs. To be compared on the next M or L feature.
 

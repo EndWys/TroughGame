@@ -155,7 +155,7 @@ exit $exitCode
     $driverErrors = $null
     $driver = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Playtest/Invoke-Playtest.ps1'), [ref]$null, [ref]$driverErrors)
     Assert-True ($driverErrors.Count -eq 0) "Invoke-Playtest.ps1 does not parse: $($driverErrors -join '; ')"
-    foreach ($name in @('Get-ProjectSnapshot', 'Get-ProjectCheck', 'Get-ProjectChangeText', 'Get-NextStep')) {
+    foreach ($name in @('Get-ProjectSnapshot', 'Get-ProjectCheck', 'Get-ProjectChangeText', 'Get-Prop', 'Get-NextStep')) {
         $definition = $driver.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
         Assert-True ($null -ne $definition) "Function not found in Invoke-Playtest.ps1: $name"
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -165,10 +165,18 @@ exit $exitCode
     foreach ($status in @('failed', 'inconclusive', 'stalled', 'not_completed', 'editor_unavailable', 'project_changed')) {
         Assert-True ([bool](Get-NextStep -Status $status -Scenario $null)) "No next step for status $status"
     }
-    $setupCases = @([pscustomobject]@{ cases = @([pscustomobject]@{ status = 'setup_failed' }) }, [pscustomobject]@{ host = [pscustomobject]@{ setup_failed = $true } })
-    foreach ($case in $setupCases) { Assert-True ((Get-NextStep -Status 'inconclusive' -Scenario $case) -match '^setup_failed') 'setup_failed is not named in the next step.' }
-    $cleanCase = [pscustomobject]@{ host = [pscustomobject]@{ setup_failed = $false } }
-    Assert-True ((Get-NextStep -Status 'inconclusive' -Scenario $cleanCase) -notmatch '^setup_failed') 'A clean start is reported as setup_failed.'
+    $setupRole = [pscustomobject]@{ host = [pscustomobject]@{ setup_failed = $true }; client = $null }
+    Assert-True ((Get-NextStep -Status 'inconclusive' -Scenario $setupRole) -match 'starting state was dirty') 'setup_failed of a single run is not named in the next step.'
+    $cleanRole = [pscustomobject]@{ host = [pscustomobject]@{ setup_failed = $false } }
+    Assert-True ((Get-NextStep -Status 'inconclusive' -Scenario $cleanRole) -notmatch 'starting state was dirty') 'A clean start is reported as setup_failed.'
+    $standard = [pscustomobject]@{ profiles = @([pscustomobject]@{ profile = 'ideal'; status = 'setup_failed' }, [pscustomobject]@{ profile = 'poor'; status = 'passed' }) }
+    $step = Get-NextStep -Status 'inconclusive' -Scenario $standard
+    Assert-True ($step -match '^setup_failed \(ideal\)' -and $step -notmatch 'poor') "Wrong next step for a standard run: $step"
+    # A batch with several outcomes names each of them with its cases, and nothing for the passed one.
+    $mixed = [pscustomobject]@{ cases = @('failed', 'setup_failed', 'not_run', 'inconclusive', 'not_completed', 'passed', 'setup_retry' | ForEach-Object { [pscustomobject]@{ scenario = "CASE-$_"; profile = 'ideal'; status = $_ } }) }
+    $step = Get-NextStep -Status 'failed' -Scenario $mixed
+    foreach ($status in @('failed', 'setup_failed', 'not_run', 'inconclusive', 'not_completed')) { Assert-True ($step.Contains("$status (CASE-$status@ideal): ")) "The next step of a mixed batch misses ${status}: $step" }
+    Assert-True ($step -notmatch 'CASE-passed|CASE-setup_retry') "The next step names a case with nothing to do: $step"
     $projectRoot = Join-Path $testRoot 'snapshot project'
     New-Item -ItemType Directory -Path (Join-Path $projectRoot 'Assets') -Force | Out-Null
     $settingsFile = Join-Path $projectRoot 'Assets/Panel Settings.asset'

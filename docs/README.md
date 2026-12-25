@@ -15,7 +15,6 @@ owning document when a rule changes; other documents reference that owner.
 | Validator commands, diagnostic codes, fixtures, analysis limits | [Tools/Architecture/README.md](../Tools/Architecture/README.md) |
 | Agent instructions/mandatory checks, workflow modes | [AGENTS.md](../AGENTS.md) |
 | New-feature stages/gates/state, modes, roles | [unity-feature-development-v2](../.claude/skills/unity-feature-development-v2/SKILL.md) |
-| Agent playtest driver: scenarios, network batches, stalls | [Tools/AI/Playtest/README.md](../Tools/AI/Playtest/README.md) |
 | Claude Code specifics, subagents, hooks, permissions | [CLAUDE.md](../CLAUDE.md), [ai-workflow/README.md](ai-workflow/README.md) |
 | Bug diagnosis/accepted fixes/feature interruptions | [unity-bugfix](../.claude/skills/unity-bugfix/SKILL.md) |
 | Workflow discovery/integration | [project-overview.md](project-overview.md), [project-map.md](project-map.md) |

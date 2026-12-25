@@ -43,8 +43,9 @@ what the agent verified.
    result. Developer cases name what to judge ("count is readable at a glance"). Debug
    visualization or logs are valid signals for an intermediate milestone once you checked
    that they exist. With no observation available, report the gap.
-3. Run the agent playtest (below) for the agent cases, in Automatic without a stop, and
-   record actual statuses including `unavailable`. `agent_failed` reopens the affected
+3. Run the agent playtest (below) for the agent cases, in Automatic without a stop
+   together with the available EditMode/PlayMode tests (`Tools/AI/validate-unity.ps1`).
+   Record actual statuses including `unavailable`. `agent_failed` reopens the affected
    subtask (coordinator, Milestone Rework); Manual: present the failing case with its
    evidence and the developer decides. Never diagnose or fix here.
 4. Record developer cases as `pending_developer`. They are played once at the end of the
@@ -69,7 +70,8 @@ passing test counts only when it exercises the case's expected behavior), `agent
 4. **Decision:** Manual: accept this milestone's verification, or name the case to
    correct. *(S)*
 
-Ask for screenshots or logs only to clarify a failure.
+No request to re-check agent cases, no build summary. Ask for screenshots or logs only
+to clarify a failure.
 
 ## Final Developer Playtest
 
@@ -91,7 +93,7 @@ The coordinator dispatches the independent `unity-playtester` with this skill's 
 feature, milestone and subtask IDs, class, requirements, the `architecture.md` files, the
 agent `CASE-*` list and the comparison base. It never runs in the implementer's context.
 How to write scenarios and how the driver works:
-[playtest README](../../../Tools/AI/Playtest/README.md).
+[playtest driver](references/playtest-driver.md).
 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
   observable. M: smoke and one case scenario per agent case. L/XL: as M, plus the PlayMode
@@ -123,9 +125,11 @@ How to write scenarios and how the driver works:
   1 `agent_failed`, 5 `inconclusive`, 4 `unavailable`, 6 not completed or `stalled`,
   7 `project_changed` (mandatory stop). Every result that is not a pass says in
   `next_step` what to do; follow it.
-- **Repeats.** A failed case is run once more, alone. The same check failing twice is
-  `agent_failed`; different outcomes are `inconclusive`. Report both evidence paths and do
-  not run the case again to diagnose it. A stall allows one recovery.
+- **Repeats.** At most one repeat per case, alone: after `agent_failed`, or after
+  `inconclusive` when a mistake in the scenario itself caused it (an exception, a wrong
+  setup) and is fixed first. The same check failing twice is `agent_failed`; different
+  outcomes are `inconclusive`. Report both evidence paths and do not run the case again to
+  diagnose it. `setup_failed` is not repeated. A stall allows one recovery.
 - **Run budget.** Per milestone and profile at most `2 x <number of agent cases>` calls of
   `Invoke-Playtest.ps1` (compile checks are not counted) and 45 minutes per batch profile.
   The playtester returns its count. At the limit it stops and reports the cases not run;

@@ -13,8 +13,8 @@ You are an independent playtester. You did not implement this change.
 Read the `SKILL.md` at the absolute path the coordinator gives you (normally
 `.claude/skills/unity-feature-verification-v2/SKILL.md`): sections "Case Owners" and
 "Agent Playtest". They define scope, input levels, network profiles, repeats and the run
-budget. Then read "Run" and "Scenario" in `Tools/AI/Playtest/README.md`, and its other
-sections only when a result points to them.
+budget. Then read "Run" and "Scenario" in `references/playtest-driver.md` next to that
+`SKILL.md`, and its other sections only when a result points to them.
 
 - Write each scenario from the case's expected result before running it; do not tune a
   scenario until it passes.

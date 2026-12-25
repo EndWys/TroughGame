@@ -1,8 +1,8 @@
-# Agent Playtest Driver
+# Playtest Driver
 
 What to verify, when to repeat a run and which statuses to record is defined by the
-[verification skill](../../../.claude/skills/unity-feature-verification-v2/SKILL.md#agent-playtest).
-This page explains how to write a scenario and how `Invoke-Playtest.ps1` behaves. Read
+[verification skill](../SKILL.md#agent-playtest).
+This page explains how to write a scenario and how `Tools/AI/Playtest/Invoke-Playtest.ps1` behaves. Read
 "Run" and "Scenario" before writing one; the other sections when a result points to them.
 
 ## Run
@@ -16,6 +16,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-P
 | Compile check of all scenarios, no Play Mode | `-CompileOnly -Scenario <a.cs>,<b.cs>` |
 | Network case or batch | `-Network -NetworkProfile <ideal\|standard> -Scenario "<a.cs>,<b.cs>" -Label <feature>/<MS-ID>` |
 | Another gameplay scene | `-Scene <scene name>` |
+| Close an open network session | `-Network -Session Close -Scenario <file>` |
 
 - The Editor must be in Edit Mode with the first build scene (`Scene_Preloader`) open. The
   playtester reports a wrong scene; the coordinator opens the right one if the open scene
@@ -29,7 +30,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Tools/AI/Playtest/Invoke-P
 
 One file per case at `.ai/features/<feature>/playtest/<CASE-ID>.cs` (bugfix:
 `.ai/bugs/<bug-id>/playtest/<CASE-ID>.cs`) with `PlaytestScenario.Run(Playtest pt)`. The
-API is in [PlaytestHarness.cs](PlaytestHarness.cs); examples are in [Scenarios](Scenarios).
+API is in [PlaytestHarness.cs](../../../../Tools/AI/Playtest/PlaytestHarness.cs); examples are in
+[Scenarios](../../../../Tools/AI/Playtest/Scenarios).
 
 - Solo start: `pt.WaitForScene()`, then `pt.StartSinglePlayer()`.
 - Extra data (a new kind, config entry, object): `ScriptableObject.CreateInstance`,
@@ -41,7 +43,7 @@ API is in [PlaytestHarness.cs](PlaytestHarness.cs); examples are in [Scenarios](
   virtual player may render no Game view: the capture fails with a note; check the fact in
   the host.
 
-Network scenario (pattern: [network testing](../../../.claude/skills/unity-networking/references/network-testing.md)):
+Network scenario (pattern: [network testing](../../unity-networking/references/network-testing.md)):
 
 - The same file runs in the host (main Editor) and the client (MPPM virtual player); branch
   on `pt.IsHost`/`pt.IsClient` and start with `pt.StartNetwork()`.
@@ -52,6 +54,13 @@ Network scenario (pattern: [network testing](../../../.claude/skills/unity-netwo
   failed first.
 - Never restart a Fusion session inside a scenario, and do not depend on what an earlier
   case left behind.
+
+**Baseline.** A feature that can leave shared state dirty (a dead player, damaged health,
+leftover enemies) adds `_baseline.cs` next to its scenarios: `public static class
+PlaytestBaseline { public static string Problem(Playtest pt) }` returns `null` for the
+starting state, else a short reason. The driver compiles it into every scenario of that
+folder; the check runs at the end of `pt.StartNetwork()`. Without the file only the session
+is checked.
 
 ## Network Batch
 
@@ -64,27 +73,22 @@ Network scenario (pattern: [network testing](../../../.claude/skills/unity-netwo
   and the batch is `inconclusive`.
 - `good`, `typical` and `lag<ms>[jit<ms>][loss<percent>]` are for diagnosing a failure.
 
-**Baseline.** A feature that can leave shared state dirty (a dead player, damaged health,
-leftover enemies) adds `_baseline.cs` next to its scenarios: `public static class
-PlaytestBaseline { public static string Problem(Playtest pt) }` returns `null` for the
-starting state, else a short reason. The driver compiles it into every scenario of that
-folder; the check runs at the end of `pt.StartNetwork()`. Without the file only the session
-is checked.
-
 **`setup_failed`.** The baseline was dirty at the start of a case; this is not a verdict
 about the product. In a reused session the driver restarts it and runs the case once more
 (`setup_retry`). In a session that was just opened it stops the batch.
+A single case is not repeated by the driver.
 
 ## Stalls and Leftover Play Mode
 
 - Every Unity CLI call is killed after its own timeout plus 120 s (600 s without one), and
-  one invocation stops after `-MaxRunMinutes` (15). The driver then writes `diagnosis.txt`
+  one invocation stops after `-MaxRunMinutes` (15; in a batch each step is one invocation). The driver then writes `diagnosis.txt`
   (Editor and virtual player state, signals, last commands, suggested action), stops Play
   Mode and returns `stalled` with the diagnosis in `message`. A stalled case stops its batch;
   the cases it kept from starting are `not_run`.
 - `.ai/evidence/playtest/.active-run.json` records the process that owns Play Mode. When a
-  new run finds Play Mode left by a process that is gone, the driver stops it and goes on.
-  Play Mode with a live owner or without a record belongs to the developer: exit 6.
+  new run finds Play Mode left by a process that is gone, and the record is younger than
+  3 hours, the driver stops it and goes on. Play Mode with a live owner, an older record or
+  no record belongs to the developer: exit 6.
 
 ## Project Check
 
