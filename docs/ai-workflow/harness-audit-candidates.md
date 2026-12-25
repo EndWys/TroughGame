@@ -2,7 +2,8 @@
 
 Audit of 2026-12-23 against [harness-audit-criteria.md](harness-audit-criteria.md).
 Applied on 2026-12-23: R1, R2, R5, S3, S4, S5 and S6 (see [CHANGELOG](CHANGELOG.md)); their line numbers are from before the
-change. S1 was applied on 2026-12-25 and still has to be compared on a real feature. The other candidates are proposals.
+change. S1 was applied on 2026-12-25; the comparison on tg-34 proved neither a gain nor a loss. S2 and S9 are postponed: in
+tg-34 the planner used 8% of the session's tokens and the pull request review 2%. The other candidates are proposals.
 
 ## Evidence and limits
 
@@ -59,7 +60,7 @@ Ranked by expected benefit. Confidence is about the claim that nothing useful is
 | --- | --- |
 | `unity-planner`, Opus with `high` | Is `medium` enough on Opus 5.6? |
 | `unity-code-reviewer`, `high` for L/XL | Does `medium` on Sonnet 5.6 find the same `P2`? |
-| `unity-playtester` on Haiku | Is Sonnet 5.6 cheaper per finished case, given 13 re-runs of 29 calls? |
+| `unity-playtester` on Sonnet, since 2026-12-25 | Is it cheaper per finished case than Haiku was (tg-22: 13 re-runs of 29 calls, tg-34: 9 of 16)? |
 | `stage-gate` hook | It has no recorded denial, but an approved request is not visible in the logs. Does it ever act in a Manual run? |
 
 ## Keep

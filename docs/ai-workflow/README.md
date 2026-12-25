@@ -101,6 +101,7 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   with `-Network` as host and virtual client. It proves that the project files did not change and names the next step
   for every result that is not a pass. Run by `unity-playtester` at verification. Scenarios, batches and stalls:
   [playtest driver](../../.claude/skills/unity-feature-verification-v2/references/playtest-driver.md).
+  `Scenarios/Setup-TechnicalPrototype.cs` checks the helpers of `PlaytestHarness.cs`.
 - `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
   hook and state tests, workflow state files, workflow tool checks, architecture rules
   (Strict) and `git diff --check` of the PR. Unity compilation and tests need the Editor and

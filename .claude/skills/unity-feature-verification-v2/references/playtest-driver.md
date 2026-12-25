@@ -34,6 +34,21 @@ API is in [PlaytestHarness.cs](../../../../Tools/AI/Playtest/PlaytestHarness.cs)
 [Scenarios](../../../../Tools/AI/Playtest/Scenarios).
 
 - Solo start: `pt.WaitForScene()`, then `pt.StartSinglePlayer()`.
+- Prepare before measuring, with the helpers of `Playtest` (example:
+  [Setup-TechnicalPrototype.cs](../../../../Tools/AI/Playtest/Scenarios/Setup-TechnicalPrototype.cs)):
+
+  | Need | Helper |
+  | --- | --- |
+  | Own character, input component, current reader | `pt.LocalPlayer`, `Playtest.InputComponent`, `Playtest.InputReader` |
+  | A place without obstacles, with free paths | `Playtest.FindFreeGround(player, near, distance, directions)`, `Playtest.IsFree(...)` |
+  | Put a character there (host or solo) | `await pt.PlacePlayer(player, place)` |
+  | Character and camera at rest | `await pt.WaitSettled()`, `await pt.WaitStill(() => value, name)` |
+  | Sticks | `pt.Pad.Stick(raw)`, `pt.Pad.RightStick(raw)`; `VirtualPad.AfterDeadZone(wanted)` gives the raw value the game reads as `wanted`. The real mouse and keyboard are off while the pad is used |
+  | Own reader (I2), put back at the end | `pt.ReplaceInputReader(reader)` |
+  | Any other condition of the setup | `Playtest.Require(ok, problem)` |
+
+  A setup problem throws, so the case ends `inconclusive` with the reason in `error` and never
+  `failed`. Take a tolerance from the requirement or the configured value, not from a guess.
 - Extra data (a new kind, config entry, object): `ScriptableObject.CreateInstance`,
   `Object.Instantiate` or the feature's API at runtime. A change to a loaded asset persists
   in the Editor and can be saved.

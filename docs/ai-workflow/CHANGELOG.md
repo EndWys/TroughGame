@@ -1,5 +1,21 @@
 # Workflow Version History
 
+## Playtest: Tests First, Setup Helpers, Sonnet — 2026-12-25
+
+- An agent case whose expected behavior a PlayMode test already exercises is closed by that test. Scenarios are written
+  for the smoke run, network cases and what no test covers.
+- `PlaytestHarness.cs` has setup helpers: a free place, putting a character there, waiting until character and camera
+  rest, the right stick, the stick value after both dead zones, the input component and its reader. A setup problem ends
+  the case `inconclusive`, not `failed`. `Scenarios/Setup-TechnicalPrototype.cs` checks them.
+- The real mouse and keyboard are off while a scenario uses the virtual pad: a nudged mouse took the camera over.
+- A case may be repeated a second time when evidence proves another mistake in the scenario's setup or measurement. The
+  run budget is unchanged, but counts scenarios instead of agent cases.
+- `unity-playtester` returns one report after its last run, and runs on Sonnet instead of Haiku.
+- Reason: in tg-34 all nine scenarios failed on their first run because of their own mistakes, 8 of 11 agent cases ended
+  without a full verdict, and an interim report took the place of the final one. To be compared on the next M or L
+  feature: scenarios that pass at once, cases without a verdict, playtester tokens. The model changed together with the
+  rules, so their effects cannot be told apart.
+
 ## Shorter Verification Skill — 2026-12-25
 
 - The verification skill keeps case owners, input levels, network profiles, repeats and the run budget. How to write
