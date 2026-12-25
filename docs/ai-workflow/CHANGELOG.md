@@ -7,6 +7,7 @@
 - `PlaytestHarness.cs` has setup helpers: a free place, putting a character there, waiting until character and camera
   rest, the right stick, the stick value after both dead zones, the input component and its reader. A setup problem ends
   the case `inconclusive`, not `failed`. `Scenarios/Setup-TechnicalPrototype.cs` checks them.
+- The real mouse and keyboard are off while a scenario uses the virtual pad: a nudged mouse took the camera over.
 - A case may be repeated a second time when evidence proves another mistake in the scenario's setup or measurement. The
   run budget is unchanged, but counts scenarios instead of agent cases.
 - `unity-playtester` returns one report after its last run, and runs on Sonnet instead of Haiku.

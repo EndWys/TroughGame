@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using ProjectCore.GameCore;
 using ProjectCore.TechnicalPrototype;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 public static class PlaytestScenario
 {
@@ -18,9 +20,14 @@ public static class PlaytestScenario
         await pt.Until(() => UnityEngine.Object.FindFirstObjectByType<PlayerNetworkEntityComponent>() != null, pt.TimeoutSeconds);
         var player = pt.LocalPlayer;
 
+        var reader = new WalkReader();
         if (pt.Role != "solo")
         {
             await PlaceBoth(pt, player);
+            // The pad is first used after the reader was replaced: the run must not be reported as I1.
+            pt.ReplaceInputReader(reader);
+            pt.Pad.Neutral();
+            pt.Check("level.stays_reader", pt.InputLevel == "I2-reader", pt.InputLevel);
             return;
         }
 
@@ -46,6 +53,17 @@ public static class PlaytestScenario
             pt.Check("stick.read", Vector2.Distance(read, wanted) < 0.01f, $"wanted={Playtest.F(wanted)} read={Playtest.F(read)}");
         }
 
+        // The developer's mouse must not take over from the pad.
+        if (Mouse.current != null)
+        {
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = new Vector2(40f, 40f) });
+            await pt.Seconds(0.2f);
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = new Vector2(400f, 300f) });
+            await pt.Seconds(0.2f);
+        }
+        pt.Check("pad.keeps_control", Playtest.InputReader.ActiveDevice == LocalInputDeviceKind.Gamepad,
+            $"active={Playtest.InputReader.ActiveDevice} mouse={(Mouse.current == null ? "none" : "moved")}");
+
         // The camera shift follows the right stick, so its rest position differs from the one without the stick.
         await pt.WaitSettled();
         Vector3 shifted = Camera.main.transform.position;
@@ -55,7 +73,7 @@ public static class PlaytestScenario
         await pt.WaitSettled();
         pt.Check("camera.moved_back", Vector3.Distance(Camera.main.transform.position, shifted) > 0.1f, Playtest.F(Camera.main.transform.position));
 
-        var reader = new WalkReader { Move = Vector2.right };
+        reader.Move = Vector2.right;
         pt.ReplaceInputReader(reader);
         float startX = player.transform.position.x;
         await pt.Seconds(0.4f);

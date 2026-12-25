@@ -98,9 +98,10 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
 - `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
 - `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
 - `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected Editor, solo or
-  with `-Network` as host and virtual client. `Scenarios/Setup-TechnicalPrototype.cs` checks the helpers of `PlaytestHarness.cs`. It proves that the project files did not change and names the next step
+  with `-Network` as host and virtual client. It proves that the project files did not change and names the next step
   for every result that is not a pass. Run by `unity-playtester` at verification. Scenarios, batches and stalls:
   [playtest driver](../../.claude/skills/unity-feature-verification-v2/references/playtest-driver.md).
+  `Scenarios/Setup-TechnicalPrototype.cs` checks the helpers of `PlaytestHarness.cs`.
 - `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
   hook and state tests, workflow state files, workflow tool checks, architecture rules
   (Strict) and `git diff --check` of the PR. Unity compilation and tests need the Editor and

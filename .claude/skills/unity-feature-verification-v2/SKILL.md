@@ -100,13 +100,14 @@ How to write scenarios and how the driver works:
 [playtest driver](references/playtest-driver.md).
 
 - **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
-  observable. M: smoke, one case scenario per agent case that no test covers, and the
-  PlayMode tests that cover the others. L/XL: as M, plus the PlayMode regression tests for
-  key `AC-*` that the architectures planned. PlayMode tests run only as
-  `Tools/AI/validate-unity.ps1 -Mode PlayMode [-Filter <name>]`. Before and after those
-  tests record `git status --porcelain --ignored -- Assets ProjectSettings Packages`; a
-  difference stops verification as `project_changed` and the report names the files. A
-  tracked file with an empty `git diff --ignore-cr-at-eol` is not a change.
+  observable and no test covers it; PlayMode tests that cover a case run too. M: smoke, one
+  case scenario per agent case that no test covers, and the PlayMode tests that cover the
+  others. L/XL: as M, plus the PlayMode regression tests for key `AC-*` that the
+  architectures planned. PlayMode tests run only as `Tools/AI/validate-unity.ps1 -Mode
+  PlayMode [-Filter <name>]`. Before and after those tests record `git status --porcelain
+  --ignored -- Assets ProjectSettings Packages`; a difference stops verification as
+  `project_changed` and the report names the files. A tracked file with an empty `git diff
+  --ignore-cr-at-eol` is not a change.
 - **Tests before scenarios.** A covered case gets no scenario: its test passing on the
   reviewed code is `agent_passed`, with the test name, its result and the input level as
   evidence. A failed or missing test closes nothing. A solo test with a replaced reader (I2)
@@ -134,16 +135,15 @@ How to write scenarios and how the driver works:
   1 `agent_failed`, 5 `inconclusive`, 4 `unavailable`, 6 not completed or `stalled`,
   7 `project_changed` (mandatory stop). Every result that is not a pass says in
   `next_step` what to do; follow it.
-- **Repeats.** At most one repeat per case, alone: after `agent_failed`, or after
-  `inconclusive` when a mistake in the scenario itself caused it (an exception, a wrong
-  setup) and is fixed first. A second repeat only when the evidence of the first one (error,
-  trace, screenshot) proves another mistake in the setup or the measurement; fix it, leave
-  the case's expected result as it is and name the mistake in the report. Without that proof
-  the same check failing twice is `agent_failed` and different outcomes are `inconclusive`.
+- **Repeats.** One repeat per case, alone: after `agent_failed`, or after `inconclusive`
+  when a mistake in the scenario itself caused it (an exception, a wrong setup) and is fixed
+  first. A second and last repeat only when the evidence of the first one (error, trace,
+  screenshot) proves another mistake in the setup or the measurement; fix it, leave the
+  case's expected result as it is and name the mistake in the report. Without that proof the
+  same check failing twice is `agent_failed` and different outcomes are `inconclusive`.
   Report every evidence path and do not run the case again to diagnose it. `setup_failed` is
   not repeated. A stall allows one recovery.
 - **Run budget.** Per milestone and profile at most `2 x <number of scenarios>` calls of
   `Invoke-Playtest.ps1`, the smoke scenario and all repeats included, compile checks not,
-  and 45 minutes per batch profile.
-  The playtester returns its count. At the limit it stops and reports the cases not run;
-  the coordinator or the developer decides the next step.
+  and 45 minutes per batch profile. The playtester returns its count. At the limit it stops
+  and reports the cases not run; the coordinator or the developer decides the next step.

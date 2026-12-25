@@ -378,7 +378,12 @@ public sealed class Playtest
     {
         get
         {
-            if (_pad == null) { _pad = new VirtualPad(); InputLevel = "I1-gamepad"; }
+            if (_pad == null)
+            {
+                _pad = new VirtualPad();
+                // With a replaced reader the game does not read the pad: the level stays I2.
+                if (_restoreInput == null) InputLevel = "I1-gamepad";
+            }
             return _pad;
         }
     }
@@ -767,7 +772,24 @@ public sealed class VirtualPad : IDisposable
     private readonly Gamepad _device;
     private GamepadState _state;
 
-    public VirtualPad() { _device = InputSystem.AddDevice<Gamepad>("AgentPlaytestPad"); }
+    private readonly List<InputDevice> _muted;
+
+    /// While the pad exists the real mouse and keyboard are off: a nudged mouse would take the aim and the camera over.
+    public VirtualPad()
+    {
+        _device = InputSystem.AddDevice<Gamepad>("AgentPlaytestPad");
+        _muted = InputSystem.devices.Where(d => (d is Mouse || d is Keyboard) && d.enabled).ToList();
+        foreach (var device in _muted) InputSystem.DisableDevice(device);
+        // Also when Play Mode ends without Finish (a stalled run).
+        Application.quitting += RestoreDevices;
+    }
+
+    private void RestoreDevices()
+    {
+        Application.quitting -= RestoreDevices;
+        foreach (var device in _muted) if (device.added) InputSystem.EnableDevice(device);
+        _muted.Clear();
+    }
 
     /// Raw left stick. The game reads less than a partial deflection, see AfterDeadZone.
     public void Stick(Vector2 value) { _state.leftStick = value; Push(); }
@@ -800,7 +822,11 @@ public sealed class VirtualPad : IDisposable
 
     private void Push() => InputSystem.QueueStateEvent(_device, _state);
 
-    public void Dispose() { if (_device != null && _device.added) InputSystem.RemoveDevice(_device); }
+    public void Dispose()
+    {
+        RestoreDevices();
+        if (_device != null && _device.added) InputSystem.RemoveDevice(_device);
+    }
 }
 
 /// A mistake or a missing condition in the scenario's own setup.

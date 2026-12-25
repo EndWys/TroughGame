@@ -43,7 +43,7 @@ API is in [PlaytestHarness.cs](../../../../Tools/AI/Playtest/PlaytestHarness.cs)
   | A place without obstacles, with free paths | `Playtest.FindFreeGround(player, near, distance, directions)`, `Playtest.IsFree(...)` |
   | Put a character there (host or solo) | `await pt.PlacePlayer(player, place)` |
   | Character and camera at rest | `await pt.WaitSettled()`, `await pt.WaitStill(() => value, name)` |
-  | Sticks | `pt.Pad.Stick(raw)`, `pt.Pad.RightStick(raw)`; `VirtualPad.AfterDeadZone(wanted)` gives the raw value the game reads as `wanted` |
+  | Sticks | `pt.Pad.Stick(raw)`, `pt.Pad.RightStick(raw)`; `VirtualPad.AfterDeadZone(wanted)` gives the raw value the game reads as `wanted`. The real mouse and keyboard are off while the pad is used |
   | Own reader (I2), put back at the end | `pt.ReplaceInputReader(reader)` |
   | Any other condition of the setup | `Playtest.Require(ok, problem)` |
 
