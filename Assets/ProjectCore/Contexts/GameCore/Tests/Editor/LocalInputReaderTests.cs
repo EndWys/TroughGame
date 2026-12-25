@@ -45,6 +45,17 @@ namespace ProjectCore.GameCore
         }
 
         [Test]
+        public void DisposeAfterAFailedInitializeDoesNotThrow()
+        {
+            // Both actions get the path "Menu/Main/Open".
+            _inputActions.AddActionMap("Menu").AddAction("Main/Open");
+            _inputActions.AddActionMap("Menu/Main").AddAction("Open");
+            Assert.Throws<InvalidOperationException>(() => _provider.Initialize(_inputActions));
+
+            Assert.DoesNotThrow(() => _provider.Dispose());
+        }
+
+        [Test]
         public void ReadValueRejectsUnknownAction()
         {
             _provider.Initialize(_inputActions);

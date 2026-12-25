@@ -1,11 +1,9 @@
-using System;
 using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using ProjectCore.GameCore;
 using UnityEngine;
 using UnityEngine.TestTools;
-using Object = UnityEngine.Object;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -100,11 +98,17 @@ namespace ProjectCore.TechnicalPrototype
             var match = Object.FindFirstObjectByType<MatchComponent>();
             PlayerNetworkEntityComponent player = FindPlayer();
             NetworkEntityIdData oldId = player.EntityId;
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.LookDevice = LocalInputDeviceKind.Gamepad;
+            LocalCameraComponent camera = FindCamera();
+            yield return new WaitForSeconds(SettleSeconds);
+            Vector2 atSpawn = camera.transform.position;
+            yield return AimRightAndPlace(player, input);
+            Assert.That(Vector2.Distance(camera.transform.position, atSpawn), Is.GreaterThan(0.5f),
+                "the Dodge starts away from the spawn view");
+            // Started only now: enemies must not reach the character while the camera settles.
             Assert.That(match.RequestStart(), Is.True);
             yield return WaitForState(match, MatchState.Running);
-
-            ScriptedPlayerInputReader input = UseScriptedInput();
-            LocalCameraComponent camera = FindCamera();
             bool restarted = false;
             bool followedDodge = false;
             input.Dodge = true;
@@ -126,9 +130,39 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(next.EntityId, Is.Not.EqualTo(oldId));
             Assert.That(GetField<bool>(camera, "_isDodgeFollow"), Is.False);
             yield return new WaitForSeconds(SettleSeconds);
-            Vector2 offset = camera.transform.position - next.transform.position;
-            // The camera may be held by the level edge near the spawn point.
-            Assert.That(offset.magnitude, Is.LessThan(1.5f), offset.ToString("F3"));
+            Assert.That(Vector2.Distance(camera.transform.position, atSpawn), Is.LessThan(ShiftTolerance),
+                "the camera returned to the spawn view");
+        }
+
+        [UnityTest]
+        public IEnumerator SoloDespawnDuringTheDodgeClearsTheDodgeFollow()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.LookDevice = LocalInputDeviceKind.Gamepad;
+            LocalCameraComponent camera = FindCamera();
+            yield return AimRightAndPlace(player, input);
+            bool despawned = false;
+            input.Dodge = true;
+
+            // No next character reports its state here, so only the reset of this one clears the flag.
+            yield return RunTickSequence(() =>
+            {
+                if (!despawned && player.CurrentState == PlayerEntityState.Dodge &&
+                    GetField<bool>(camera, "_isDodgeFollow"))
+                {
+                    input.Dodge = false;
+                    despawned = true;
+                    player.Runner.Despawn(player.Object);
+                }
+            }, () => despawned, 5f);
+
+            Assert.That(despawned, Is.True);
+            yield return null;
+            yield return null;
+            Assert.That(GetField<bool>(camera, "_isDodgeFollow"), Is.False);
         }
 
         /// <summary>One Dodge to the right with the stick released; the largest lag of the camera behind it.</summary>
@@ -138,11 +172,7 @@ namespace ProjectCore.TechnicalPrototype
             LocalCameraComponent camera,
             float[] maxLag)
         {
-            // The stick is remembered for the Dodge; released, it leaves the camera unshifted.
-            input.AimStick = Vector2.right;
-            yield return new WaitForSeconds(0.2f);
-            input.AimStick = Vector2.zero;
-            yield return Place(player, DodgeGround);
+            yield return AimRightAndPlace(player, input);
             bool dodged = false;
             bool followed = false;
             input.Dodge = true;
@@ -167,6 +197,15 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(followed, Is.True, "the camera knew about the Dodge");
             Assert.That(GetField<bool>(camera, "_isDodgeFollow"), Is.False);
             Assert.That(player.transform.position.x, Is.EqualTo(DodgeGround.x + 1.6f).Within(0.05f));
+        }
+
+        private IEnumerator AimRightAndPlace(PlayerNetworkEntityComponent player, ScriptedPlayerInputReader input)
+        {
+            // The stick is remembered for the Dodge; released, it leaves the camera unshifted.
+            input.AimStick = Vector2.right;
+            yield return new WaitForSeconds(0.2f);
+            input.AimStick = Vector2.zero;
+            yield return Place(player, DodgeGround);
         }
 
         private IEnumerator Place(PlayerNetworkEntityComponent player, Vector2 position)

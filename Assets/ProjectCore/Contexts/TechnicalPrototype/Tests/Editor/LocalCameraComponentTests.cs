@@ -134,6 +134,21 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
+        public void TheShiftLeavesTheLevelEdgeWithoutDeadTime()
+        {
+            AddLevel();
+            Follow(new Vector2(7f, 0f));
+            _component.SetLookStick(Vector2.right);
+            Run(3f);
+            AssertPosition(new Vector2(2f, 0f));
+
+            // A shift hidden behind the edge would have to unwind first and leave the camera at 2.
+            _component.SetLookStick(Vector2.left);
+            Run(10f / 60f);
+            Assert.That(Position.x, Is.LessThan(1.95f));
+        }
+
+        [Test]
         public void AZoomChangeKeepsTheViewInsideTheLevel()
         {
             AddLevel();
@@ -163,10 +178,9 @@ namespace ProjectCore.TechnicalPrototype
 
             Vector2 before = Position;
             _component.SetDodgeFollow(false);
-            AssertPosition(before);
             Step(1f / 60f);
-            // At 8 units per second the camera moves about 0.13 units per frame.
-            Assert.That(Position.x - before.x, Is.InRange(0.05f, 0.3f));
+            // At 8 units per second the camera moves about 0.13 units per frame; a lost velocity gives about 0.07.
+            Assert.That(Position.x - before.x, Is.InRange(0.12f, 0.2f));
         }
 
         [Test]

@@ -110,10 +110,14 @@ namespace ProjectCore.GameCore
                 action.canceled -= OnActionCanceled;
             }
 
-            _activity.performed -= OnActivityPerformed;
-            _activity.Disable();
-            _activity.Dispose();
-            _activity = null;
+            // Missing when Initialize failed before the activity tracking started.
+            if (_activity != null)
+            {
+                _activity.performed -= OnActivityPerformed;
+                _activity.Disable();
+                _activity.Dispose();
+                _activity = null;
+            }
 
             _inputActions.Disable();
             _buttonStates.Clear();
