@@ -147,6 +147,25 @@ function Get-ActiveMarker {
     return [pscustomobject]@{ Mode = [string]$m.mode; Label = [string]$m.label; Alive = $alive; AgeHours = ((Get-Date).ToUniversalTime() - $started).TotalHours }
 }
 
+# What the caller does next with this result; $null when nothing is left to do. The rules are in the verification skill.
+function Get-NextStep {
+    param([string]$Status, [AllowNull()][object]$Scenario)
+    $details = if ($null -ne $Scenario) { $Scenario | ConvertTo-Json -Depth 8 -Compress } else { '' }
+    $setupFailed = $details -match '"setup_failed":true|"status":"setup_failed"'
+    switch ($Status) {
+        'passed' { return $null }
+        'failed' { return 'Read the failed checks and console errors of each failed case. A mistake in the scenario setup, not in its expected result, may be fixed. Run a failed case once more, alone. If this already was that second run: the same check failed again = agent_failed, a different outcome = inconclusive; report both evidence paths and do not run it again.' }
+        'inconclusive' {
+            if ($setupFailed) { return 'setup_failed: the starting state was dirty, this is no verdict about the case. Report the baseline text and the evidence paths; do not run it again to diagnose it.' }
+            return 'Report not_run cases with their reason. For a case that ran, read "error" and "notes": fix a mistake in the scenario setup and run the case once more, alone; otherwise report it as inconclusive with the reason.'
+        }
+        'stalled' { return 'At most one recovery per case: do the suggested action from the message (also in diagnosis.txt). If this already was the recovery run, report the diagnosis and the evidence path. Start no Editor.' }
+        'not_completed' { return 'If a scenario does not compile, fix it and run it once more. For any other reason report the cases as inconclusive with this message.' }
+        'editor_unavailable' { return 'Report the cases as unavailable with this message. Start no Editor.' }
+        'project_changed' { return 'Mandatory stop: report the changed files. Do not revert them and do not run again.' }
+    }
+}
+
 function Write-PlaytestResult {
     param([string]$Status, [int]$ExitCode, [string]$Message, [AllowNull()][object]$Scenario = $null, [AllowNull()][object]$Project = $null)
 
@@ -158,6 +177,7 @@ function Write-PlaytestResult {
         status = $Status
         exit_code = $ExitCode
         message = $Message
+        next_step = Get-NextStep -Status $Status -Scenario $Scenario
         scenario_file = $scenarioPath
         expected_scene = $Scene
         label = $Label

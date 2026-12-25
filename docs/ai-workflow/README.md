@@ -97,15 +97,10 @@ Personal overrides go to the ignored `CLAUDE.local.md` and `.claude/settings.loc
   at a time; it waits 480 s for PlayMode and 300 s for EditMode tests (`-TimeoutSeconds` changes it).
 - `./Tools/Architecture/Validate-Architecture.ps1`: project architecture validation.
 - `./Tools/AI/Test-WorkflowTools.ps1`: regression checks for the Unity validation helper.
-- `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected
-  Editor (Play Mode, harness + scenario via `script run`, virtual gamepad input, camera frames,
-  console check, proof that `Assets/`/`ProjectSettings/`/`Packages/` did not change). Evidence in
-  `.ai/evidence/playtest/`. Smoke scenario: `Tools/AI/Playtest/Scenarios/Smoke-TechnicalPrototype.cs`.
-  `-Network [-NetworkProfile standard|ideal|good|typical|poor|lag<ms>[jit<ms>][loss<percent>]]`
-  (`standard` runs `ideal` and `poor`, once per task; several `-Scenario` files share one MPPM start per profile): host in the main Editor and client in a
-  Multiplayer Play Mode virtual player (scenario `Assets/Settings/PlayMode/AgentNetTest.asset`), one
-  scenario file in both roles; example `Scenarios/Network-Move-TechnicalPrototype.cs`.
-  Run by `unity-playtester` at verification.
+- `./Tools/AI/Playtest/Invoke-Playtest.ps1 -Scenario <file.cs>`: agent playtest in the connected Editor, solo or
+  with `-Network` as host and virtual client. It proves that the project files did not change and names the next step
+  for every result that is not a pass. Run by `unity-playtester` at verification. Scenarios, batches and stalls:
+  [playtest README](../../Tools/AI/Playtest/README.md).
 - `.github/workflows/workflow-checks.yml` (CI on every PR into `main`, Windows runner):
   hook and state tests, workflow state files, workflow tool checks, architecture rules
   (Strict) and `git diff --check` of the PR. Unity compilation and tests need the Editor and
