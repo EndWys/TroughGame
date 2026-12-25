@@ -1,0 +1,91 @@
+# Details of closed milestones, written by Tools/AI/Close-Milestone.mjs. The same ID in state.yaml is newer.
+feature: 'tg-34-look-dodge-camera-to-cursor'
+subtasks:
+  FEAT-01:
+    checks:
+      - name: 'Validate-Architecture Strict'
+        status: 'passed'
+        source: '0 errors, 0 warnings'
+      - name: 'git diff --check'
+        status: 'passed'
+      - name: 'Compile'
+        status: 'passed'
+        source: '.ai/evidence/validation/20261225-111130-960-550a22ab-Compile'
+      - name: 'EditMode ProjectCore.GameCore'
+        status: 'passed'
+        source: '242/242, .ai/evidence/validation/20261225-111246-631-c7e2a653-EditMode'
+      - name: 'EditMode ProjectCore.TechnicalPrototype'
+        status: 'passed'
+        source: '208/208, .ai/evidence/validation/20261225-111309-179-fb27df4a-EditMode'
+      - name: 'PlayMode: PlayerAim 12/12, PlayerEntityState 7/7, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, Match 3/3'
+        status: 'passed'
+        source: '.ai/evidence/validation/20261225-111335-555-b4d9cbe3-PlayMode и шесть следующих до 111919-574'
+  FEAT-02:
+    checks:
+      - name: 'Validate-Architecture Strict'
+        status: 'passed'
+        source: '0 errors, 0 warnings'
+      - name: 'git diff --check'
+        status: 'passed'
+      - name: 'Compile'
+        status: 'passed'
+        source: '.ai/evidence/validation/20261225-112500-716-b7612543-Compile'
+      - name: 'EditMode ProjectCore.GameCore'
+        status: 'passed'
+        source: '242/242, .ai/evidence/validation/20261225-112548-139-3fd09ad9-EditMode'
+      - name: 'EditMode ProjectCore.TechnicalPrototype'
+        status: 'passed'
+        source: '213/213, .ai/evidence/validation/20261225-112814-594-a907502a-EditMode'
+      - name: 'PlayMode: PlayerAim 16/16, PlayerEntityState 7/7, CombatHitReaction 8/8, CombatAnimation 4/4, CombatDamage 4/4, PlayerAttackSelection 4/4, Match 3/3'
+        status: 'passed'
+        source: '.ai/evidence/validation/20261225-113039-348-9887a392-PlayMode и шесть следующих до 113613-236; первый прогон PlayerAim 13/16 из-за препятствия на пути рывка в самом тесте'
+milestones:
+  MS-01:
+    review:
+      findings:
+        MS-01-REV-001:
+          summary: 'LocalInputProvider.Dispose() бросает NullReferenceException, если Initialize() упал до запуска отслеживания активности (дубликат пути действия).'
+          severity: 'P3'
+          decision: 'defer'
+          status: 'deferred'
+          solution: 'Проверка _activity != null в Dispose().'
+        MS-01-REV-101:
+          summary: 'SetDodgeDirection записывает любой вектор в сетевое состояние без проверки; сейчас вызывается только с единичным вектором или нулём.'
+          severity: 'P3'
+          decision: 'defer'
+          status: 'deferred'
+          solution: 'Проверка конечности и длины не больше 1 в мутаторе.'
+    verification:
+      cases:
+        CASE-001:
+          owner: 'agent'
+          expected: 'Solo, геймпад: взгляд идёт за правым стиком стоя и при ходьбе левым стиком, после отпускания остаётся последнее направление, до первого отклонения одно случайное; отклонение 0,2 устройство и взгляд не меняет'
+          status: 'agent_passed'
+          input_level: 'I1'
+          evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/CASE-001/20261225-114855-901624'
+          criteria: 'AC-02, AC-03'
+        CASE-004:
+          owner: 'agent'
+          expected: 'Сеть: Host и клиент идут против прицела; взгляд каждого персонажа одинаков на обоих участниках, у владельца меняется сразу'
+          status: 'agent_passed'
+          input_level: 'I2'
+          evidence: 'standard (ideal и poor): .ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/20261225-115819-7eb121'
+          criteria: 'AC-08'
+        CASE-006:
+          owner: 'agent'
+          expected: 'Уклонение из буфера атаки берёт прицел начала рывка; атака из буфера, нажатая мышью, идёт к курсору при активном геймпаде'
+          status: 'agent_passed'
+          input_level: 'I2'
+          evidence: 'PlayerAimPlayModeTests: SoloBufferedMouseAttackKeepsItsAimWhileTheGamepadTurnsTheCharacter, SoloStandingDodgeBufferedInTheAttackTakesTheAimOfItsStart'
+          criteria: 'AC-03, AC-07'
+        CASE-007:
+          owner: 'agent'
+          expected: 'Регрессия: весь PlayMode-набор ProjectCore.TechnicalPrototype'
+          status: 'agent_passed'
+          input_level: 'I2'
+          evidence: '65/65, .ai/evidence/validation/20261225-120405-277-9f1768ce-PlayMode'
+          criteria: 'AC-16'
+    checks:
+      - name: 'PlayMode ProjectCore.TechnicalPrototype'
+        status: 'passed'
+        source: '65/65, .ai/evidence/validation/20261225-120405-277-9f1768ce-PlayMode'

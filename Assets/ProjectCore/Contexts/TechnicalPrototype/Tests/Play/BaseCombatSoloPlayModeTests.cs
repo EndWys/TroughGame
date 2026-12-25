@@ -195,6 +195,8 @@ namespace ProjectCore.TechnicalPrototype
             public bool CycleAttack;
             /// <summary>World point under the scripted mouse; without it the attack has no aim.</summary>
             public Vector2? AimPoint;
+            /// <summary>Screen position of the scripted mouse; unlike the world point it does not move with the camera.</summary>
+            public Vector2? AimScreenPoint;
             public Vector2 AimStick;
             /// <summary>Device of the attack press; by default the mouse when there is an aim point.</summary>
             public LocalInputDeviceKind? AttackDevice;
@@ -204,7 +206,9 @@ namespace ProjectCore.TechnicalPrototype
             public LocalInputDeviceKind ActiveDevice => LookDevice ?? AttackPressDevice;
 
             private LocalInputDeviceKind AttackPressDevice => AttackDevice ??
-                (AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown);
+                (AimPoint.HasValue || AimScreenPoint.HasValue
+                    ? LocalInputDeviceKind.KeyboardMouse
+                    : LocalInputDeviceKind.Unknown);
 
             public void Capture() { }
 
@@ -217,7 +221,7 @@ namespace ProjectCore.TechnicalPrototype
 
                 return (T)(object)(actionPath switch
                 {
-                    PlayerInputActionConstants.AimPoint => ReadAimScreenPosition(),
+                    PlayerInputActionConstants.AimPoint => AimScreenPoint ?? ReadAimScreenPosition(),
                     PlayerInputActionConstants.AimStick => AimStick,
                     _ => Move,
                 });

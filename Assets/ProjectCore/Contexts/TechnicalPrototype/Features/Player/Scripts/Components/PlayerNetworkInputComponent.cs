@@ -29,6 +29,7 @@ namespace ProjectCore.TechnicalPrototype
         public override void OnInput(NetworkRunner runner, NetworkInput input)
         {
             _localInputReader.Capture();
+            SendLookToCamera();
 
             Vector2 moveDirection = _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.Move);
             // Remembered even while the mouse attacks, so the next gamepad attack knows the last direction.
@@ -47,6 +48,23 @@ namespace ProjectCore.TechnicalPrototype
                 Aim = ReadAim(_localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice),
                 LookAim = ReadAim(_localInputReader.ActiveDevice),
             });
+        }
+
+        // Local presentation only: the camera follows the current stick, not the remembered direction.
+        private void SendLookToCamera()
+        {
+            LocalInputDeviceKind device = _localInputReader.ActiveDevice;
+
+            if (device == LocalInputDeviceKind.KeyboardMouse)
+            {
+                _localCamera.SetLookPoint(
+                    _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimPoint));
+                return;
+            }
+
+            _localCamera.SetLookStick(device == LocalInputDeviceKind.Gamepad
+                ? _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimStick)
+                : Vector2.zero);
         }
 
         private PlayerAimStateModel ReadAim(LocalInputDeviceKind device)

@@ -18,8 +18,8 @@ rework:
 
 stage: review
 status: in_progress
-current_subtask: FEAT-02
-current_milestone: MS-01
+current_subtask: FEAT-03
+current_milestone: MS-02
 
 results:
   requirements:
@@ -43,44 +43,49 @@ subtasks:
     implementation: {status: agent_passed}
     base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
     commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
-    checks:
-      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
-      - {name: 'git diff --check', status: passed}
-      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-111130-960-550a22ab-Compile'}
-      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '242/242, .ai/evidence/validation/20261225-111246-631-c7e2a653-EditMode'}
-      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '208/208, .ai/evidence/validation/20261225-111309-179-fb27df4a-EditMode'}
-      - {name: 'PlayMode: PlayerAim 12/12, PlayerEntityState 7/7, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-111335-555-b4d9cbe3-PlayMode и шесть следующих до 111919-574'}
   FEAT-02:
     architecture: {status: agent_passed}
     implementation: {status: agent_passed}
     base_commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
+    commit: ac7deb4e897343f17bc4130b550fab60a839a20e
+  FEAT-03:
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: ac7deb4e897343f17bc4130b550fab60a839a20e
     checks:
       - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
       - {name: 'git diff --check', status: passed}
-      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-112500-716-b7612543-Compile'}
-      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '242/242, .ai/evidence/validation/20261225-112548-139-3fd09ad9-EditMode'}
-      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '213/213, .ai/evidence/validation/20261225-112814-594-a907502a-EditMode'}
-      - {name: 'PlayMode: PlayerAim 16/16, PlayerEntityState 7/7, CombatHitReaction 8/8, CombatAnimation 4/4, CombatDamage 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-113039-348-9887a392-PlayMode и шесть следующих до 113613-236; первый прогон PlayerAim 13/16 из-за препятствия на пути рывка в самом тесте'}
-  FEAT-03:
-    architecture: {status: pending}
-    implementation: {status: pending}
-    checks: []
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-122224-367-8528027b-Compile'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '231/231, .ai/evidence/validation/20261225-122442-347-eed3830a-EditMode'}
+      - {name: 'EditMode ProjectCore.GameCore', status: not_run, source: 'GameCore в FEAT-03 не менялся'}
+      - {name: 'PlayMode: LocalCamera 4/4, PlayerAim 16/16, PlayerEntityState 7/7, CombatHitReaction 8/8, CombatAnimation 4/4, CombatDamage 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-122649-957-b0424ccc-PlayMode и семь следующих до 123517-049; первый прогон LocalCamera 3/4 из-за ожидания в самом тесте'}
 milestones:
   MS-01:
     subtasks: [FEAT-01, FEAT-02]
     base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
-    review: {status: in_progress, round: 1}
-    verification: {status: pending}
-    checks: []
+    review:
+      status: agent_passed
+      round: 1
+      summary: 'Раунд 1: P0-P2 нет ни в общем, ни в сетевом ревью; два замечания P3 отложены.'
+    verification:
+      status: agent_passed
+      summary: 'Провалов продукта нет. CASE-002, 003 и 005 закончились inconclusive из-за ошибок сценариев (место рывка, начало окна измерения) и перешли разработчику. Вызовов драйвера 9, из них повторов 5; 11:41-12:10.'
+      cases:
+        CASE-002: {owner: developer, expected: 'Solo, геймпад: рывок стоя и против движения идёт по правому стику на 1,6 ед.; смена стиков во время рывка путь и взгляд не меняет, после рывка взгляд идёт за стиком; после рывка стоя нет видимого кадра ходьбы', status: pending_developer, input_level: I1, actual: 'Агент: inconclusive. Рывок на ходу со сменой стиков 1,600 ед. точно по стику, кадров ходьбы 0. Рывок стоя в обоих прогонах упёрся в препятствие (1,365 и 1,116 ед.): сценарий поставил персонажа перед Obstacle_CentralTower. Полный рывок стоя подтверждён PlayMode-тестами PlayerAimPlayModeTests (I2)', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/CASE-002/20261225-115109-744155', criteria: 'AC-04, AC-05, AC-06'}
+        CASE-003: {owner: developer, expected: 'Solo, прицел-точка: взгляд к точке в четырёх четвертях при ходьбе; ходьба вбок с экранным курсором точно над персонажем меняет взгляд не больше одного раза', status: pending_developer, input_level: I2, actual: 'Агент: inconclusive. Четыре четверти верны. У границы две смены взгляда: первая вызвана скачком прицела в начале окна измерения, вторая при ходьбе; повторов назад нет', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/CASE-003/20261225-115319-3f7a9f', criteria: 'AC-01'}
+        CASE-005: {owner: developer, expected: 'Сеть: рывок Host и клиента стоя и на ходу идёт к прицелу; путь, взгляд и конечная позиция одинаковы на обоих участниках', status: pending_developer, input_level: I1, actual: 'Агент: inconclusive, только ideal. Направление, взгляд и конечные позиции на участниках совпали; пути рывка упёрлись в препятствия у точек появления (1,22-1,37 ед.), одна начальная точка на ходу разошлась на 0,18 ед. Профиль poor не запускался. Новый сетевой случай рывка запланирован в MS-02', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/ideal/20261225-120158-07377f', criteria: 'AC-08'}
+        CASE-008: {owner: developer, expected: 'Настоящая мышь: взгляд и рывок к курсору стоя и на ходу; спрайт не мерцает и поворачивается вовремя', status: pending_developer, criteria: 'AC-01, AC-04'}
+        CASE-009: {owner: developer, expected: 'Переход между настоящими мышью и геймпадом: взгляд, рывок и атака переключаются без случайных скачков', status: pending_developer, criteria: 'AC-02, AC-03, AC-05'}
   MS-02:
     subtasks: [FEAT-03]
-    review: {status: pending, round: 0}
+    base_commit: ac7deb4e897343f17bc4130b550fab60a839a20e
+    review: {status: in_progress, round: 1}
     verification: {status: pending}
     checks: []
 
 next_action:
   owner: agent
-  description: 'Review of MS-01 (code and network), then verification.'
+  description: 'Review of MS-02, then verification.'
 
 # Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
 # verification Case Owners). Keep current outcomes, not an event log; optional fields
@@ -102,7 +107,7 @@ next_action:
 #   base_commit, commit   # actual commits, when known
 # milestones.<MS-ID>, one per planned milestone; every subtask belongs to one:
 #   subtasks: [FEAT-01, FEAT-02]
-#   review: {status: pending, round: 0}
+#   review: {status: in_progress, round: 1}
 #   verification: {status: pending}
 #   checks: []            # milestone-level checks (PlayMode tests)
 #   base_commit, commit   # base_commit: HEAD before the first subtask (review base);

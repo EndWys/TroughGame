@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Shared;
 using ProjectCore.GameCore;
 using UnityEngine;
+using Zenject;
 
 namespace ProjectCore.TechnicalPrototype
 {
@@ -17,6 +18,15 @@ namespace ProjectCore.TechnicalPrototype
         private PlayerEntityState _currentState;
         // The pose on screen; a hit or death pose starts before the replicated state changes.
         private PlayerEntityState _shownState;
+        private ILocalCamera _localCamera;
+        // Only the character of this peer's player drives the camera.
+        private bool _isLocalPlayer;
+
+        [Inject]
+        private void Construct(ILocalCamera localCamera)
+        {
+            _localCamera = localCamera ?? throw new ArgumentNullException(nameof(localCamera));
+        }
 
         protected override void OnInitialize()
         {
@@ -30,6 +40,7 @@ namespace ProjectCore.TechnicalPrototype
                 HandleEntityStateChanged,
                 HandleFacingDirectionChanged,
             };
+            _isLocalPlayer = HasSimulationAuthority && ParentNetworkBehaviour.HasInputAuthority;
         }
 
         protected override void OnClientRender()
@@ -60,6 +71,9 @@ namespace ProjectCore.TechnicalPrototype
 
         protected override void OnResetLocalRuntime()
         {
+            if (_isLocalPlayer) _localCamera.SetDodgeFollow(false);
+
+            _isLocalPlayer = false;
             _handlers = null;
             _currentState = PlayerEntityState.Idle;
             _shownState = PlayerEntityState.Idle;
@@ -95,6 +109,9 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             _currentState = entityStateChangedPayload.CurrentEntityState;
+            // The predicted state of the local character, so the camera reacts without waiting for the host.
+            if (_isLocalPlayer) _localCamera.SetDodgeFollow(_currentState == PlayerEntityState.Dodge);
+
             Play(_currentState);
         }
 

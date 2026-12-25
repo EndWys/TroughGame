@@ -11,13 +11,32 @@ namespace ProjectCore.TechnicalPrototype
         [SerializeField] private SpriteRenderer _levelBoundsRenderer;
         [SerializeField] private Collider2D[] _levelBoundaryColliders;
         [SerializeField, Min(0f)] private float _followSmoothTime = 0.08f;
+        [SerializeField, Min(0f), Tooltip("Follow smoothing while the local character dodges.")]
+        private float _dodgeFollowSmoothTime = 0.12f;
+        [SerializeField, Min(0f), Tooltip("No shift while the cursor is this close to the character.")]
+        private float _lookDeadZone = 1f;
+        [SerializeField, Min(0f), Tooltip("Cursor distance of the full shift. If it exceeds the dead zone by no " +
+            "more than the maximum shift, the shift switches on at once instead of growing.")]
+        private float _lookFullDistance = 3f;
+        [SerializeField, Min(0f), Tooltip("Largest shift, for the mouse and the stick alike.")]
+        private float _lookMaxShift = 0.6f;
+        [SerializeField, Min(0f), Tooltip("Smoothing of the shift towards the aim.")]
+        private float _lookSmoothTime = 0.2f;
         [SerializeField, Range(0.2f, 0.4f)] private float _maxZoomChange = 0.4f;
         [SerializeField, Range(-1f, 1f)] private float _zoomFactor;
 
         private ICameraTargetRegistry _cameraTargetRegistry;
         private Transform _target;
-        private Vector3 _smoothVelocity;
         private float _initialOrthographicSize;
+        // The follow and the shift are smoothed apart: their sum, cut at the level edge, is the camera position.
+        private Vector2 _followPosition;
+        private Vector2 _followVelocity;
+        private Vector2 _lookShift;
+        private Vector2 _lookVelocity;
+        // Screen position of the cursor or stick deflection, as told by the flag.
+        private Vector2 _lookInput;
+        private bool _isLookPoint;
+        private bool _isDodgeFollow;
 
         [Inject]
         private void Construct(ICameraTargetRegistry cameraTargetRegistry)
@@ -32,6 +51,8 @@ namespace ProjectCore.TechnicalPrototype
 
         private void Awake()
         {
+            _followPosition = transform.position;
+
             if (_camera == null)
             {
                 _camera = GetComponent<Camera>();
@@ -58,21 +79,7 @@ namespace ProjectCore.TechnicalPrototype
                 return;
             }
 
-            Vector3 desiredPosition = transform.position;
-            desiredPosition.x = _target.position.x;
-            desiredPosition.y = _target.position.y;
-            desiredPosition = ClampToLevelBounds(desiredPosition);
-
-            Vector3 nextPosition = _followSmoothTime <= 0f
-                ? desiredPosition
-                : Vector3.SmoothDamp(
-                    transform.position,
-                    desiredPosition,
-                    ref _smoothVelocity,
-                    _followSmoothTime);
-
-            nextPosition = ClampToLevelBounds(nextPosition);
-            transform.position = new Vector3(nextPosition.x, nextPosition.y, transform.position.z);
+            UpdatePosition(Time.deltaTime);
         }
 
         public void SetZoomFactor(float zoomFactor)
@@ -100,12 +107,71 @@ namespace ProjectCore.TechnicalPrototype
             return true;
         }
 
+        public void SetLookPoint(Vector2 screenPosition)
+        {
+            _lookInput = screenPosition;
+            _isLookPoint = true;
+        }
+
+        public void SetLookStick(Vector2 deflection)
+        {
+            _lookInput = deflection;
+            _isLookPoint = false;
+        }
+
+        public void SetDodgeFollow(bool isActive)
+        {
+            _isDodgeFollow = isActive;
+        }
+
+        private void UpdatePosition(float deltaTime)
+        {
+            // SmoothDamp divides by the step, so a paused frame leaves the camera where it is.
+            if (deltaTime <= 0f)
+            {
+                return;
+            }
+
+            Vector2 target = _target.position;
+            // Where the camera would stand without the shift and without the follow lag.
+            Vector2 basePosition = ClampToLevelBounds(target);
+            float followTime = _isDodgeFollow ? _dodgeFollowSmoothTime : _followSmoothTime;
+            _followPosition = Vector2.SmoothDamp(
+                _followPosition, basePosition, ref _followVelocity, followTime, Mathf.Infinity, deltaTime);
+
+            // The shift target is cut at the edge, so no hidden shift is left to unwind there.
+            Vector2 shift = GetLookShift(basePosition - target);
+            Vector2 shiftTarget = ClampToLevelBounds(basePosition + shift) - basePosition;
+            _lookShift = Vector2.SmoothDamp(
+                _lookShift, shiftTarget, ref _lookVelocity, _lookSmoothTime, Mathf.Infinity, deltaTime);
+
+            Vector2 position = ClampToLevelBounds(_followPosition + _lookShift);
+            transform.position = new Vector3(position.x, position.y, transform.position.z);
+        }
+
+        private Vector2 GetLookShift(Vector2 baseOffset)
+        {
+            if (!_isLookPoint)
+            {
+                return Vector2.ClampMagnitude(_lookInput, 1f) * _lookMaxShift;
+            }
+
+            if (!TryGetWorldPoint(_lookInput, out Vector2 point))
+            {
+                return Vector2.zero;
+            }
+
+            // Screen offset in world units plus the base offset: neither the shift nor the lag is part of it.
+            Vector2 cursor = point - (Vector2)transform.position + baseOffset;
+            return LocalCameraLookUtility.GetPointShift(cursor, _lookDeadZone, _lookFullDistance, _lookMaxShift);
+        }
+
         private static bool IsFinite(Vector2 value) => float.IsFinite(value.x) && float.IsFinite(value.y);
 
         private void OnTargetChanged(ICameraTarget cameraTarget)
         {
             _target = cameraTarget?.TargetTransform;
-            _smoothVelocity = Vector3.zero;
+            _followVelocity = Vector2.zero;
         }
 
         private void OnDestroy()
@@ -128,7 +194,7 @@ namespace ProjectCore.TechnicalPrototype
             _camera.orthographicSize = _initialOrthographicSize * zoomScale;
         }
 
-        private Vector3 ClampToLevelBounds(Vector3 position)
+        private Vector2 ClampToLevelBounds(Vector2 position)
         {
             if (!TryGetLevelBounds(out Bounds levelBounds))
             {
