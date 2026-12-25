@@ -490,7 +490,7 @@ if ($testResult.Outcome -eq 'failed') {
 }
 if ($testResult.Outcome -eq 'timeout') {
     $answers = (Invoke-PipelineCommand -Label 'editor-status-after-timeout' -CommandArguments @('editor status')).ExitCode -eq 0
-    $advice = if ($answers) { "The Editor still answers, so the run may only be long: do not start another run or restart the Editor; check 'unity command test status' in a few minutes. For a set that is known to be long pass -TimeoutSeconds or a narrower -Filter." }
+    $advice = if ($answers) { "The Editor still answers, so the run may only be long: do not start another run or restart the Editor; check 'unity command test status --project-path $projectRoot' in a few minutes. For a set that is known to be long pass -TimeoutSeconds or a narrower -Filter." }
         else { 'The Editor does not answer and is likely hung: do not start another run; restart the Editor.' }
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not finish within $testTimeoutSeconds s. $advice" -ResolvedMode $testMode
 }
