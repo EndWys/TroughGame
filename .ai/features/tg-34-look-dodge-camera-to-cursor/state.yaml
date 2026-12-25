@@ -12,7 +12,7 @@ git:
   branch: feature/tg-34-look-dodge-camera-to-cursor          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
   base: 3dec601a51d89a08fa5583e0113feab10ab9ebf6            # origin/main commit the branch started from
   pr: 'https://github.com/EndWys/TroughGame/pull/31'
-  pr_review: 'PR review, раунд 1: P0-P2 нет, 4 P3 (полный PlayMode-набор 68/69; Dispose после сбоя Initialize; слабые тесты камеры; лишний using). Решение разработчика ожидается.'
+  pr_review: 'PR review, 2 раунда: P0-P2 нет; 4 P3 закрыты по решению разработчика «Исправить P3» в d8f68e0e. Полный PlayMode-набор после исправлений 70/70.'
 rework:
   round: 0
 
@@ -73,6 +73,13 @@ milestones:
       status: agent_passed
       round: 1
       summary: 'Раунд 1: P0-P2 нет ни в общем, ни в сетевом ревью; два замечания P3 отложены.'
+      findings:
+        MS-01-REV-001:
+          summary: 'LocalInputProvider.Dispose() бросает NullReferenceException, если Initialize() упал до запуска отслеживания активности (дубликат пути действия).'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Проверка _activity != null в Dispose(), тест DisposeAfterAFailedInitializeDoesNotThrow; d8f68e0e.'
     verification:
       status: agent_passed
       summary: 'Провалов продукта нет. CASE-002, 003 и 005 закончились inconclusive из-за ошибок сценариев (место рывка, начало окна измерения) и перешли разработчику. Вызовов драйвера 9, из них повторов 5; 11:41-12:10.'
@@ -93,20 +100,20 @@ milestones:
         MS-02-REV-001:
           summary: 'Тест SoloRestartDuringTheDodgeClearsTheDodgeFollow проходит и без сброса признака рывка в PlayerMediatorComponent; проверка положения камеры в нём не может провалиться.'
           severity: P3
-          decision: defer
-          status: deferred
+          decision: fix
+          status: fixed
           solution: 'Начинать рывок вдали от точки появления и добавить случай с удалением персонажа без замены.'
         MS-02-REV-002:
           summary: 'Ни один тест не провалится, если убрать срезание цели сдвига у края уровня (LocalCameraComponent.cs:144).'
           severity: P3
-          decision: defer
-          status: deferred
+          decision: fix
+          status: fixed
           solution: 'EditMode-тест: у края развернуть стик и проверить, что камера двинулась сразу.'
         MS-02-REV-003:
           summary: 'Тест TheDodgeFollowLagsMoreAndSwitchesWithoutAJump содержит проверку, которая не может провалиться, и слишком широкий допуск.'
           severity: P3
-          decision: defer
-          status: deferred
+          decision: fix
+          status: fixed
           solution: 'Убрать пустую проверку, поднять нижнюю границу шага до 0,12.'
         MS-02-REV-004:
           summary: 'Нет автотеста, что рывок другого игрока не меняет слежение этой камеры.'
@@ -117,8 +124,8 @@ milestones:
         MS-02-REV-005:
           summary: 'Лишний using System в LocalCameraPlayModeTests.cs.'
           severity: P3
-          decision: defer
-          status: deferred
+          decision: fix
+          status: fixed
           solution: 'Удалить using и ставший ненужным псевдоним Object.'
     verification:
       status: agent_passed
@@ -134,11 +141,13 @@ milestones:
     checks:
       - {name: 'PlayMode ProjectCore.TechnicalPrototype', status: failed, source: '68/69, .ai/evidence/validation/20261225-131102-331-27452143-PlayMode'}
       - {name: 'PlayMode ProjectCore.TechnicalPrototype, повтор полного набора', status: failed, source: '68/69, другой тест, .ai/evidence/validation/20261225-132217-816-deb4bfe3-PlayMode'}
+      - {name: 'После исправлений PR: EditMode GameCore 243/243, TechnicalPrototype 232/232, Strict 0/0', status: passed, source: '.ai/evidence/validation/20261225-135436-431-7280df39-EditMode, 20261225-135514-293-15b2b03e-EditMode'}
+      - {name: 'После исправлений PR: PlayMode ProjectCore.TechnicalPrototype', status: passed, source: '70/70, .ai/evidence/validation/20261225-135710-003-a5ac8ca5-PlayMode'}
       - {name: 'PlayMode CombatAnimationPlayModeTests, повтор упавшего теста', status: passed, source: '7/7, .ai/evidence/validation/20261225-131903-723-d21e5d23-PlayMode'}
 
 next_action:
   owner: developer
-  description: 'Decide the PR #31 P3 findings, then merge.'
+  description: 'Merge PR #31.'
 
 # Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
 # verification Case Owners). Keep current outcomes, not an event log; optional fields
