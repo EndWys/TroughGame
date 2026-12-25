@@ -11,8 +11,8 @@ checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
 git:
   branch: feature/tg-34-look-dodge-camera-to-cursor          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
   base: 3dec601a51d89a08fa5583e0113feab10ab9ebf6            # origin/main commit the branch started from
-  # pr: 'https://github.com/<owner>/<repo>/pull/<n>'  # after git-flow publish
-  # pr_review: 'PR review: 0 findings'  # short result when the feature has no run card
+  pr: 'https://github.com/EndWys/TroughGame/pull/31'
+  pr_review: 'PR review, раунд 1: P0-P2 нет, 4 P3 (полный PlayMode-набор 68/69; Dispose после сбоя Initialize; слабые тесты камеры; лишний using). Решение разработчика ожидается.'
 rework:
   round: 0
 
@@ -137,8 +137,8 @@ milestones:
       - {name: 'PlayMode CombatAnimationPlayModeTests, повтор упавшего теста', status: passed, source: '7/7, .ai/evidence/validation/20261225-131903-723-d21e5d23-PlayMode'}
 
 next_action:
-  owner: agent
-  description: 'git-flow publish: push, PR, PR review, records commit.'
+  owner: developer
+  description: 'Decide the PR #31 P3 findings, then merge.'
 
 # Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
 # verification Case Owners). Keep current outcomes, not an event log; optional fields
