@@ -49,6 +49,7 @@ namespace ProjectCore.GameCore
                     movementBodyVelocityMutator: body,
                     phaseSource: new Func<ActionPhaseSnapshotData>(
                         () => new ActionPhaseSnapshotData(phase, false, false)),
+                    directionSource: new Func<Vector2>(() => Vector2.up),
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 
@@ -58,7 +59,8 @@ namespace ProjectCore.GameCore
 
                 Assert.That(transitioned, Is.False);
                 Assert.That(resultState, Is.EqualTo(default(TestState)));
-                Assert.That(body.Velocity, Is.EqualTo(Vector2.right * config.Speed));
+                // The payload direction plays no part.
+                Assert.That(body.Velocity, Is.EqualTo(Vector2.up * config.Speed));
 
                 phase = ActionPhase.Recovery;
                 processor.Execute(new TestPayload(Vector2.right), out _);
@@ -88,6 +90,7 @@ namespace ProjectCore.GameCore
                     movementBodyVelocityMutator: body,
                     phaseSource: new Func<ActionPhaseSnapshotData>(
                         () => new ActionPhaseSnapshotData(ActionPhase.None, true, false)),
+                    directionSource: new Func<Vector2>(() => Vector2.up),
                     dodgeMovementConfig: config,
                     locomotionMovementState: TestState.Locomotion);
 

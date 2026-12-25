@@ -197,6 +197,8 @@ namespace ProjectCore.TechnicalPrototype
 
             PlayerNetworkEntityComponent player = FindPlayer();
             ScriptedInputReader input = UseScriptedInput();
+            input.ActiveDevice = LocalInputDeviceKind.Gamepad;
+            input.AimStick = new Vector2(1f, 1f).normalized;
             input.Move = Vector2.right;
             input.Attack = true;
             Vector3 position = default;
@@ -213,6 +215,7 @@ namespace ProjectCore.TechnicalPrototype
                         position = player.transform.position;
                         facing = player.FacingDirection;
                         input.Move = Vector2.up + Vector2.left;
+                        input.AimStick = new Vector2(-1f, -1f).normalized;
                     }
 
                     Assert.That(player.transform.position, Is.EqualTo(position));
@@ -227,7 +230,9 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(attackTicks, Is.EqualTo(36).Within(1));
             Assert.That(player.CombatAction.ExecutionId, Is.EqualTo(1u));
             Assert.That(player.CombatAction.ActionId, Is.Zero);
-            Assert.That(player.FacingDirection, Is.Not.EqualTo(facing));
+            Assert.That(facing, Is.Not.EqualTo(PlayerFacingDirection.SouthWest));
+            // The stick turns the character after the attack, not the walking to the north-west.
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthWest));
         }
 
         [UnityTest]
@@ -445,11 +450,15 @@ namespace ProjectCore.TechnicalPrototype
             public bool Attack;
             public bool Dodge;
             public bool CycleAttack;
+            public Vector2 AimStick;
+            public LocalInputDeviceKind ActiveDevice { get; set; }
 
             public void Capture() { }
 
             public T ReadValue<T>(string actionPath) where T : struct =>
-                typeof(T) == typeof(Vector2) ? (T)(object)Move : default;
+                typeof(T) == typeof(Vector2)
+                    ? (T)(object)(actionPath == PlayerInputActionConstants.AimStick ? AimStick : Move)
+                    : default;
 
             public LocalButtonStateData ReadButton(string actionPath)
             {
@@ -476,6 +485,9 @@ namespace ProjectCore.TechnicalPrototype
 
         private sealed class DirectionalInputReader : ILocalInputReader
         {
+            // The right stick reads as deflected right too, so the Dodge goes the way of the walk.
+            public LocalInputDeviceKind ActiveDevice => LocalInputDeviceKind.Gamepad;
+
             public void Capture() { }
 
             public T ReadValue<T>(string actionPath) where T : struct =>

@@ -55,6 +55,9 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<IMovementObstacleProbe>().FromInstance(new InitializationObstacleProbe());
             container.Bind<ICombatInvulnerabilityMutator>().FromInstance(new InitializationInvulnerability());
             container.Bind<INetworkBehaviourAccessor>().FromInstance(new InitializationNetworkAccessor());
+            container.Bind<IPlayerDodgeDirectionMutator>().FromInstance(new InitializationDodgeDirection());
+            container.Bind<IPlayerInputStateAccessor>().FromInstance(new InitializationInputState());
+            container.Bind<IPlayerFacingDirectionMutator>().FromInstance(new InitializationFacing());
             container.Inject(_dodgeState);
             container.Inject(_dashState);
         }
@@ -208,6 +211,30 @@ namespace ProjectCore.TechnicalPrototype
 
             public void EndCombatAction() =>
                 throw new InvalidOperationException("Initialization must not end an action.");
+        }
+
+        private sealed class InitializationDodgeDirection : IPlayerDodgeDirectionMutator
+        {
+            public Vector2 DodgeDirection => throw new InvalidOperationException("Unexpected dodge state read.");
+
+            public void SetDodgeDirection(Vector2 direction) =>
+                throw new InvalidOperationException("Initialization must not start a dodge.");
+        }
+
+        private sealed class InitializationInputState : IPlayerInputStateAccessor
+        {
+            public NetworkButtons PreviousButtons => throw new InvalidOperationException("Unexpected input read.");
+            public PlayerAimStateModel LatestAim => throw new InvalidOperationException("Unexpected input read.");
+            public PlayerAimStateModel LatestLookAim => throw new InvalidOperationException("Unexpected input read.");
+        }
+
+        private sealed class InitializationFacing : IPlayerFacingDirectionMutator
+        {
+            public PlayerFacingDirection FacingDirection =>
+                throw new InvalidOperationException("Unexpected facing read.");
+
+            public void SetFacingDirection(PlayerFacingDirection facingDirection) =>
+                throw new InvalidOperationException("Initialization must not turn the character.");
         }
 
         private sealed class InitializationNetworkAccessor : INetworkBehaviourAccessor

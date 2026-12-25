@@ -57,6 +57,7 @@ namespace ProjectCore.TechnicalPrototype
             NetworkButtons pressed = input.Buttons.GetPressed(_inputState.PreviousButtons);
             _inputState.SetPreviousButtons(input.Buttons);
             _inputState.SetLatestAim(input.Aim);
+            _inputState.SetLatestLookAim(input.LookAim);
 
             if (pressed.IsSet(PlayerButton.Attack))
             {
@@ -64,7 +65,7 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             // Presses of the same tick are indistinguishable, so Dodge deterministically wins.
-            if (pressed.IsSet(PlayerButton.Dodge) && direction.sqrMagnitude > 0f)
+            if (pressed.IsSet(PlayerButton.Dodge))
             {
                 Buffer(InputCommandConstants.DodgeCommandId);
             }

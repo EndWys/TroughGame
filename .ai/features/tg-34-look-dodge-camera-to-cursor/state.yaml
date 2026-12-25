@@ -1,0 +1,185 @@
+# V2 feature state. Set the real feature ID.
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-34-look-dodge-camera-to-cursor
+
+mode: automatic          # manual | automatic; changed only by developer command
+task_class: L           # S | M | L | XL
+mode_authorization: 'Task message 2026-12-25: run in Automatic mode; class L and tg-34 confirmed by the developer in AskUserQuestion'  # quote or message reference of the developer's choice
+# class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
+checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
+git:
+  branch: feature/tg-34-look-dodge-camera-to-cursor          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
+  base: 3dec601a51d89a08fa5583e0113feab10ab9ebf6            # origin/main commit the branch started from
+  pr: 'https://github.com/EndWys/TroughGame/pull/31'
+  pr_review: 'PR review, 2 раунда: P0-P2 нет; 4 P3 закрыты по решению разработчика «Исправить P3» в d8f68e0e. Полный PlayMode-набор после исправлений 70/70.'
+rework:
+  round: 0
+
+stage: complete
+status: complete
+current_subtask: FEAT-03
+current_milestone: MS-02
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 25.12.2026: «Принимаю». Notion: карточка «Игровой персонаж», три задачи Dev и задача QA; ответы разработчика 25.12.2026 на три вопроса.'
+  planning:
+    status: agent_passed
+    summary: 'feature-plan.md: FEAT-01, FEAT-02 в MS-01 (последний сетевой этап), FEAT-03 в MS-02; все RQ/AC покрыты.'
+  manual_check:
+    status: accepted     # automatic only; not_applicable in manual
+    source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает». CASE-011: «это нормально поведение, баунс уровня должны учитываться и за них камера выходить не может». CASE-016: значения камеры устраивают, не менялись. Проверку при плохой связи разработчик отдельно не называл.'
+  acceptance:
+    status: accepted
+    source: 'Ответ разработчика 25.12.2026: «Всё принимаю»: фича целиком, публикация ветки (push, PR, ревью) и перечисленные изменения Notion.'
+    summary: 'Source Recheck 25.12.2026: отличий от requirements.md нет.'
+  notion_finalization:
+    status: complete
+    summary: 'Четыре задачи в Done с отметками критериев; в карточке «Игровой персонаж» два правила: последнее активное устройство, уклонение стоя и фиксация направления. Статус карточки «В работе» не менялся.'
+  retrospective:
+    status: complete
+    summary: 'Три предложения RET-01..03 в итоговом отчёте; инструкции не менялись.'
+
+subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
+    commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
+  FEAT-02:
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
+    commit: ac7deb4e897343f17bc4130b550fab60a839a20e
+  FEAT-03:
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: ac7deb4e897343f17bc4130b550fab60a839a20e
+    commit: 7d3d3f4ef8d02f5d133d3c96f7216c4c381fd058
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-122224-367-8528027b-Compile'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '231/231, .ai/evidence/validation/20261225-122442-347-eed3830a-EditMode'}
+      - {name: 'EditMode ProjectCore.GameCore', status: not_run, source: 'GameCore в FEAT-03 не менялся'}
+      - {name: 'PlayMode: LocalCamera 4/4, PlayerAim 16/16, PlayerEntityState 7/7, CombatHitReaction 8/8, CombatAnimation 4/4, CombatDamage 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-122649-957-b0424ccc-PlayMode и семь следующих до 123517-049; первый прогон LocalCamera 3/4 из-за ожидания в самом тесте'}
+milestones:
+  MS-01:
+    subtasks: [FEAT-01, FEAT-02]
+    base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
+    review:
+      status: agent_passed
+      round: 1
+      summary: 'Раунд 1: P0-P2 нет ни в общем, ни в сетевом ревью; два замечания P3 отложены.'
+      findings:
+        MS-01-REV-001:
+          summary: 'LocalInputProvider.Dispose() бросает NullReferenceException, если Initialize() упал до запуска отслеживания активности (дубликат пути действия).'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Проверка _activity != null в Dispose(), тест DisposeAfterAFailedInitializeDoesNotThrow; d8f68e0e.'
+    verification:
+      status: agent_passed
+      summary: 'Провалов продукта нет. CASE-002, 003 и 005 закончились inconclusive из-за ошибок сценариев (место рывка, начало окна измерения) и перешли разработчику. Вызовов драйвера 9, из них повторов 5; 11:41-12:10.'
+      cases:
+        CASE-002: {owner: developer, expected: 'Solo, геймпад: рывок стоя и против движения идёт по правому стику на 1,6 ед.; смена стиков во время рывка путь и взгляд не меняет, после рывка взгляд идёт за стиком; после рывка стоя нет видимого кадра ходьбы', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', input_level: I1, actual: 'Агент: inconclusive. Рывок на ходу со сменой стиков 1,600 ед. точно по стику, кадров ходьбы 0. Рывок стоя в обоих прогонах упёрся в препятствие (1,365 и 1,116 ед.): сценарий поставил персонажа перед Obstacle_CentralTower. Полный рывок стоя подтверждён PlayMode-тестами PlayerAimPlayModeTests (I2)', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/CASE-002/20261225-115109-744155', criteria: 'AC-04, AC-05, AC-06'}
+        CASE-003: {owner: developer, expected: 'Solo, прицел-точка: взгляд к точке в четырёх четвертях при ходьбе; ходьба вбок с экранным курсором точно над персонажем меняет взгляд не больше одного раза', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', input_level: I2, actual: 'Агент: inconclusive. Четыре четверти верны. У границы две смены взгляда: первая вызвана скачком прицела в начале окна измерения, вторая при ходьбе; повторов назад нет', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/CASE-003/20261225-115319-3f7a9f', criteria: 'AC-01'}
+        CASE-005: {owner: developer, expected: 'Сеть: рывок Host и клиента стоя и на ходу идёт к прицелу; путь, взгляд и конечная позиция одинаковы на обоих участниках', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', input_level: I1, actual: 'Агент: inconclusive, только ideal. Направление, взгляд и конечные позиции на участниках совпали; пути рывка упёрлись в препятствия у точек появления (1,22-1,37 ед.), одна начальная точка на ходу разошлась на 0,18 ед. Профиль poor не запускался. Заменён CASE-013: закрывается вместе с ним, отдельно не играть', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-01/ideal/20261225-120158-07377f', criteria: 'AC-08'}
+        CASE-008: {owner: developer, expected: 'Настоящая мышь: взгляд и рывок к курсору стоя и на ходу; спрайт не мерцает и поворачивается вовремя', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-01, AC-04'}
+        CASE-009: {owner: developer, expected: 'Переход между настоящими мышью и геймпадом: взгляд, рывок, атака и смещение камеры переключаются без случайных скачков', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-02, AC-03, AC-05'}
+  MS-02:
+    subtasks: [FEAT-03]
+    base_commit: ac7deb4e897343f17bc4130b550fab60a839a20e
+    review:
+      status: agent_passed
+      round: 1
+      summary: 'Раунд 1: P0-P2 нет; пять замечаний P3 к тестам отложены. Проверка MS-02-REV-004 включена в CASE-012.'
+      findings:
+        MS-02-REV-001:
+          summary: 'Тест SoloRestartDuringTheDodgeClearsTheDodgeFollow проходит и без сброса признака рывка в PlayerMediatorComponent; проверка положения камеры в нём не может провалиться.'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Начинать рывок вдали от точки появления и добавить случай с удалением персонажа без замены.'
+        MS-02-REV-002:
+          summary: 'Ни один тест не провалится, если убрать срезание цели сдвига у края уровня (LocalCameraComponent.cs:144).'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'EditMode-тест: у края развернуть стик и проверить, что камера двинулась сразу.'
+        MS-02-REV-003:
+          summary: 'Тест TheDodgeFollowLagsMoreAndSwitchesWithoutAJump содержит проверку, которая не может провалиться, и слишком широкий допуск.'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Убрать пустую проверку, поднять нижнюю границу шага до 0,12.'
+        MS-02-REV-004:
+          summary: 'Нет автотеста, что рывок другого игрока не меняет слежение этой камеры.'
+          severity: P3
+          decision: defer
+          status: deferred
+          solution: 'Проверяется сетевым случаем CASE-012; код не меняется.'
+        MS-02-REV-005:
+          summary: 'Лишний using System в LocalCameraPlayModeTests.cs.'
+          severity: P3
+          decision: fix
+          status: fixed
+          solution: 'Удалить using и ставший ненужным псевдоним Object.'
+    verification:
+      status: agent_passed
+      summary: 'Дефектов продукта не найдено. CASE-010-014 закончились без полного вердикта (ошибки сценариев, порог, профиль poor, два разных теста анимации в полном наборе) и перешли разработчику. Вызовов драйвера 7, из них повторов 4; 12:41-13:18.'
+      cases:
+        CASE-010: {owner: developer, expected: 'Solo, геймпад: сдвиг камеры растёт с отклонением правого стика до 0,6 ед., отпущенный стик возвращает камеру в центр; в углу уровня кадр не выходит за границы; рывок стоя вправо по стику 1,6 ед., камера отстаёт сильнее, чем при ходьбе, и возвращается без скачка', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-04, AC-05, AC-10, AC-12, AC-13', input_level: I1, actual: 'Агент: inconclusive только по плавности возврата после рывка: 0,097 и 0,100 при пределе сценария 0,1. Остальное прошло в обоих прогонах: сдвиг 0,258 = значение стика 0,43 x 0,6; полный 0,6; отпущен 0; в углу кадр внутри уровня; рывок стоя 1,6 ед. вправо; отставание 0,92 против 0,23 при ходьбе', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-02/CASE-010/20261225-125050-611c32'}
+        CASE-011: {owner: developer, expected: 'Solo, экранный курсор на 1, 2, 3 и 4 ед.: сдвиг 0; 0,3; 0,6; 0,6; при неподвижном курсоре камера не колеблется; бег не меняет сдвиг; взгляд при ходьбе с курсором у границы четвертей меняется не больше одного раза', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-01, AC-09, AC-11', input_level: I2, actual: 'Агент: agent_failed по направлению сдвига при ходьбе (14,7 и 17,1 град.). Координатор: ошибка сценария, записано как inconclusive. Персонаж дошёл до x=-2,85, камера упёрлась в край уровня на -1,79; расчёт по формулам камеры даёт те же 14,67 и 17,12 град., а до края угол 0. Сдвиги 0; 0,3; 0,6; 0,6 и неподвижность камеры прошли. Смена взгляда у границы не проверена: сценарий не нашёл свободный путь', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-02/CASE-011/20261225-125337-6036ca'}
+        CASE-012: {owner: developer, expected: 'Сеть: правый стик и рывок одного участника не меняют сдвиг и слежение камеры другого', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-14', input_level: I1, actual: 'Агент: inconclusive. В ideal признак рывка у бездействующего участника ни разу не включился в обе стороны. Неизменность сдвига не доказана: сценарий сам отпускал стик в окне измерения (отклонение 0,14, расчёт 0,141), во втором прогоне клиент не встал на место. В poor сессия не запустилась', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-02/CASE-012/ideal/20261225-130001-b74865'}
+        CASE-013: {owner: developer, expected: 'Сеть, вместо CASE-005: рывок Host и клиента стоя и на ходу на свободном месте; направление, взгляд, путь и конечная позиция одинаковы на обоих участниках', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-08', input_level: I1, actual: 'Агент: ideal пройден на обоих участниках (4 рывка: направление, взгляд, путь 1,6, конечные позиции). poor inconclusive: в одном прогоне клиент не встал на место перед третьим рывком (причина не выяснена), отдельный повтор прошёл, 64 проверки', evidence: '.ai/evidence/playtest/tg-34-look-dodge-camera-to-cursor/MS-02/CASE-013/ideal/20261225-130103-56fab2'}
+        CASE-014: {owner: developer, expected: 'Регрессия: весь PlayMode-набор ProjectCore.TechnicalPrototype; разработчик: анимация базовых атак и остановка кадра при попадании выглядят как до фичи', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-12, AC-16', input_level: I2, actual: 'Агент: inconclusive. Два полных прогона по 68/69, упали разные тесты CombatAnimationPlayModeTests: SoloHitstopHoldsTheAttackersFrameAndDoesNotChangeTheAttackLength (разрыв 5 тиков между кадрами) и SoloEachAttackShowsItsOwnClipFramesInPhaseOrderWithTrailOnlyOnTrailFrames (кадр подготовки во время восстановления). Отдельно на том же коде набор прошёл дважды: 4/4 и 7/7; полный набор MS-01 65/65. FEAT-03 анимацию не меняет; вероятная причина - пропуски кадров Editor, не доказано. SoloCameraLagsMoreBehindADodge прошёл в обоих', evidence: '.ai/evidence/validation/20261225-131102-331-27452143-PlayMode; 20261225-132217-816-deb4bfe3-PlayMode'}
+        CASE-015: {owner: developer, expected: 'Настоящие мышь и геймпад: сдвиг камеры лёгкий, не дёргается, обзор позади персонажа не ухудшается; реакция на рывок заметна', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-09, AC-10, AC-11, AC-12'}
+        CASE-016: {owner: developer, expected: 'Пять значений камеры на LocalCameraComponent в Inspector меняют поведение в Play Mode и подходят для подбора', status: passed, source: 'Ответ разработчика 25.12.2026: «Замечаний нет - все работает»', criteria: 'AC-15'}
+    checks:
+      - {name: 'PlayMode ProjectCore.TechnicalPrototype', status: failed, source: '68/69, .ai/evidence/validation/20261225-131102-331-27452143-PlayMode'}
+      - {name: 'PlayMode ProjectCore.TechnicalPrototype, повтор полного набора', status: failed, source: '68/69, другой тест, .ai/evidence/validation/20261225-132217-816-deb4bfe3-PlayMode'}
+      - {name: 'После исправлений PR: EditMode GameCore 243/243, TechnicalPrototype 232/232, Strict 0/0', status: passed, source: '.ai/evidence/validation/20261225-135436-431-7280df39-EditMode, 20261225-135514-293-15b2b03e-EditMode'}
+      - {name: 'После исправлений PR: PlayMode ProjectCore.TechnicalPrototype', status: passed, source: '70/70, .ai/evidence/validation/20261225-135710-003-a5ac8ca5-PlayMode'}
+      - {name: 'PlayMode CombatAnimationPlayModeTests, повтор упавшего теста', status: passed, source: '7/7, .ai/evidence/validation/20261225-131903-723-d21e5d23-PlayMode'}
+
+next_action:
+  owner: developer
+  description: 'Merge PR #31.'
+
+# Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
+# verification Case Owners). Keep current outcomes, not an event log; optional fields
+# only when needed; no snapshots, copied documents or histories. Details of a finished
+# milestone move to state-closed.yaml (Tools/AI/Close-Milestone.mjs) before the next one starts.
+# stage: requirements | planning | architecture | implementation | review | verification |
+#        manual_check | acceptance | notion_finalization | retrospective | complete
+# status: in_progress | waiting_for_approval | blocked | complete
+# results.*.status: pending | in_progress | waiting_for_approval | blocked | complete |
+#        agent_passed | pending_developer | accepted | not_applicable (with its basis)
+# results.*: optional source (message reference or exact quote) and short summary.
+# blocker: optional reason and action needed. next_action.owner: agent | developer;
+#        next_action.authorization: the developer instruction covering an agent action.
+
+# subtasks.<FEAT-ID>, one per planned subtask:
+#   architecture: {status: pending}
+#   implementation: {status: pending}
+#   checks: []            # name, status (passed | failed | not_run | unavailable), source
+#   base_commit, commit   # actual commits, when known
+# milestones.<MS-ID>, one per planned milestone; every subtask belongs to one:
+#   subtasks: [FEAT-01, FEAT-02]
+#   review: {status: in_progress, round: 1}
+#   verification: {status: pending}
+#   checks: []            # milestone-level checks (PlayMode tests)
+#   base_commit, commit   # base_commit: HEAD before the first subtask (review base);
+#                         # commit: the commit of the review fixes
+#   review.findings.<MS-ID>-REV-<n>: summary, severity (P0-P3), decision (pending | fix |
+#       reject | defer), solution, status (open | fixed | rejected | deferred), source
+#   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
+#       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
+#       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# A subtask verified before milestones existed (own review and verification keys) keeps
+# them with finding IDs <FEAT-ID>-REV-<n> and the old rules.
+# rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
+#       status (open | fixed | confirmed | split), affected checks

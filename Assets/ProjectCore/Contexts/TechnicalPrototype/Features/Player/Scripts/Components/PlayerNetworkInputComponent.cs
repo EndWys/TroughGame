@@ -29,6 +29,7 @@ namespace ProjectCore.TechnicalPrototype
         public override void OnInput(NetworkRunner runner, NetworkInput input)
         {
             _localInputReader.Capture();
+            SendLookToCamera();
 
             Vector2 moveDirection = _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.Move);
             // Remembered even while the mouse attacks, so the next gamepad attack knows the last direction.
@@ -43,16 +44,31 @@ namespace ProjectCore.TechnicalPrototype
             {
                 MoveDirection = Vector2.ClampMagnitude(moveDirection, 1f),
                 Buttons = buttons,
-                Aim = ReadAim(),
+                // Read on every poll, so a buffered attack takes the aim of the moment it starts.
+                Aim = ReadAim(_localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice),
+                LookAim = ReadAim(_localInputReader.ActiveDevice),
             });
         }
 
-        // Read on every poll, so a buffered attack takes the aim of the moment it starts.
-        private PlayerAimStateModel ReadAim()
+        // Local presentation only: the camera follows the current stick, not the remembered direction.
+        private void SendLookToCamera()
         {
-            LocalInputDeviceKind device =
-                _localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice;
+            LocalInputDeviceKind device = _localInputReader.ActiveDevice;
 
+            if (device == LocalInputDeviceKind.KeyboardMouse)
+            {
+                _localCamera.SetLookPoint(
+                    _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimPoint));
+                return;
+            }
+
+            _localCamera.SetLookStick(device == LocalInputDeviceKind.Gamepad
+                ? _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimStick)
+                : Vector2.zero);
+        }
+
+        private PlayerAimStateModel ReadAim(LocalInputDeviceKind device)
+        {
             if (device == LocalInputDeviceKind.KeyboardMouse &&
                 _localCamera.TryGetWorldPoint(
                     _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimPoint), out Vector2 point))

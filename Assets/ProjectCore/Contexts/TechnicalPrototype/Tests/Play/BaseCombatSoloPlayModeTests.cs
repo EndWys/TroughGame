@@ -195,9 +195,20 @@ namespace ProjectCore.TechnicalPrototype
             public bool CycleAttack;
             /// <summary>World point under the scripted mouse; without it the attack has no aim.</summary>
             public Vector2? AimPoint;
+            /// <summary>Screen position of the scripted mouse; unlike the world point it does not move with the camera.</summary>
+            public Vector2? AimScreenPoint;
             public Vector2 AimStick;
             /// <summary>Device of the attack press; by default the mouse when there is an aim point.</summary>
             public LocalInputDeviceKind? AttackDevice;
+            /// <summary>Last active device; by default the attack device, the mouse when there is an aim point.</summary>
+            public LocalInputDeviceKind? LookDevice;
+
+            public LocalInputDeviceKind ActiveDevice => LookDevice ?? AttackPressDevice;
+
+            private LocalInputDeviceKind AttackPressDevice => AttackDevice ??
+                (AimPoint.HasValue || AimScreenPoint.HasValue
+                    ? LocalInputDeviceKind.KeyboardMouse
+                    : LocalInputDeviceKind.Unknown);
 
             public void Capture() { }
 
@@ -210,7 +221,7 @@ namespace ProjectCore.TechnicalPrototype
 
                 return (T)(object)(actionPath switch
                 {
-                    PlayerInputActionConstants.AimPoint => ReadAimScreenPosition(),
+                    PlayerInputActionConstants.AimPoint => AimScreenPoint ?? ReadAimScreenPosition(),
                     PlayerInputActionConstants.AimStick => AimStick,
                     _ => Move,
                 });
@@ -220,9 +231,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
                     actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
-                return new LocalButtonStateData(isHeld, false, false, false,
-                    AttackDevice ??
-                    (AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown));
+                return new LocalButtonStateData(isHeld, false, false, false, AttackPressDevice);
             }
 
             // Through the scene camera, so the production conversion back to the world is exercised.
