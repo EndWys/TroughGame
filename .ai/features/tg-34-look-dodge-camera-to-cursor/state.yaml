@@ -16,7 +16,7 @@ git:
 rework:
   round: 0
 
-stage: architecture
+stage: review
 status: in_progress
 current_subtask: FEAT-02
 current_milestone: MS-01
@@ -42,6 +42,7 @@ subtasks:
     architecture: {status: agent_passed}
     implementation: {status: agent_passed}
     base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
+    commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
     checks:
       - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
       - {name: 'git diff --check', status: passed}
@@ -50,9 +51,16 @@ subtasks:
       - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '208/208, .ai/evidence/validation/20261225-111309-179-fb27df4a-EditMode'}
       - {name: 'PlayMode: PlayerAim 12/12, PlayerEntityState 7/7, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-111335-555-b4d9cbe3-PlayMode и шесть следующих до 111919-574'}
   FEAT-02:
-    architecture: {status: in_progress}
-    implementation: {status: pending}
-    checks: []
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: a1ad8f1675c45e67cf196c71f0c346e8c4d6be16
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-112500-716-b7612543-Compile'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '242/242, .ai/evidence/validation/20261225-112548-139-3fd09ad9-EditMode'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '213/213, .ai/evidence/validation/20261225-112814-594-a907502a-EditMode'}
+      - {name: 'PlayMode: PlayerAim 16/16, PlayerEntityState 7/7, CombatHitReaction 8/8, CombatAnimation 4/4, CombatDamage 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-113039-348-9887a392-PlayMode и шесть следующих до 113613-236; первый прогон PlayerAim 13/16 из-за препятствия на пути рывка в самом тесте'}
   FEAT-03:
     architecture: {status: pending}
     implementation: {status: pending}
@@ -61,7 +69,7 @@ milestones:
   MS-01:
     subtasks: [FEAT-01, FEAT-02]
     base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
-    review: {status: pending, round: 0}
+    review: {status: in_progress, round: 1}
     verification: {status: pending}
     checks: []
   MS-02:
@@ -72,7 +80,7 @@ milestones:
 
 next_action:
   owner: agent
-  description: 'Architecture of FEAT-02, then implementation.'
+  description: 'Review of MS-01 (code and network), then verification.'
 
 # Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
 # verification Case Owners). Keep current outcomes, not an event log; optional fields

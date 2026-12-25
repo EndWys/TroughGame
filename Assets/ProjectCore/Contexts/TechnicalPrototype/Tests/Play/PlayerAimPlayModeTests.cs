@@ -16,6 +16,10 @@ namespace ProjectCore.TechnicalPrototype
         private const float MaxAngleDegrees = 0.5f;
         private const int SwordSlot = 0;
         private const int ThrustSlot = 2;
+        private const float DodgeDistance = 1.6f;
+        private const float DodgeDistanceTolerance = 0.05f;
+        // West of the central tower: a full Dodge to the north-west, south-east or south-west meets no obstacle.
+        private static readonly Vector2 OpenGround = new Vector2(-1.3f, -1.4f);
 
         [UnityTest]
         public IEnumerator SoloAttackTurnsToTheAimPointStandingAndWhileMovingAway()
@@ -339,6 +343,185 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(facingAfter, Is.EqualTo(PlayerFacingDirection.SouthWest));
         }
 
+        [UnityTest]
+        public IEnumerator SoloDodgeGoesToTheAimPointStandingAndAgainstTheMovement()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            yield return PlaceAt(player, OpenGround);
+            Vector2 point = Position(player) + new Vector2(-3f, 2f);
+            input.AimPoint = point;
+            yield return WaitTicks(3);
+            var result = new DodgeResult();
+            yield return PerformDodge(player, input, result);
+            AssertDodge(result, point - result.Origin, PlayerFacingDirection.NorthWest);
+
+            // Walking north-west while aiming back to the south-east.
+            point = Position(player) + new Vector2(3f, -1f);
+            input.AimPoint = point;
+            input.Move = new Vector2(-1f, 1f).normalized;
+            yield return WaitTicks(6);
+            yield return PerformDodge(player, input, result);
+            AssertDodge(result, point - result.Origin, PlayerFacingDirection.SouthEast);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloGamepadDodgeFollowsTheRightStickItsLastAndItsFirstDirection()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.LookDevice = LocalInputDeviceKind.Gamepad;
+            yield return PlaceAt(player, OpenGround);
+
+            // The random direction of the untouched stick may lead into a wall, so only it is checked.
+            var result = new DodgeResult();
+            yield return PerformDodge(player, input, result);
+            Assert.That(result.Direction.magnitude, Is.EqualTo(1f).Within(0.001f));
+            AssertAngle(result.Direction, player.LatestLookAim.Value);
+
+            yield return PlaceAt(player, OpenGround);
+            input.AimStick = new Vector2(-0.5f, 0.3f);
+            yield return WaitTicks(3);
+            yield return PerformDodge(player, input, result);
+            AssertDodge(result, new Vector2(-5f, 3f), PlayerFacingDirection.NorthWest);
+
+            yield return PlaceAt(player, OpenGround);
+            input.AimStick = Vector2.zero;
+            input.Move = Vector2.right;
+            yield return WaitTicks(3);
+            yield return PerformDodge(player, input, result);
+            AssertDodge(result, new Vector2(-5f, 3f), PlayerFacingDirection.NorthWest);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloAimAndMovementChangedDuringTheDodgeApplyAfterIt()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            yield return PlaceAt(player, OpenGround);
+            Vector2 start = Position(player);
+            Vector2 point = start + new Vector2(-3f, 2f);
+            input.AimPoint = point;
+            yield return WaitTicks(3);
+
+            var result = new DodgeResult();
+            yield return PerformDodge(player, input, result, () =>
+            {
+                input.AimPoint = start + new Vector2(3f, -2f);
+                input.Move = new Vector2(1f, -1f).normalized;
+                Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+            });
+
+            AssertDodge(result, point - result.Origin, PlayerFacingDirection.NorthWest);
+            Assert.That(result.FacingAfter, Is.EqualTo(PlayerFacingDirection.SouthEast));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloStandingDodgeBufferedInTheAttackTakesTheAimOfItsStart()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            yield return PlaceAt(player, OpenGround);
+            Vector2 start = Position(player);
+            input.AimPoint = start + new Vector2(3f, 2f);
+            yield return WaitTicks(3);
+
+            Vector2 point = start + new Vector2(-3f, -1f);
+            var result = new DodgeResult();
+            bool attacked = false;
+            bool pressed = false;
+            bool finished = false;
+            input.Attack = true;
+
+            yield return RunTickSequence(() =>
+            {
+                if (player.CurrentState == PlayerEntityState.Attack)
+                {
+                    attacked = true;
+                    input.Attack = false;
+                    // The sword window opens with 9 ticks left; the press lives 9 ticks.
+                    int remaining = player.StateTimerRemainingTicks;
+                    input.Dodge = !pressed && remaining <= 14;
+                    pressed |= input.Dodge;
+
+                    if (remaining <= 12)
+                    {
+                        input.AimPoint = point;
+                    }
+                }
+                else if (player.CurrentState == PlayerEntityState.Dodge)
+                {
+                    result.Record(player);
+                }
+                else if (attacked)
+                {
+                    finished = true;
+                }
+            }, () => finished, 8f);
+
+            Assert.That(pressed, Is.True);
+            Assert.That(result.Ticks, Is.GreaterThan(0), "the buffered Dodge ran");
+            AssertDodge(result, point - result.Origin, PlayerFacingDirection.SouthWest);
+        }
+
+        /// <summary>One Dodge press; lasts until the second tick after the Dodge.</summary>
+        private IEnumerator PerformDodge(
+            PlayerNetworkEntityComponent player,
+            ScriptedPlayerInputReader input,
+            DodgeResult result,
+            Action duringDodge = null)
+        {
+            int ticksAfter = 0;
+            result.Ticks = 0;
+            input.Dodge = true;
+
+            yield return RunTickSequence(() =>
+            {
+                if (player.CurrentState == PlayerEntityState.Dodge)
+                {
+                    input.Dodge = false;
+                    result.Record(player);
+                    duringDodge?.Invoke();
+                }
+                else if (result.Ticks > 0 && ++ticksAfter == 2)
+                {
+                    result.FacingAfter = player.FacingDirection;
+                }
+            }, () => ticksAfter >= 2, 8f);
+
+            input.Move = Vector2.zero;
+        }
+
+        private IEnumerator PlaceAt(PlayerNetworkEntityComponent player, Vector2 position)
+        {
+            bool placed = false;
+
+            yield return RunTickSequence(() =>
+            {
+                player.transform.position = position;
+                Physics2D.SyncTransforms();
+                placed = true;
+            }, () => placed, 6f);
+            yield return WaitTicks(3);
+        }
+
+        private static void AssertDodge(DodgeResult result, Vector2 expected, PlayerFacingDirection facing)
+        {
+            AssertAngle(result.Direction, expected);
+            Vector2 path = result.End - result.Origin;
+            Assert.That(path.magnitude, Is.EqualTo(DodgeDistance).Within(DodgeDistanceTolerance));
+            AssertAngle(path, result.Direction);
+            Assert.That(result.Facing, Is.EqualTo(facing));
+        }
+
         private IEnumerator AttackAndCheck(
             PlayerNetworkEntityComponent player,
             ScriptedPlayerInputReader input,
@@ -491,6 +674,31 @@ namespace ProjectCore.TechnicalPrototype
             return registry.GetByType(EnemyNetworkEntityConstants.Enemy)
                 .OfType<EnemyNetworkEntityComponent>()
                 .Single(enemy => !known.Contains(enemy.EntityId));
+        }
+
+        private sealed class DodgeResult
+        {
+            public int Ticks;
+            public Vector2 Origin;
+            public Vector2 End;
+            public Vector2 Direction;
+            public PlayerFacingDirection Facing;
+            public PlayerFacingDirection FacingAfter;
+
+            /// <summary>Called on every Dodge tick: the first one fixes the values the Dodge must keep.</summary>
+            public void Record(PlayerNetworkEntityComponent player)
+            {
+                if (Ticks++ == 0)
+                {
+                    Origin = player.transform.position;
+                    Direction = player.DodgeDirection;
+                    Facing = player.FacingDirection;
+                }
+
+                Assert.That(player.DodgeDirection, Is.EqualTo(Direction));
+                Assert.That(player.FacingDirection, Is.EqualTo(Facing));
+                End = player.transform.position;
+            }
         }
 
         private sealed class AttackResult

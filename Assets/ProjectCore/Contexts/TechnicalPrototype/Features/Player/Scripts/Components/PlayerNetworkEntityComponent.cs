@@ -19,6 +19,7 @@ namespace ProjectCore.TechnicalPrototype
         ICombatInvulnerabilityMutator,
         ICombatActionMutator,
         IPlayerFacingDirectionMutator,
+        IPlayerDodgeDirectionMutator,
         IPlayerAttackSelectionMutator,
         ICombatHealthMutator,
         ICombatHitReactionMutator
@@ -65,6 +66,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] public NetworkButtons PreviousButtons { get; private set; }
         [Networked] public PlayerAimStateModel LatestAim { get; private set; }
         [Networked] public PlayerAimStateModel LatestLookAim { get; private set; }
+        [Networked] public Vector2 DodgeDirection { get; private set; }
         [Networked] public TickTimer InvulnerabilityStartTimer { get; private set; }
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
@@ -86,6 +88,15 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             FacingDirection = facingDirection;
+        }
+
+        #endregion
+
+        #region Dodge Direction
+
+        public void SetDodgeDirection(Vector2 direction)
+        {
+            DodgeDirection = direction;
         }
 
         #endregion

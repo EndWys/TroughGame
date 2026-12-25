@@ -65,7 +65,7 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             // Presses of the same tick are indistinguishable, so Dodge deterministically wins.
-            if (pressed.IsSet(PlayerButton.Dodge) && direction.sqrMagnitude > 0f)
+            if (pressed.IsSet(PlayerButton.Dodge))
             {
                 Buffer(InputCommandConstants.DodgeCommandId);
             }

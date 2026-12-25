@@ -485,7 +485,8 @@ namespace ProjectCore.TechnicalPrototype
 
         private sealed class DirectionalInputReader : ILocalInputReader
         {
-            public LocalInputDeviceKind ActiveDevice => LocalInputDeviceKind.Unknown;
+            // The right stick reads as deflected right too, so the Dodge goes the way of the walk.
+            public LocalInputDeviceKind ActiveDevice => LocalInputDeviceKind.Gamepad;
 
             public void Capture() { }
 

@@ -36,6 +36,7 @@ namespace ProjectCore.TechnicalPrototype
         private TestCombatAction _combatAction;
         private TestInvulnerability _invulnerability;
         private TestFacing _facing;
+        private TestDodgeDirection _dodgeDirection;
         private TestBody _body;
 
         [SetUp]
@@ -90,6 +91,7 @@ namespace ProjectCore.TechnicalPrototype
             _invulnerability = new TestInvulnerability();
             _facing = new TestFacing();
             _body = new TestBody();
+            _dodgeDirection = new TestDodgeDirection();
             var container = new DiContainer();
             container.Bind<IClassFactory>().To<ClassFactory>().AsSingle();
             container.Bind<IInputBufferController>().FromInstance(_buffer);
@@ -98,6 +100,7 @@ namespace ProjectCore.TechnicalPrototype
             container.Bind<ICombatInvulnerabilityMutator>().FromInstance(_invulnerability);
             container.Bind<IPlayerFacingDirectionMutator>().FromInstance(_facing);
             container.Bind<IMovementBodyVelocityMutator>().FromInstance(_body);
+            container.Bind<IPlayerDodgeDirectionMutator>().FromInstance(_dodgeDirection);
             container.Bind<ICombatActionMutator>().FromInstance(_combatAction);
             container.Bind<IPlayerInputStateAccessor>().FromInstance(_inputState);
             container.Bind<IPlayerAttackSelectionAccessor>().FromInstance(_selection);
@@ -291,14 +294,17 @@ namespace ProjectCore.TechnicalPrototype
             _attack.Init();
             _dodge.Init();
             PlayerFacingDirection facing = _facing.FacingDirection;
-            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
             _buffer.AttackBuffered = false;
             _hitReaction.IsHitstunActive = true;
 
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
             _attack.Enter();
             _attack.Tick(Payload(Vector2.left));
             _attack.Exit();
+            // The Dodge turns to the aim of its start only.
+            _inputState.LatestLookAim = default;
             _dodge.Enter();
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
             _dodge.Tick(Payload(Vector2.left));
             _hitstun.Tick(Payload(Vector2.left));
             _dead.Tick(Payload(Vector2.left));
@@ -399,6 +405,12 @@ namespace ProjectCore.TechnicalPrototype
             InitForTransitions();
             _stateData.CurrentState = from;
             _attack.Enter();
+            if (from == PlayerEntityState.Dodge)
+            {
+                _dodge.Enter();
+                Assert.That(_dodgeDirection.DodgeDirection, Is.Not.EqualTo(Vector2.zero));
+            }
+
             _invulnerability.StartInvulnerability(0, 10);
             _hitReaction.IsHitstunActive = true;
 
@@ -411,7 +423,11 @@ namespace ProjectCore.TechnicalPrototype
                 Assert.That(_machine.TryGetActiveAttack(out _), Is.False);
             }
 
-            if (from == PlayerEntityState.Dodge) Assert.That(_invulnerability.IsInvulnerable, Is.False);
+            if (from == PlayerEntityState.Dodge)
+            {
+                Assert.That(_invulnerability.IsInvulnerable, Is.False);
+                Assert.That(_dodgeDirection.DodgeDirection, Is.EqualTo(Vector2.zero));
+            }
         }
 
         [Test]
@@ -471,6 +487,7 @@ namespace ProjectCore.TechnicalPrototype
         public void DodgeMovesAndProtectsOnlyInActiveAndReturnsAfterRecovery()
         {
             _dodge.Init();
+            _inputState.LatestLookAim = Toward(Vector2.right);
 
             _dodge.Enter();
             Assert.That(_invulnerability.Delay, Is.EqualTo(2));
@@ -482,18 +499,92 @@ namespace ProjectCore.TechnicalPrototype
                 _timer.StateTimerRemainingTicks = 20 - elapsed;
                 bool isActive = elapsed >= 2 && elapsed < 14;
 
-                Assert.That(_dodge.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Dodge));
+                Assert.That(_dodge.Tick(Payload(Vector2.zero)), Is.EqualTo(PlayerEntityState.Dodge));
                 Assert.That(_body.Velocity,
                     Is.EqualTo(isActive ? Vector2.right * _dodgeConfig.Speed : Vector2.zero), $"tick {elapsed}");
             }
 
             _timer.StateTimerRemainingTicks = 0;
-            Assert.That(_dodge.Tick(Payload(Vector2.right)), Is.EqualTo(PlayerEntityState.Locomotion));
+            Assert.That(_dodge.Tick(Payload(Vector2.zero)), Is.EqualTo(PlayerEntityState.Locomotion));
             Assert.That(_body.Velocity, Is.EqualTo(Vector2.zero));
 
             _invulnerability.StartInvulnerability(0, 1);
             _dodge.Exit();
             Assert.That(_invulnerability.IsInvulnerable, Is.False);
+        }
+
+        [Test]
+        public void DodgeEnterFixesTheUnitDirectionOfThePointAimAndTurnsToIt()
+        {
+            _dodge.Init();
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
+
+            _dodge.Enter();
+
+            AssertDodgeDirection(new Vector2(-0.6f, 0.8f));
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
+        [Test]
+        public void DodgeEnterTakesTheStickDirectionAndTheFacingWithoutAnAim()
+        {
+            _dodge.Init();
+            _inputState.LatestLookAim = Toward(new Vector2(-3f, -4f));
+            _dodge.Enter();
+            AssertDodgeDirection(new Vector2(-0.6f, -0.8f));
+            _dodge.Exit();
+
+            _inputState.LatestLookAim = default;
+            _dodge.Enter();
+
+            AssertDodgeDirection(new Vector2(-1f, -1f).normalized);
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthWest));
+        }
+
+        [Test]
+        public void DodgeKeepsItsVelocityAndFacingWhileTheAimAndTheMovementChange()
+        {
+            _dodge.Init();
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
+            _dodge.Enter();
+            Vector2 expected = _dodgeDirection.DodgeDirection * _dodgeConfig.Speed;
+
+            // 60 Hz: the Active ticks are 2..13; the movement is weak, zero or opposite.
+            Vector2[] movements = { Vector2.zero, new Vector2(0.05f, 0f), Vector2.right, Vector2.down };
+
+            for (int elapsed = 2; elapsed < 14; elapsed++)
+            {
+                _timer.StateTimerRemainingTicks = 20 - elapsed;
+                _inputState.LatestLookAim = Toward(movements[elapsed % movements.Length] + Vector2.right * 0.5f);
+
+                _dodge.Tick(Payload(movements[elapsed % movements.Length]));
+
+                Assert.That(_body.Velocity, Is.EqualTo(expected), $"tick {elapsed}");
+                Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+            }
+        }
+
+        [Test]
+        public void DodgeTakesTheLookAimAndNotTheAttackAim()
+        {
+            _dodge.Init();
+            _inputState.LatestAim = AimAt(new Vector2(-3f, 4f));
+            _inputState.LatestLookAim = AimAt(new Vector2(4f, -3f));
+
+            _dodge.Enter();
+
+            AssertDodgeDirection(new Vector2(0.8f, -0.6f));
+        }
+
+        [Test]
+        public void DodgeExitClearsTheDirection()
+        {
+            _dodge.Init();
+            _dodge.Enter();
+
+            _dodge.Exit();
+
+            Assert.That(_dodgeDirection.DodgeDirection, Is.EqualTo(Vector2.zero));
         }
 
         [Test]
@@ -521,6 +612,18 @@ namespace ProjectCore.TechnicalPrototype
             Kind = PlayerAimKind.Point,
             Value = (Vector2)_root.transform.position + offsetFromRoot,
         };
+
+        private static PlayerAimStateModel Toward(Vector2 direction) => new PlayerAimStateModel
+        {
+            Kind = PlayerAimKind.Direction,
+            Value = direction,
+        };
+
+        private void AssertDodgeDirection(Vector2 expected)
+        {
+            Assert.That(Vector2.Distance(_dodgeDirection.DodgeDirection, expected), Is.LessThan(0.0001f),
+                _dodgeDirection.DodgeDirection.ToString("F4"));
+        }
 
         private void AssertDirection(Vector2 expected)
         {
@@ -709,6 +812,12 @@ namespace ProjectCore.TechnicalPrototype
         {
             public PlayerFacingDirection FacingDirection { get; private set; }
             public void SetFacingDirection(PlayerFacingDirection facingDirection) { FacingDirection = facingDirection; }
+        }
+
+        private sealed class TestDodgeDirection : IPlayerDodgeDirectionMutator
+        {
+            public Vector2 DodgeDirection { get; private set; }
+            public void SetDodgeDirection(Vector2 direction) { DodgeDirection = direction; }
         }
 
         private sealed class TestBody : IMovementBodyVelocityMutator

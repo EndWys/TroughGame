@@ -3,19 +3,22 @@ using UnityEngine;
 
 namespace ProjectCore.GameCore
 {
+    /// <summary>Moves the body in the Active phase along the direction source, which must give a unit vector.</summary>
     public sealed class DodgeProcessor<TStateType, TStatePayload> :
         IMovementStateProcessor<TStateType, TStatePayload>
         where TStateType : struct, Enum
-        where TStatePayload : struct, ILocomotionPayload
+        where TStatePayload : struct
     {
         private readonly IMovementBodyVelocityMutator _movementBodyVelocityMutator;
         private readonly Func<ActionPhaseSnapshotData> _phaseSource;
+        private readonly Func<Vector2> _directionSource;
         private readonly DodgeMovementConfig _dodgeMovementConfig;
         private readonly TStateType _locomotionMovementState;
 
         public DodgeProcessor(
             IMovementBodyVelocityMutator movementBodyVelocityMutator,
             Func<ActionPhaseSnapshotData> phaseSource,
+            Func<Vector2> directionSource,
             DodgeMovementConfig dodgeMovementConfig,
             TStateType locomotionMovementState)
         {
@@ -23,6 +26,8 @@ namespace ProjectCore.GameCore
                 throw new ArgumentNullException(nameof(movementBodyVelocityMutator));
             _phaseSource = phaseSource ??
                 throw new ArgumentNullException(nameof(phaseSource));
+            _directionSource = directionSource ??
+                throw new ArgumentNullException(nameof(directionSource));
             _dodgeMovementConfig = dodgeMovementConfig ??
                 throw new ArgumentNullException(nameof(dodgeMovementConfig));
             _locomotionMovementState = locomotionMovementState;
@@ -42,7 +47,7 @@ namespace ProjectCore.GameCore
             }
 
             _movementBodyVelocityMutator.Velocity = snapshot.Phase == ActionPhase.Active
-                ? Vector2.ClampMagnitude(payload.Direction, 1f) * _dodgeMovementConfig.Speed
+                ? _directionSource() * _dodgeMovementConfig.Speed
                 : Vector2.zero;
             resultState = default;
             return false;
