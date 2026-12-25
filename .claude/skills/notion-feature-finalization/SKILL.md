@@ -9,7 +9,8 @@ disable-model-invocation: true
 ## Dispatch
 
 Used only at `notion_finalization`: all planned subtasks are done and the developer
-accepted the whole feature. After a separate explicit developer "yes", the coordinator
+accepted the whole feature. After the developer's explicit "yes" to the listed Notion
+changes (it may come in the same answer as the acceptance), the coordinator
 dispatches the `notion-finalizer` subagent with this skill's absolute path and these
 values: the readiness acceptance (who, reference, scope), exact target IDs, desired
 task statuses, the feature status («Реализована» for a whole accepted feature), short accepted decisions missing from the original

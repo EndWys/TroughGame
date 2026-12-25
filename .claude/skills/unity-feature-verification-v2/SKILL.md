@@ -80,7 +80,9 @@ Before the list, in every mode and class, the coordinator runs the
 At `manual_check` (Automatic) or the start of `acceptance` (Manual) the coordinator
 lists every `pending_developer` case of the feature, grouped by scene or setup, each
 with starting conditions, actions and what to judge, plus what the agent verified and
-what it could not. The developer answers once: all fine, or the case IDs and what felt
+what it could not. In Automatic the list is part of the
+[final message](../unity-feature-acceptance-v2/SKILL.md#final-message-in-automatic).
+The developer answers once: all fine, or the case IDs and what felt
 or looked wrong. Matching cases become `passed`; remarks go to
 [unity-feature-rework](../unity-feature-rework/SKILL.md).
 
@@ -102,7 +104,8 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
 - **Network cases.** A case about replication, roles or latency runs with `-Network`:
   host in the main Editor, client in the MPPM virtual player, the same scenario file in
   both (`pt.Role`, `pt.IsHost`/`pt.IsClient`). Start with `pt.StartNetwork()`; exchange
-  steps and values with `pt.Signal`/`pt.WaitSignal` and `pt.Publish`/`pt.WaitValue`; the
+  steps and values with `pt.Signal`/`pt.WaitSignal` and `pt.Publish`/`pt.WaitValue` (when one role's scenario fails,
+  the other role's waits end at once; judge the role that failed first); the
   side that observes the replicated result makes the `pt.Check`. Example:
   `Tools/AI/Playtest/Scenarios/Network-Move-TechnicalPrototype.cs`. Never restart a
   Fusion session inside a scenario.
@@ -134,7 +137,8 @@ agent `CASE-*` list and the comparison base. It never runs in the implementer's 
   200 ms, jitter 50 ms, loss 5%) runs once per task: on the final network milestone marked
   in the plan (its verification covers the network cases of all milestones), in a bugfix
   or rework whose fix changes network code (final retest), or when the developer asks.
-  Under `standard`, `agent_passed` only when both profiles pass. A case that passes
+  Under `standard`, `agent_passed` only when both profiles pass; a case that fails `ideal` is not started in
+  `poor` (`not_run`) and runs in both after the fix. A case that passes
   `ideal` and fails `poor` is a finding (the mechanic is not ready for a bad connection),
   never a reason to drop the profile or loosen the check; record the failing profile.
   `good` (40 ms), `typical` (100 ms, loss 1%) and `lag<ms>[jit<ms>][loss<percent>]` are

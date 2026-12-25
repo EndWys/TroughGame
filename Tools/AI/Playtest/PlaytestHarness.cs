@@ -50,6 +50,8 @@ public sealed class Playtest
     private NetworkRunner _startRunner;
     private VirtualPad _pad;
     private string _setupProblem;
+    private bool _peerFailed;
+    private float _nextPeerCheck;
     private readonly List<MonoBehaviour> _hiddenOverlays = new List<MonoBehaviour>();
     private readonly Dictionary<string, bool> _toolOriginal = new Dictionary<string, bool>();
 
@@ -87,6 +89,8 @@ public sealed class Playtest
         }
     }
 
+    /// In a network run every wait ends early once the peer's scenario has failed: the case has its verdict, and the
+    /// state this role waits for will not come.
     public async Task<bool> Until(Func<bool> condition, float timeoutSeconds, Action everyFrame = null)
     {
         float deadline = Time.realtimeSinceStartup + timeoutSeconds;
@@ -94,6 +98,7 @@ public sealed class Playtest
         {
             everyFrame?.Invoke();
             if (condition()) return true;
+            if (PeerFailed()) return condition();
             await Task.Yield();
         }
         return condition();
@@ -282,10 +287,32 @@ public sealed class Playtest
 
     public void Signal(string name) => File.WriteAllText(SyncPath("signal." + name), Role);
 
+    /// False on a timeout or as soon as the peer's scenario ended without this signal.
     public async Task<bool> WaitSignal(string name, float timeoutSeconds = -1)
     {
         string path = SyncPath("signal." + name);
-        return await Until(() => File.Exists(path), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        await Until(() => File.Exists(path) || PeerSignaled("ended"), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        return File.Exists(path);
+    }
+
+    /// The entry point calls this when this role's scenario is over; the peer then stops waiting for it.
+    public void SignalEnd(bool failed)
+    {
+        if (failed) Signal("failed." + Role);
+        Signal("ended." + Role);
+    }
+
+    private bool PeerSignaled(string state) =>
+        _syncDirectory != null && File.Exists(SyncPath("signal." + state + (IsHost ? ".client" : ".host")));
+
+    private bool PeerFailed()
+    {
+        if (_peerFailed || _syncDirectory == null) return _peerFailed;
+        if (Time.realtimeSinceStartup < _nextPeerCheck) return false;
+        _nextPeerCheck = Time.realtimeSinceStartup + 0.5f;
+        _peerFailed = PeerSignaled("failed");
+        if (_peerFailed) Note("the peer's scenario failed first: waits of this role were cut short, so its later failed checks may only follow from that");
+        return _peerFailed;
     }
 
     public void Publish(string key, object value) =>
@@ -299,7 +326,7 @@ public sealed class Playtest
 
     public async Task<string> WaitValue(string key, float timeoutSeconds = -1)
     {
-        await Until(() => Read(key) != null, timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
+        await Until(() => Read(key) != null || PeerSignaled("ended"), timeoutSeconds > 0 ? timeoutSeconds : TimeoutSeconds);
         return Read(key);
     }
 
@@ -652,8 +679,8 @@ public static class PlaytestEntry
         catch (Exception e)
         {
             error = e.GetType().Name + ": " + e.Message;
-            try { pt.Signal("failed." + role); } catch { }
         }
+        try { pt.SignalEnd(error != null || pt.Failed > 0); } catch { }
         return pt.Finish(error);
     }
 }

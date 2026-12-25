@@ -31,8 +31,9 @@ if ($Filter -and $Filter.Contains('|')) {
 }
 
 $projectRoot = if ($ProjectRoot) { [System.IO.Path]::GetFullPath($ProjectRoot) } else { [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) }
-# A test run that is still going after this long has hung in every recorded case (normal runs take about a minute).
-$testTimeoutSeconds = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 300 }
+# The longest known runs: EditMode a few seconds, all PlayMode tests of one context 322 s. Compilation and tests
+# together must fit the 600 s a foreground tool call may take.
+$testTimeoutSeconds = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } elseif ($Mode -eq 'PlayMode') { 480 } else { 300 }
 # How long the whole run may wait for an open Editor that is reloading scripts (a reload took up to about 40 s).
 $script:reloadSecondsLeft = [Math]::Min($TimeoutSeconds, 120)
 $resolvedOutputDirectory = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
@@ -321,8 +322,14 @@ function Wait-ForRecompile {
 
         $payload = Get-PipelinePayload -Envelope $statusCommand.Envelope
         $statusValue = [string](Get-PropertyValue -Object $payload -Name 'status')
-        if ((Get-PropertyValue -Object $payload -Name 'failed') -eq $true -or (Get-PropertyValue -Object $payload -Name 'compilationFailed') -eq $true -or $statusValue -eq 'failed') {
+        # Until the compilation ends, compilationFailed still describes the previous one.
+        if ($statusValue -eq 'compiling') { continue }
+        $errorCount = @(Get-PropertyValue -Object $payload -Name 'errors' | Where-Object { $_ }).Count
+        if ((Get-PropertyValue -Object $payload -Name 'failed') -eq $true -or $statusValue -eq 'failed' -or $errorCount -gt 0) {
             return [pscustomobject]@{ Outcome = 'failed'; Payload = $payload }
+        }
+        if ((Get-PropertyValue -Object $payload -Name 'compilationFailed') -eq $true) {
+            return [pscustomobject]@{ Outcome = 'no_errors'; Payload = $payload }
         }
         if ($statusCommand.ExitCode -eq 0 -and $statusValue -in @('completed', 'up_to_date', 'idle')) {
             return [pscustomobject]@{ Outcome = 'passed'; Payload = $payload }
@@ -452,6 +459,11 @@ $recompileResult = Wait-ForRecompile -Deadline $deadline
 if ($recompileResult.Outcome -eq 'failed') {
     Write-ValidationResult -Status 'failed' -ExitCode 6 -Message 'Connected Editor compilation failed.' -ResolvedMode 'connected_editor' -Details $recompileResult.Payload
 }
+if ($recompileResult.Outcome -eq 'no_errors') {
+    # Seen when bee_backend.exe crashed (0xc0000005) while Windows was almost out of memory.
+    $freeMemory = try { "$([int]((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreeVirtualMemory / 1024)) MB" } catch { 'unknown' }
+    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "The Editor reports a failed compilation but no compiler errors, so this is not a verdict about the code. Look for the cause in the Editor Console and Editor.log: the build tool may have crashed (free Windows memory now: $freeMemory), or errors of an earlier compilation still stand." -ResolvedMode 'connected_editor' -Details $recompileResult.Payload
+}
 if ($recompileResult.Outcome -eq 'timeout') {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message 'Connected Editor compilation did not complete before the timeout.' -ResolvedMode 'connected_editor'
 }
@@ -477,7 +489,10 @@ if ($testResult.Outcome -eq 'failed') {
     Write-ValidationResult -Status 'failed' -ExitCode 8 -Message "Connected Editor $testMode tests failed." -ResolvedMode $testMode -Details $testResult.Payload
 }
 if ($testResult.Outcome -eq 'timeout') {
-    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not finish within $testTimeoutSeconds s. The Editor is likely hung: do not start another run; restart the Editor." -ResolvedMode $testMode
+    $answers = (Invoke-PipelineCommand -Label 'editor-status-after-timeout' -CommandArguments @('editor status')).ExitCode -eq 0
+    $advice = if ($answers) { "The Editor still answers, so the run may only be long: do not start another run or restart the Editor; check 'unity command test status' in a few minutes. For a set that is known to be long pass -TimeoutSeconds or a narrower -Filter." }
+        else { 'The Editor does not answer and is likely hung: do not start another run; restart the Editor.' }
+    Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not finish within $testTimeoutSeconds s. $advice" -ResolvedMode $testMode
 }
 if ($testResult.Outcome -ne 'passed') {
     Write-ValidationResult -Status 'not_completed' -ExitCode 6 -Message "Connected Editor $testMode tests did not complete." -ResolvedMode $testMode -Details $testResult.Payload

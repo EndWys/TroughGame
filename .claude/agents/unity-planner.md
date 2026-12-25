@@ -18,7 +18,8 @@ proposing; separate existing mechanisms from proposals.
 
 Write only the stage's own document: `.ai/features/<feature>/feature-plan.md` or
 `.ai/features/<feature>/subtasks/<FEAT-ID>/architecture.md`. Never edit code, assets,
-requirements, state or decisions; never commit. Bash is for inspection only (Git
+requirements, state or decisions; never commit. Write the document with the Write or
+Edit tool; Bash is for inspection only (Git
 read commands, read-only Unity CLI queries with `--project-path D:/Repositories/TroughGame`).
 Never call Notion. Do not ask the developer: return the document path, the RQ/AC
 coverage self-check, open questions that change behavior, ownership, networking

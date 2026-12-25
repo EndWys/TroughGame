@@ -521,8 +521,8 @@ if ($isBatch) {
     # Scenarios of a profile that a stop left unstarted are listed, never silently dropped.
     function Add-NotRunCases {
         param([int]$FromIndex, [string]$ProfileName, [string]$Reason)
-        for ($rest = $FromIndex; $rest -lt $scenarioFiles.Count; $rest++) {
-            $script:cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($scenarioFiles[$rest]); profile = $ProfileName; status = 'not_run'; exit_code = 5
+        for ($rest = $FromIndex; $rest -lt $profileFiles.Count; $rest++) {
+            $script:cases += [pscustomobject][ordered]@{ scenario = [System.IO.Path]::GetFileNameWithoutExtension($profileFiles[$rest]); profile = $ProfileName; status = 'not_run'; exit_code = 5
                 message = $Reason; evidence_directory = $null }
         }
     }
@@ -544,8 +544,16 @@ if ($isBatch) {
     $lastProfileIndex = -1
     foreach ($profileName in $profileList) {
         $lastProfileIndex++
+        # A scenario that already failed in an earlier profile has its verdict and runs again after the fix anyway.
+        $failedNames = @($cases | Where-Object { $_.status -eq 'failed' -or ($_.status -eq 'not_completed' -and $_.message -match 'does not compile') } | ForEach-Object { $_.scenario })
+        $profileFiles = @($scenarioFiles | Where-Object { $failedNames -notcontains [System.IO.Path]::GetFileNameWithoutExtension($_) })
+        foreach ($name in @($failedNames | Select-Object -Unique)) {
+            $cases += [pscustomobject][ordered]@{ scenario = $name; profile = $profileName; status = 'not_run'; exit_code = 5
+                message = "not run: $name already failed in an earlier profile"; evidence_directory = $null }
+        }
+        if ($profileFiles.Count -eq 0) { continue }
         $batchStarted = Get-Date
-        $open = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
+        $open = Invoke-Child -File $profileFiles[0] -ChildLabel "$Label/_session/$profileName" -Profile $profileName -SessionMode 'Open'
         if ($open.Code -ne 0) {
             $cases += [pscustomobject][ordered]@{ scenario = '(session)'; profile = $profileName; status = $(if ($open.Child) { $open.Child.status } else { 'not_completed' }); exit_code = $open.Code
                 message = $(if ($open.Child) { $open.Child.message } else { "no result: $($open.Text.Trim())" }); evidence_directory = $(if ($open.Child) { $open.Child.evidence_directory } else { $null }) }
@@ -556,8 +564,8 @@ if ($isBatch) {
         $sessionOpen = $true
         $fresh = $true
         $budgetEnds = $batchStarted.AddMinutes($MaxBatchMinutes)
-        for ($index = 0; $index -lt $scenarioFiles.Count; $index++) {
-            $file = $scenarioFiles[$index]
+        for ($index = 0; $index -lt $profileFiles.Count; $index++) {
+            $file = $profileFiles[$index]
             $caseName = [System.IO.Path]::GetFileNameWithoutExtension($file)
             if ((Get-Date) -gt $budgetEnds) {
                 # The time budget is per profile: the next profile starts with a fresh timer.
@@ -609,7 +617,7 @@ if ($isBatch) {
                 $cases += $entry
                 if ($severity[$run.Code] -gt $severity[$worst]) { $worst = $run.Code }
                 $fresh = $false
-                if ($index -ge $scenarioFiles.Count - 1) { break }
+                if ($index -ge $profileFiles.Count - 1) { break }
                 # A scenario that did not compile never touched the session.
                 if ($run.Child -and $run.Child.message -match 'does not compile|compile check in time') { continue }
                 # A scenario that left or broke the session (a peer is gone, or no role result) or left the shared game
@@ -631,7 +639,7 @@ if ($isBatch) {
             }
         }
         if (-not $sessionOpen) { break }
-        $close = Invoke-Child -File $scenarioFiles[0] -ChildLabel "$Label/_session/$profileName-close" -Profile $profileName -SessionMode 'Close'
+        $close = Invoke-Child -File $profileFiles[0] -ChildLabel "$Label/_session/$profileName-close" -Profile $profileName -SessionMode 'Close'
         if ($close.Code -ne 0) {
             $cases += [pscustomobject][ordered]@{ scenario = '(session close)'; profile = $profileName; status = $(if ($close.Child) { $close.Child.status } else { 'not_completed' }); exit_code = $close.Code
                 message = $(if ($close.Child) { $close.Child.message } else { "no result: $($close.Text.Trim())" }); evidence_directory = $(if ($close.Child) { $close.Child.evidence_directory } else { $null }) }
@@ -681,6 +689,11 @@ if ($Network -and $NetworkProfile -eq 'standard') {
         if ($severity[$code] -gt $severity[$worst]) { $worst = $code }
         # A changed project or a missing Editor makes the remaining profiles meaningless.
         if ($code -eq 7 -or $code -eq 4) { break }
+        # A failed scenario has its verdict and runs again after the fix anyway.
+        if ($profileName -eq 'ideal' -and ($code -eq 1 -or ($child -and $child.message -match 'does not compile'))) {
+            $profiles += [pscustomobject][ordered]@{ profile = 'poor'; status = 'not_run'; exit_code = 5; message = 'not run: the scenario already failed in ideal'; evidence_directory = $null }
+            break
+        }
     }
     $names = @{ 0 = 'passed'; 1 = 'failed'; 4 = 'editor_unavailable'; 5 = 'inconclusive'; 6 = 'not_completed'; 7 = 'project_changed' }
     $summary = ($profiles | ForEach-Object { "$($_.profile)=$($_.status)" }) -join ', '

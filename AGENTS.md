@@ -137,7 +137,7 @@ record `not_run`.
   check and the developer's explicit "yes" to publish (it may be asked together with the
   whole-feature acceptance question); never to `main`, never forced. Merge, rebase and
   release stay with the developer. Notion writes: in the feature workflow only its
-  finalization subagent after a "yes"; `/notion-gd` work follows that skill's gates.
+  finalization subagent after a "yes" to the listed changes; `/notion-gd` work follows that skill's gates.
   Tooling commits also need separate developer authorization.
 - A spike commits freely on its own `spike/*` branch and is pushed only after its
   report is accepted; it never gets a PR ([unity-spike](.claude/skills/unity-spike/SKILL.md)).

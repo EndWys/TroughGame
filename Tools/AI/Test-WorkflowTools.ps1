@@ -45,13 +45,16 @@ $exitCode = 0
 $started = Join-Path $PSScriptRoot 'test-run-started'
 if ($command -eq 'test run') { Set-Content -LiteralPath $started -Value '1' }
 $payload = switch ($command) {
-    'editor status' { @{ status = 'ready' } }
+    'editor status' { if ($scenario -eq 'hung-editor' -and (Test-Path -LiteralPath $started)) { $exitCode = 12 }; @{ status = 'ready' } }
     'script recompile_status' {
         if ($scenario -eq 'compile-failed-exit') { $exitCode = 6; @{ status = 'completed'; failed = $true; compilationFailed = $true } }
+        elseif ($scenario -eq 'build-tool-crash') { @{ status = 'completed'; failed = $false; errors = @(); compilationFailed = $true } }
+        # While compiling, compilationFailed still describes the previous compilation.
+        elseif ($scenario -eq 'compiling-after-failure' -and -not (Test-Path -LiteralPath $started)) { Set-Content -LiteralPath $started -Value '1'; @{ status = 'compiling'; failed = $false; errors = @(); compilationFailed = $true } }
         else { @{ status = 'completed'; failed = $false; compilationFailed = $false } }
     }
     'test status' {
-        if ($scenario -eq 'busy' -or ($scenario -eq 'hung' -and (Test-Path -LiteralPath $started))) { @{ status = 'running' } }
+        if ($scenario -eq 'busy' -or ($scenario -in @('hung', 'hung-editor') -and (Test-Path -LiteralPath $started))) { @{ status = 'running' } }
         elseif ($scenario -eq 'run-error' -and (Test-Path -LiteralPath $started)) { $exitCode = 6; [Console]::Error.WriteLine('error: Tests did not complete'); @{ status = 'error'; message = 'Tests did not complete' } }
         elseif ($scenario -eq 'empty') { @{ status = 'completed' } }
         # The real CLI exits 6 when a test failed and still prints the result.
@@ -76,7 +79,10 @@ exit $exitCode
         @{ Scenario = 'standing-compile-error'; Status = 'failed'; Exit = 6; Message = 'compilation failed' },
         @{ Scenario = 'run-error'; Status = 'not_completed'; Exit = 6; Message = 'tests did not complete'; Detail = 'Tests did not complete' },
         @{ Scenario = 'busy'; Status = 'not_completed'; Exit = 6; Message = 'still running an earlier test run' },
-        @{ Scenario = 'hung'; Status = 'not_completed'; Exit = 6; Message = 'did not finish within' }
+        @{ Scenario = 'build-tool-crash'; Status = 'not_completed'; Exit = 6; Message = 'no compiler errors' },
+        @{ Scenario = 'compiling-after-failure'; Status = 'passed'; Exit = 0 },
+        @{ Scenario = 'hung'; Status = 'not_completed'; Exit = 6; Message = 'did not finish within.*still answers' },
+        @{ Scenario = 'hung-editor'; Status = 'not_completed'; Exit = 6; Message = 'did not finish within.*likely hung' }
     )) {
         Remove-Item -LiteralPath (Join-Path $testRoot 'test-run-started') -ErrorAction SilentlyContinue
         $env:TROUGH_WORKFLOW_TEST_SCENARIO = $case.Scenario
