@@ -1,0 +1,110 @@
+# V2 feature state. Set the real feature ID.
+schema_version: 2
+workflow: unity-feature-development-v2
+feature: tg-34-look-dodge-camera-to-cursor
+
+mode: automatic          # manual | automatic; changed only by developer command
+task_class: L           # S | M | L | XL
+mode_authorization: 'Task message 2026-12-25: run in Automatic mode; class L and tg-34 confirmed by the developer in AskUserQuestion'  # quote or message reference of the developer's choice
+# class_history: 'S at start; M after requirements revision 1 (developer quote)'  # only after reclassification
+checkpoints: []         # extra developer stops, e.g. "playtest after FEAT-02"
+git:
+  branch: feature/tg-34-look-dodge-camera-to-cursor          # from git-flow start, e.g. feature/tg-13-camera-look-ahead
+  base: 3dec601a51d89a08fa5583e0113feab10ab9ebf6            # origin/main commit the branch started from
+  # pr: 'https://github.com/<owner>/<repo>/pull/<n>'  # after git-flow publish
+  # pr_review: 'PR review: 0 findings'  # short result when the feature has no run card
+rework:
+  round: 0
+
+stage: architecture
+status: in_progress
+current_subtask: FEAT-02
+current_milestone: MS-01
+
+results:
+  requirements:
+    status: accepted
+    source: 'Ответ разработчика 25.12.2026: «Принимаю». Notion: карточка «Игровой персонаж», три задачи Dev и задача QA; ответы разработчика 25.12.2026 на три вопроса.'
+  planning:
+    status: agent_passed
+    summary: 'feature-plan.md: FEAT-01, FEAT-02 в MS-01 (последний сетевой этап), FEAT-03 в MS-02; все RQ/AC покрыты.'
+  manual_check:
+    status: pending     # automatic only; not_applicable in manual
+  acceptance:
+    status: pending
+  notion_finalization:
+    status: pending
+  retrospective:
+    status: pending
+
+subtasks:
+  FEAT-01:
+    architecture: {status: agent_passed}
+    implementation: {status: agent_passed}
+    base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
+    checks:
+      - {name: 'Validate-Architecture Strict', status: passed, source: '0 errors, 0 warnings'}
+      - {name: 'git diff --check', status: passed}
+      - {name: 'Compile', status: passed, source: '.ai/evidence/validation/20261225-111130-960-550a22ab-Compile'}
+      - {name: 'EditMode ProjectCore.GameCore', status: passed, source: '242/242, .ai/evidence/validation/20261225-111246-631-c7e2a653-EditMode'}
+      - {name: 'EditMode ProjectCore.TechnicalPrototype', status: passed, source: '208/208, .ai/evidence/validation/20261225-111309-179-fb27df4a-EditMode'}
+      - {name: 'PlayMode: PlayerAim 12/12, PlayerEntityState 7/7, CombatDamage 4/4, CombatHitReaction 8/8, CombatAnimation 4/4, PlayerAttackSelection 4/4, Match 3/3', status: passed, source: '.ai/evidence/validation/20261225-111335-555-b4d9cbe3-PlayMode и шесть следующих до 111919-574'}
+  FEAT-02:
+    architecture: {status: in_progress}
+    implementation: {status: pending}
+    checks: []
+  FEAT-03:
+    architecture: {status: pending}
+    implementation: {status: pending}
+    checks: []
+milestones:
+  MS-01:
+    subtasks: [FEAT-01, FEAT-02]
+    base_commit: 3dec601a51d89a08fa5583e0113feab10ab9ebf6
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+    checks: []
+  MS-02:
+    subtasks: [FEAT-03]
+    review: {status: pending, round: 0}
+    verification: {status: pending}
+    checks: []
+
+next_action:
+  owner: agent
+  description: 'Architecture of FEAT-02, then implementation.'
+
+# Values (meanings: coordinator Records, stage-rules Statuses and Acceptance,
+# verification Case Owners). Keep current outcomes, not an event log; optional fields
+# only when needed; no snapshots, copied documents or histories. Details of a finished
+# milestone move to state-closed.yaml (Tools/AI/Close-Milestone.mjs) before the next one starts.
+# stage: requirements | planning | architecture | implementation | review | verification |
+#        manual_check | acceptance | notion_finalization | retrospective | complete
+# status: in_progress | waiting_for_approval | blocked | complete
+# results.*.status: pending | in_progress | waiting_for_approval | blocked | complete |
+#        agent_passed | pending_developer | accepted | not_applicable (with its basis)
+# results.*: optional source (message reference or exact quote) and short summary.
+# blocker: optional reason and action needed. next_action.owner: agent | developer;
+#        next_action.authorization: the developer instruction covering an agent action.
+
+# subtasks.<FEAT-ID>, one per planned subtask:
+#   architecture: {status: pending}
+#   implementation: {status: pending}
+#   checks: []            # name, status (passed | failed | not_run | unavailable), source
+#   base_commit, commit   # actual commits, when known
+# milestones.<MS-ID>, one per planned milestone; every subtask belongs to one:
+#   subtasks: [FEAT-01, FEAT-02]
+#   review: {status: pending, round: 0}
+#   verification: {status: pending}
+#   checks: []            # milestone-level checks (PlayMode tests)
+#   base_commit, commit   # base_commit: HEAD before the first subtask (review base);
+#                         # commit: the commit of the review fixes
+#   review.findings.<MS-ID>-REV-<n>: summary, severity (P0-P3), decision (pending | fix |
+#       reject | defer), solution, status (open | fixed | rejected | deferred), source
+#   verification.cases.<CASE-ID>: owner (agent | developer), expected, actual, status
+#       (pending | pending_developer | agent_passed | agent_failed | inconclusive |
+#       passed | failed), input_level (I1 | I2 | I3), evidence, source, criteria
+# A subtask verified before milestones existed (own review and verification keys) keeps
+# them with finding IDs <FEAT-ID>-REV-<n> and the old rules.
+# rework.remarks.<RW-ID>: quote (verbatim), class (defect | misread | new),
+#       status (open | fixed | confirmed | split), affected checks

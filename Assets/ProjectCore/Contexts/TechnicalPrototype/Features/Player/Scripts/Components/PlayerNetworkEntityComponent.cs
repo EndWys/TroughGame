@@ -64,6 +64,7 @@ namespace ProjectCore.TechnicalPrototype
         [Networked] private InputBufferStateModel InputBufferStateValue { get; set; }
         [Networked] public NetworkButtons PreviousButtons { get; private set; }
         [Networked] public PlayerAimStateModel LatestAim { get; private set; }
+        [Networked] public PlayerAimStateModel LatestLookAim { get; private set; }
         [Networked] public TickTimer InvulnerabilityStartTimer { get; private set; }
         [Networked] public TickTimer InvulnerabilityTimer { get; private set; }
         [Networked] public CombatActionStateModel CombatAction { get; private set; }
@@ -139,6 +140,11 @@ namespace ProjectCore.TechnicalPrototype
         public void SetLatestAim(PlayerAimStateModel aim)
         {
             LatestAim = aim;
+        }
+
+        public void SetLatestLookAim(PlayerAimStateModel aim)
+        {
+            LatestLookAim = aim;
         }
 
         #endregion

@@ -7,5 +7,7 @@ namespace ProjectCore.TechnicalPrototype
         void SetPreviousButtons(NetworkButtons buttons);
 
         void SetLatestAim(PlayerAimStateModel aim);
+
+        void SetLatestLookAim(PlayerAimStateModel aim);
     }
 }

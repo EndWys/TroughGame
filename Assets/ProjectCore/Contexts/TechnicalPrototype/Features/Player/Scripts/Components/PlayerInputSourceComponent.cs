@@ -57,6 +57,7 @@ namespace ProjectCore.TechnicalPrototype
             NetworkButtons pressed = input.Buttons.GetPressed(_inputState.PreviousButtons);
             _inputState.SetPreviousButtons(input.Buttons);
             _inputState.SetLatestAim(input.Aim);
+            _inputState.SetLatestLookAim(input.LookAim);
 
             if (pressed.IsSet(PlayerButton.Attack))
             {

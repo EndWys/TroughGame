@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -43,6 +44,46 @@ namespace ProjectCore.TechnicalPrototype
             }
         }
 
+        [TestCase(3f, 4f, PlayerFacingDirection.NorthEast)]
+        [TestCase(-3f, 4f, PlayerFacingDirection.NorthWest)]
+        [TestCase(3f, -4f, PlayerFacingDirection.SouthEast)]
+        [TestCase(-3f, -4f, PlayerFacingDirection.SouthWest)]
+        public void FacingIsTheQuadrantOfThePointAndOfTheDirection(float x, float y, PlayerFacingDirection expected)
+        {
+            foreach (PlayerFacingDirection facing in Enum.GetValues(typeof(PlayerFacingDirection)))
+            {
+                Assert.That(Facing(PlayerAimKind.Point, Origin + new Vector2(x, y), facing), Is.EqualTo(expected));
+                Assert.That(Facing(PlayerAimKind.Direction, new Vector2(x, y), facing), Is.EqualTo(expected));
+            }
+        }
+
+        [Test]
+        public void FacingIsKeptWhenTheAimGivesNoDirection()
+        {
+            const PlayerFacingDirection facing = PlayerFacingDirection.NorthWest;
+
+            Assert.That(Facing(PlayerAimKind.Point, Origin + new Vector2(0.09f, 0f), facing), Is.EqualTo(facing));
+            Assert.That(Facing(PlayerAimKind.Direction, Vector2.zero, facing), Is.EqualTo(facing));
+            Assert.That(Facing(PlayerAimKind.Direction, new Vector2(float.NaN, -1f), facing), Is.EqualTo(facing));
+            Assert.That(Facing(PlayerAimKind.Point, new Vector2(float.NaN, -1f), facing), Is.EqualTo(facing));
+            Assert.That(Facing(PlayerAimKind.None, Origin - Vector2.one, facing), Is.EqualTo(facing));
+        }
+
+        [Test]
+        public void FacingKeepsItsHalfUntilTheAimPassesTheAxisByTheThreshold()
+        {
+            PlayerFacingDirection facing = PlayerFacingDirection.NorthEast;
+
+            foreach (float x in new[] { -0.04f, 0.04f, -0.04f, 0.04f })
+            {
+                facing = Facing(PlayerAimKind.Point, Origin + new Vector2(x, 1f), facing);
+                Assert.That(facing, Is.EqualTo(PlayerFacingDirection.NorthEast), $"x {x}");
+            }
+
+            facing = Facing(PlayerAimKind.Point, Origin + new Vector2(-0.06f, 1f), facing);
+            Assert.That(facing, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
         [TestCase(0.3f)]
         [TestCase(1f)]
         public void DeflectedStickGivesItsUnitDirection(float length)
@@ -84,6 +125,10 @@ namespace ProjectCore.TechnicalPrototype
 
         private static Vector2 Resolve(PlayerAimKind kind, Vector2 value) => PlayerAimUtility.ResolveDirection(
             new PlayerAimStateModel { Kind = kind, Value = value }, Origin, PlayerFacingDirection.NorthWest);
+
+        private static PlayerFacingDirection Facing(
+            PlayerAimKind kind, Vector2 value, PlayerFacingDirection facing) => PlayerAimUtility.ResolveFacing(
+            new PlayerAimStateModel { Kind = kind, Value = value }, Origin, facing);
 
         private static void AssertFacing(Vector2 direction) =>
             AssertDirection(direction, new Vector2(-1f, 1f).normalized);

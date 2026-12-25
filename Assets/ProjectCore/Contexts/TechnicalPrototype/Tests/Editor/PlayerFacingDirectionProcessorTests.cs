@@ -1,19 +1,32 @@
 using NUnit.Framework;
+using ProjectCore.GameCore;
 using UnityEngine;
 
 namespace ProjectCore.TechnicalPrototype
 {
     public sealed class PlayerFacingDirectionProcessorTests
     {
+        private GameObject _root;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new GameObject("PlayerFacingDirectionProcessorRoot");
+            _root.transform.position = new Vector3(3f, -2f, 0f);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_root);
+        }
+
         [Test]
-        public void ProcessorConvertsDirectionalPayloadToFacingDirection()
+        public void ProcessorTurnsToTheLookAimFromTheRootAndNotToTheMovement()
         {
             FacingDirectionMutatorStub mutator = new(PlayerFacingDirection.SouthEast);
-            PlayerFourDirectionalFacingProcessor<PlayerEntityState, PlayerEntityPayload> processor =
-                new(mutator);
 
-            bool hasTransition = processor.Execute(
-                new PlayerEntityPayload(new PlayerInputFrameData(new Vector2(-1f, 1f))),
+            bool hasTransition = Execute(mutator, PointFromRoot(new Vector2(-2f, 2f)), new Vector2(1f, -1f),
                 out PlayerEntityState resultState);
 
             Assert.That(hasTransition, Is.False);
@@ -22,29 +35,69 @@ namespace ProjectCore.TechnicalPrototype
         }
 
         [Test]
-        public void ProcessorPreservesFacingAxisMissingFromInput()
+        public void ProcessorKeepsTheHalfOfTheAxisTheAimHasNotPassed()
         {
             FacingDirectionMutatorStub mutator = new(PlayerFacingDirection.SouthWest);
-            PlayerFourDirectionalFacingProcessor<PlayerEntityState, PlayerEntityPayload> processor =
-                new(mutator);
 
-            processor.Execute(new PlayerEntityPayload(new PlayerInputFrameData(Vector2.up)), out _);
+            Execute(mutator, PointFromRoot(new Vector2(0.03f, 2f)), Vector2.right, out _);
 
             Assert.That(mutator.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
         }
 
         [Test]
-        public void ProcessorIgnoresDirectionBelowAxisThreshold()
+        public void ProcessorKeepsTheFacingWithoutALookAim()
         {
             FacingDirectionMutatorStub mutator = new(PlayerFacingDirection.SouthWest);
-            PlayerFourDirectionalFacingProcessor<PlayerEntityState, PlayerEntityPayload> processor =
-                new(mutator);
 
-            processor.Execute(new PlayerEntityPayload(new PlayerInputFrameData(new Vector2(0.001f, 0.001f))), out _);
+            Execute(mutator, default, new Vector2(1f, 1f), out _);
 
             Assert.That(mutator.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthWest));
-            Assert.That(mutator.SetCalls, Is.Zero);
         }
+
+        private PlayerAimStateModel PointFromRoot(Vector2 offset) => new PlayerAimStateModel
+        {
+            Kind = PlayerAimKind.Point,
+            Value = (Vector2)_root.transform.position + offset,
+        };
+
+        private bool Execute(
+            IPlayerFacingDirectionMutator mutator,
+            PlayerAimStateModel lookAim,
+            Vector2 movement,
+            out PlayerEntityState resultState)
+        {
+            PlayerFourDirectionalFacingProcessor<PlayerEntityState, PlayerEntityPayload> processor = new(
+                mutator,
+                new InputStateStub(lookAim),
+                new NetworkAccessorStub(_root.AddComponent<RootBehaviour>()));
+
+            return processor.Execute(
+                new PlayerEntityPayload(new PlayerInputFrameData(movement)), out resultState);
+        }
+
+        private sealed class InputStateStub : IPlayerInputStateAccessor
+        {
+            public InputStateStub(PlayerAimStateModel lookAim)
+            {
+                LatestLookAim = lookAim;
+            }
+
+            public Fusion.NetworkButtons PreviousButtons => default;
+            public PlayerAimStateModel LatestAim => default;
+            public PlayerAimStateModel LatestLookAim { get; }
+        }
+
+        private sealed class NetworkAccessorStub : INetworkBehaviourAccessor
+        {
+            public NetworkAccessorStub(Fusion.NetworkBehaviour parent)
+            {
+                ParentNetworkBehaviour = parent;
+            }
+
+            public Fusion.NetworkBehaviour ParentNetworkBehaviour { get; }
+        }
+
+        private sealed class RootBehaviour : Fusion.NetworkBehaviour { }
 
         private sealed class FacingDirectionMutatorStub : IPlayerFacingDirectionMutator
         {
@@ -54,12 +107,10 @@ namespace ProjectCore.TechnicalPrototype
             }
 
             public PlayerFacingDirection FacingDirection { get; private set; }
-            public int SetCalls { get; private set; }
 
             public void SetFacingDirection(PlayerFacingDirection facingDirection)
             {
                 FacingDirection = facingDirection;
-                SetCalls++;
             }
         }
     }

@@ -270,6 +270,55 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthEast));
         }
 
+        [TestCase(PlayerEntityState.Idle)]
+        [TestCase(PlayerEntityState.Locomotion)]
+        public void StandingAndWalkingTurnToTheLookAimAndNotToTheMovement(PlayerEntityState state)
+        {
+            _idle.Init();
+            _locomotion.Init();
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
+            BaseEntityState<PlayerEntityState, PlayerEntityPayload> current =
+                state == PlayerEntityState.Idle ? _idle : _locomotion;
+
+            current.Tick(Payload(new Vector2(1f, -1f)));
+
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
+        [Test]
+        public void TheLookAimDoesNotTurnTheCharacterInAttackDodgeHitstunAndDeath()
+        {
+            _attack.Init();
+            _dodge.Init();
+            PlayerFacingDirection facing = _facing.FacingDirection;
+            _inputState.LatestLookAim = AimAt(new Vector2(-3f, 4f));
+            _buffer.AttackBuffered = false;
+            _hitReaction.IsHitstunActive = true;
+
+            _attack.Enter();
+            _attack.Tick(Payload(Vector2.left));
+            _attack.Exit();
+            _dodge.Enter();
+            _dodge.Tick(Payload(Vector2.left));
+            _hitstun.Tick(Payload(Vector2.left));
+            _dead.Tick(Payload(Vector2.left));
+
+            Assert.That(_facing.FacingDirection, Is.EqualTo(facing));
+        }
+
+        [Test]
+        public void AttackTakesTheAttackAimWhenTheLookAimDiffers()
+        {
+            _attack.Init();
+            _inputState.LatestAim = AimAt(new Vector2(-3f, 4f));
+            _inputState.LatestLookAim = AimAt(new Vector2(4f, -3f));
+
+            _attack.Enter();
+
+            AssertDirection(new Vector2(-0.6f, 0.8f));
+            Assert.That(_facing.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+        }
+
         [Test]
         public void RunningProfileFollowsTheNetworkedActionIdAndNotTheSelection()
         {
@@ -630,6 +679,7 @@ namespace ProjectCore.TechnicalPrototype
         {
             public Fusion.NetworkButtons PreviousButtons => default;
             public PlayerAimStateModel LatestAim { get; set; }
+            public PlayerAimStateModel LatestLookAim { get; set; }
         }
 
         private sealed class TestCombatAction : ICombatActionMutator

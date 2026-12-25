@@ -367,6 +367,8 @@ namespace ProjectCore.TechnicalPrototype
             public Vector2 Move;
             public bool Dodge;
 
+            public LocalInputDeviceKind ActiveDevice => LocalInputDeviceKind.Unknown;
+
             public void Capture() { }
 
             public T ReadValue<T>(string actionPath) where T : struct =>

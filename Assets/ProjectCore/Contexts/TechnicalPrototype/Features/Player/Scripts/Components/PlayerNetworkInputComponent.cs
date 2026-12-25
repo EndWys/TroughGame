@@ -43,16 +43,14 @@ namespace ProjectCore.TechnicalPrototype
             {
                 MoveDirection = Vector2.ClampMagnitude(moveDirection, 1f),
                 Buttons = buttons,
-                Aim = ReadAim(),
+                // Read on every poll, so a buffered attack takes the aim of the moment it starts.
+                Aim = ReadAim(_localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice),
+                LookAim = ReadAim(_localInputReader.ActiveDevice),
             });
         }
 
-        // Read on every poll, so a buffered attack takes the aim of the moment it starts.
-        private PlayerAimStateModel ReadAim()
+        private PlayerAimStateModel ReadAim(LocalInputDeviceKind device)
         {
-            LocalInputDeviceKind device =
-                _localInputReader.ReadButton(PlayerInputActionConstants.Attack).LastPressDevice;
-
             if (device == LocalInputDeviceKind.KeyboardMouse &&
                 _localCamera.TryGetWorldPoint(
                     _localInputReader.ReadValue<Vector2>(PlayerInputActionConstants.AimPoint), out Vector2 point))

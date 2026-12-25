@@ -32,14 +32,13 @@ namespace ProjectCore.TechnicalPrototype
             yield return AttackAndCheck(player, input, point, PlayerFacingDirection.NorthWest);
 
             // Moving right and up while aiming left and down.
-            input.AimPoint = null;
-            input.Move = new Vector2(1f, 1f).normalized;
-            yield return WaitTicks(12);
-            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthEast),
-                "the facing follows the movement until the attack");
-
             point = Position(player) + new Vector2(-4f, -1.5f);
             input.AimPoint = point;
+            input.Move = new Vector2(1f, 1f).normalized;
+            yield return WaitTicks(12);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthWest),
+                "the facing follows the aim, not the movement");
+
             yield return AttackAndCheck(player, input, point, PlayerFacingDirection.SouthWest);
         }
 
@@ -113,9 +112,7 @@ namespace ProjectCore.TechnicalPrototype
 
             PlayerNetworkEntityComponent player = FindPlayer();
             ScriptedPlayerInputReader input = UseScriptedInput();
-            input.Move = new Vector2(-1f, 1f).normalized;
-            yield return WaitTicks(10);
-            input.Move = Vector2.zero;
+            input.AimPoint = Position(player) + new Vector2(-3f, 3f);
             yield return WaitTicks(3);
             Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
 
@@ -148,7 +145,8 @@ namespace ProjectCore.TechnicalPrototype
             input.AimStick = Vector2.zero;
             input.Move = new Vector2(1f, -1f).normalized;
             yield return WaitTicks(12);
-            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthEast));
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest),
+                "the released stick keeps the facing while walking away from it");
 
             yield return PerformAttack(player, input, result);
             AssertAngle(result.Direction, new Vector2(-2f, 1f));
@@ -206,6 +204,139 @@ namespace ProjectCore.TechnicalPrototype
             yield return WaitTicks(3);
             yield return PerformAttack(player, input, second);
             AssertAngle(second.Direction, Vector2.up);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloWalkingInFourDirectionsFacesTheAimOnTheOppositeSide()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+
+            foreach (Vector2 way in new[]
+                     { new Vector2(1f, 1f), new Vector2(-1f, 1f), new Vector2(-1f, -1f), new Vector2(1f, -1f) })
+            {
+                Vector2 start = Position(player);
+                input.AimPoint = start - way * 3f;
+                input.Move = way.normalized;
+                yield return WaitTicks(12);
+
+                Assert.That(player.FacingDirection,
+                    Is.EqualTo(PlayerFacingDirectionUtility.FromVector(-way, default, 0f)), way.ToString());
+                Assert.That(Vector2.Dot(Position(player) - start, way.normalized), Is.GreaterThan(0.2f),
+                    way.ToString());
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SoloRightStickTurnsTheWalkingCharacterAndKeepsItsLastDirection()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.LookDevice = LocalInputDeviceKind.Gamepad;
+            input.Move = Vector2.right;
+            input.AimStick = new Vector2(-0.5f, 0.5f);
+            yield return WaitTicks(8);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+
+            input.AimStick = Vector2.zero;
+            input.Move = Vector2.down;
+            yield return WaitTicks(8);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.NorthWest));
+            AssertAngle(player.LatestLookAim.Value, new Vector2(-1f, 1f));
+
+            input.Move = Vector2.left;
+            input.AimStick = new Vector2(0.5f, -0.5f);
+            yield return WaitTicks(8);
+            Assert.That(player.FacingDirection, Is.EqualTo(PlayerFacingDirection.SouthEast));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloUntouchedStickFacesOneUnitDirectionWhileWalking()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            input.LookDevice = LocalInputDeviceKind.Gamepad;
+            input.Move = Vector2.right;
+            yield return WaitTicks(8);
+
+            PlayerAimStateModel first = player.LatestLookAim;
+            PlayerFacingDirection facing = player.FacingDirection;
+            Assert.That(first.Kind, Is.EqualTo(PlayerAimKind.Direction));
+            Assert.That(first.Value.magnitude, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(PlayerAimUtility.ResolveFacing(first, Position(player), facing), Is.EqualTo(facing));
+
+            input.Move = Vector2.left;
+            yield return WaitTicks(8);
+            Assert.That(player.LatestLookAim.Value, Is.EqualTo(first.Value));
+            Assert.That(player.FacingDirection, Is.EqualTo(facing));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloBufferedMouseAttackKeepsItsAimWhileTheGamepadTurnsTheCharacter()
+        {
+            yield return StartSolo();
+
+            PlayerNetworkEntityComponent player = FindPlayer();
+            ScriptedPlayerInputReader input = UseScriptedInput();
+            Vector2 point = Position(player) + new Vector2(3f, 2f);
+            input.AimPoint = point;
+            input.AttackDevice = LocalInputDeviceKind.KeyboardMouse;
+            yield return WaitTicks(3);
+
+            uint firstExecution = 0;
+            var second = new AttackResult();
+            PlayerFacingDirection facingAfter = default;
+            int ticksAfter = 0;
+            bool started = false;
+            bool chained = false;
+            input.Attack = true;
+
+            yield return RunTickSequence(() =>
+            {
+                if (player.CurrentState != PlayerEntityState.Attack)
+                {
+                    if (started && ++ticksAfter == 2)
+                    {
+                        facingAfter = player.FacingDirection;
+                    }
+
+                    return;
+                }
+
+                if (!started)
+                {
+                    started = true;
+                    firstExecution = player.CombatAction.ExecutionId;
+                    input.Attack = false;
+                    input.LookDevice = LocalInputDeviceKind.Gamepad;
+                    input.AimStick = new Vector2(-0.5f, -0.5f);
+                }
+
+                if (player.CombatAction.ExecutionId == firstExecution)
+                {
+                    int remaining = player.StateTimerRemainingTicks;
+                    input.Attack = remaining >= 4 && remaining <= 8;
+                }
+                else if (!chained)
+                {
+                    chained = true;
+                    input.Attack = false;
+                    second.Direction = player.CombatAction.Direction;
+                    second.Origin = Position(player);
+                    second.Facing = player.FacingDirection;
+                }
+            }, () => ticksAfter >= 2, 8f);
+
+            Assert.That(chained, Is.True, "the buffered attack ran");
+            AssertAngle(second.Direction, point - second.Origin);
+            Assert.That(second.Facing, Is.EqualTo(PlayerFacingDirection.NorthEast));
+            Assert.That(facingAfter, Is.EqualTo(PlayerFacingDirection.SouthWest));
         }
 
         private IEnumerator AttackAndCheck(

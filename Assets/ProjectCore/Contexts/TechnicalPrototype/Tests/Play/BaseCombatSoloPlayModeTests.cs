@@ -198,6 +198,13 @@ namespace ProjectCore.TechnicalPrototype
             public Vector2 AimStick;
             /// <summary>Device of the attack press; by default the mouse when there is an aim point.</summary>
             public LocalInputDeviceKind? AttackDevice;
+            /// <summary>Last active device; by default the attack device, the mouse when there is an aim point.</summary>
+            public LocalInputDeviceKind? LookDevice;
+
+            public LocalInputDeviceKind ActiveDevice => LookDevice ?? AttackPressDevice;
+
+            private LocalInputDeviceKind AttackPressDevice => AttackDevice ??
+                (AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown);
 
             public void Capture() { }
 
@@ -220,9 +227,7 @@ namespace ProjectCore.TechnicalPrototype
             {
                 bool isHeld = actionPath == PlayerInputActionConstants.Attack ? Attack :
                     actionPath == PlayerInputActionConstants.CycleAttack ? CycleAttack : Dodge;
-                return new LocalButtonStateData(isHeld, false, false, false,
-                    AttackDevice ??
-                    (AimPoint.HasValue ? LocalInputDeviceKind.KeyboardMouse : LocalInputDeviceKind.Unknown));
+                return new LocalButtonStateData(isHeld, false, false, false, AttackPressDevice);
             }
 
             // Through the scene camera, so the production conversion back to the world is exercised.
