@@ -88,6 +88,7 @@ $scenarioFiles = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object {
 $scenarioPath = $scenarioFiles[0]
 $isBatch = $scenarioFiles.Count -gt 1
 if ($isBatch -and -not $Network -and -not $CompileOnly) { throw 'Several scenarios are supported only with -Network.' }
+if ($Session -ne 'Own' -and -not $Network) { throw '-Session needs -Network.' }
 if ($isBatch -and $Session -ne 'Own') { throw 'A batch of scenarios manages its own session.' }
 if ([string]::IsNullOrWhiteSpace($Label)) {
     if ($isBatch -and -not $CompileOnly) { throw 'A batch of scenarios needs -Label.' }
@@ -147,6 +148,35 @@ function Get-ActiveMarker {
     return [pscustomobject]@{ Mode = [string]$m.mode; Label = [string]$m.label; Alive = $alive; AgeHours = ((Get-Date).ToUniversalTime() - $started).TotalHours }
 }
 
+# What the caller does next with this result; $null when nothing is left to do. A batch or a `standard` run gets one
+# instruction per outcome, with the cases it concerns. The rules are in the verification skill.
+function Get-NextStep {
+    param([string]$Status, [AllowNull()][object]$Scenario)
+    $texts = @{
+        failed = 'Read the failed checks and console errors. A mistake in the scenario setup, not in its expected result, may be fixed. If the case was not repeated yet, run it once more, alone. After the repeat: the same check failed again = agent_failed, a different outcome = inconclusive; report both evidence paths and do not run it again.'
+        inconclusive = 'Read "error" and "notes" in the result of the case. If a mistake in the scenario itself is the cause (an exception, a wrong setup) and the case was not repeated yet, fix it and run the case once more, alone. Otherwise report it as inconclusive with the reason and do not run it again.'
+        setup_failed = 'The starting state was dirty, this is no verdict about the case. Report the baseline text and the evidence paths; do not run it again to diagnose it.'
+        not_run = 'Report as not_run with the reason. A case skipped because it failed in an earlier profile runs in both profiles after the fix.'
+        stalled = 'At most one recovery per case: do the suggested action from the message (also in diagnosis.txt). If this already was the recovery run, report the diagnosis and the evidence path. Start no Editor.'
+        not_completed = 'If a scenario does not compile, fix it and run it once more. For any other reason report the case as inconclusive with this message.'
+        editor_unavailable = 'Report the cases as unavailable with this message. Start no Editor.'
+        project_changed = 'Mandatory stop: report the changed files. Do not revert them and do not run again.'
+    }
+    if ($Status -eq 'passed') { return $null }
+    if ($Status -eq 'project_changed') { return $texts[$Status] }
+    # Cases of a batch or profiles of a `standard` run; setup_retry was already repeated by the driver.
+    $entries = @(@(Get-Prop $Scenario 'cases') + @(Get-Prop $Scenario 'profiles') | Where-Object { $_ -and $texts.ContainsKey([string](Get-Prop $_ 'status')) })
+    if ($entries.Count -eq 0) {
+        $setupFailed = @('host', 'client' | Where-Object { (Get-Prop (Get-Prop $Scenario $_) 'setup_failed') -eq $true }).Count -gt 0
+        return $texts[$(if ($setupFailed -and $Status -eq 'inconclusive') { 'setup_failed' } else { $Status })]
+    }
+    $parts = foreach ($group in ($entries | Group-Object -Property status)) {
+        $names = @($group.Group | ForEach-Object { @((Get-Prop $_ 'scenario'), (Get-Prop $_ 'profile') | Where-Object { $_ }) -join '@' })
+        "$($group.Name) ($($names -join ', ')): $($texts[$group.Name])"
+    }
+    return $parts -join ' '
+}
+
 function Write-PlaytestResult {
     param([string]$Status, [int]$ExitCode, [string]$Message, [AllowNull()][object]$Scenario = $null, [AllowNull()][object]$Project = $null)
 
@@ -158,6 +188,7 @@ function Write-PlaytestResult {
         status = $Status
         exit_code = $ExitCode
         message = $Message
+        next_step = Get-NextStep -Status $Status -Scenario $Scenario
         scenario_file = $scenarioPath
         expected_scene = $Scene
         label = $Label
@@ -432,7 +463,7 @@ function Get-StallDiagnosis {
             foreach ($instance in (Get-Instances | Where-Object { (Get-Prop $_ 'role') -eq 'clone' })) {
                 $mode = Get-ClonePlayMode ([string](Get-Prop $instance 'projectPath'))
                 $lines += "clone: playMode=$mode"
-                if (-not $mode) { $action = 'The virtual player does not answer: run -Session Close, then run the case once more; report it if it stalls again.' }
+                if (-not $mode) { $action = 'The virtual player does not answer: close the session (-Network -Session Close -Scenario <the same file>), then run the case once more; report it if it stalls again.' }
             }
         }
         $sync = Join-Path $runDirectory 'sync'
@@ -681,8 +712,10 @@ if ($Network -and $NetworkProfile -eq 'standard') {
         $code = $LASTEXITCODE
         $child = $null
         try { $child = $text | ConvertFrom-Json } catch { }
+        $roles = Get-Prop $child 'scenario'
+        $setupFailed = @('host', 'client' | Where-Object { (Get-Prop (Get-Prop $roles $_) 'setup_failed') -eq $true }).Count -gt 0
         $profiles += [pscustomobject][ordered]@{
-            profile = $profileName; status = $(if ($child) { $child.status } else { 'not_completed' }); exit_code = $code
+            profile = $profileName; status = $(if (-not $child) { 'not_completed' } elseif ($setupFailed -and $code -eq 5) { 'setup_failed' } else { $child.status }); exit_code = $code
             message = $(if ($child) { $child.message } else { "no result: $($text.Trim())" })
             evidence_directory = $(if ($child) { $child.evidence_directory } else { $null })
         }

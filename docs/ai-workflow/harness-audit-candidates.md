@@ -2,7 +2,7 @@
 
 Audit of 2026-12-23 against [harness-audit-criteria.md](harness-audit-criteria.md).
 Applied on 2026-12-23: R1, R2, R5, S3, S4, S5 and S6 (see [CHANGELOG](CHANGELOG.md)); their line numbers are from before the
-change. The other candidates are proposals.
+change. S1 was applied on 2026-12-25 and still has to be compared on a real feature. The other candidates are proposals.
 
 ## Evidence and limits
 
