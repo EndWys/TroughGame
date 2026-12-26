@@ -30,14 +30,13 @@ untracked files since that base. Earlier milestones are not this diff.
 
 ## Response Standard
 
-1. **Review result:** one line with the number of proposed corrections. *(S)*
-2. **Findings:** a table of ID, type, severity, short problem with a file/line or
-   asset reference, ordered by severity. IDs are milestone-scoped (`MS-01-REV-001`);
-   no fixes in this table. *(S)*
-3. **Proposed solutions:** for each ID, as the Review Standard's Findings section
-   describes. *(S: one or two lines each)*
-4. **Developer decision:** which IDs to fix and which solutions are authorized,
-   rejected or need clarification. With no findings, ask only to continue. *(S)*
+1. **Findings:** their number, then a table of ID, type, severity, short problem with a
+   file/line or asset reference, ordered by severity. IDs are milestone-scoped
+   (`MS-01-REV-001`); no fixes in this table.
+2. **Proposed solutions:** for each ID, as the Review Standard's Findings section
+   describes; one or two lines each in the short answer.
+3. **Developer decision:** which IDs to fix and which solutions are authorized,
+   rejected or need clarification. With no findings, ask only to continue.
 
 ## Completion
 

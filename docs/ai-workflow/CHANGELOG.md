@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Shorter Always-Loaded Instructions, One Response Format — 2026-12-25
+
+- `AGENTS.md`: 143 to 94 lines. Skill descriptions, the list of subagents and the commit rules of single workflows are no
+  longer repeated there. The commit rule of feature subtasks moved to the coordinator skill, the one of a bugfix to its
+  skill. The checks section did not change.
+- Stage answers share one format in `stage-rules.md`: result, the stage's items, open points, one decision. A stage names
+  only its items; "Full answer adds" replaces the *(S)* marks and is used for classes M to XL
+  in Manual and, in Automatic, from `manual_check` on.
+- Output style `trough-plain`: 104 to 52 lines, the same principles without the list of table types.
+- `docs/project-map.md` and `docs/project-overview.md` are one page, `project-overview.md`, corrected against the code
+  (`Match` and `NetworkSession` were missing). The startup order is only in `ARCHITECTURE_RULES.md`.
+- Reason: audit candidates R4, S7, S8 and S10. To be watched on the next feature: a rule that was followed before and is
+  not any more, and answers the developer has to ask about again.
+
 ## Playtest: Tests First, Setup Helpers, Sonnet — 2026-12-25
 
 - An agent case whose expected behavior a PlayMode test already exercises is closed by that test. Scenarios are written

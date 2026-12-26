@@ -48,22 +48,22 @@ prerequisites exist. Owned document:
 
 A concise preview the developer can judge before code exists:
 
-1. **Subtask and scope:** the FEAT, its result and boundary. *(S)*
-2. **Expected behavior:** current → proposed, with consequential conditions. *(S)*
-3. **Key execution chains:** trigger → entities and actions → state change or result;
-   every distinct chain.
-4. **Entity tables:** scripts/types, prefabs and other assets in separate tables;
-   columns entity, state (`reuse`, `change`, `new`), role or change, owner and
-   important contracts or references. *(S: one table or list)*
-5. **Key code or pseudocode:** the few most important decisions, each with a short
-   explanation.
-6. **Dependencies:** each key dependency, why and how this subtask uses it, the
-   boundary or contract.
-7. **Runtime details:** ownership, initialization, lifetime, network roles, UI.
-8. **Decisions, risks and questions.** *(S)*
-9. **Verification:** checks and expected observable results, including agent
-   playtest observables. *(S)*
-10. **Acceptance:** the decision requested. *(S)*
+1. **Subtask and scope:** the FEAT, its result and boundary.
+2. **Expected behavior:** current → proposed, with consequential conditions.
+3. **Entities:** scripts/types, prefabs and other assets with state (`reuse`, `change`,
+   `new`), role or change, owner and important contracts or references.
+4. **Decisions and risks.**
+5. **Verification:** checks and expected observable results, including agent
+   playtest observables.
+
+Full answer adds:
+
+- **Key execution chains:** trigger → entities and actions → state change or result;
+  every distinct chain.
+- **Key code or pseudocode:** the few most important decisions, each with a short
+  explanation.
+- **Dependencies and runtime details:** why and how this subtask uses each key dependency
+  and its contract; ownership, initialization, lifetime, network roles, UI.
 
 Do not repeat the feature plan or generic checklists.
 

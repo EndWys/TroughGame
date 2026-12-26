@@ -56,7 +56,7 @@ misread / new by `unity-feature-rework`.
 
 ## Roles (`.claude/agents/`)
 
-The authorized roles are listed in [AGENTS.md](../../AGENTS.md); when each one is used is
+Only the roles defined there are authorized ([AGENTS.md](../../AGENTS.md#skill-selection)); when each one is used is
 in the coordinator's [Delegation and Models](../../.claude/skills/unity-feature-development-v2/SKILL.md#delegation-and-models);
 model and effort are in each agent's frontmatter. The coordinator runs on the
 developer's session model; model limits are in `CLAUDE.md`.

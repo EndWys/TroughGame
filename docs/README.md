@@ -13,11 +13,11 @@ owning document when a rule changes; other documents reference that owner.
 | Runtime UI Toolkit presentation (MVVM default, scoped MVP), binding and lifetime | [UI_TOOLKIT_STANDARD.md](UI_TOOLKIT_STANDARD.md) |
 | Fusion network code: authority, simulation loop, replicated state, input, RPCs, spawning, session lifetime, network verification | [NETWORK_STANDARD.md](NETWORK_STANDARD.md) |
 | Validator commands, diagnostic codes, fixtures, analysis limits | [Tools/Architecture/README.md](../Tools/Architecture/README.md) |
-| Agent instructions/mandatory checks, workflow modes | [AGENTS.md](../AGENTS.md) |
-| New-feature stages/gates/state, modes, roles | [unity-feature-development-v2](../.claude/skills/unity-feature-development-v2/SKILL.md) |
+| Agent instructions, mandatory checks | [AGENTS.md](../AGENTS.md) |
+| New-feature stages/gates/state, modes, roles, commits | [unity-feature-development-v2](../.claude/skills/unity-feature-development-v2/SKILL.md) |
 | Claude Code specifics, subagents, hooks, permissions | [CLAUDE.md](../CLAUDE.md), [ai-workflow/README.md](ai-workflow/README.md) |
 | Bug diagnosis/accepted fixes/feature interruptions | [unity-bugfix](../.claude/skills/unity-bugfix/SKILL.md) |
-| Workflow discovery/integration | [project-overview.md](project-overview.md), [project-map.md](project-map.md) |
+| Overview of technology, contexts and reusable features | [project-overview.md](project-overview.md) |
 | Separate Notion workers/documentation/development integration, GD documentation process | [notion/README.md](notion/README.md) |
 
 Invocation is described in [ai-workflow/README.md](ai-workflow/README.md).

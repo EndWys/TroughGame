@@ -51,8 +51,11 @@ reports.
    results with limits. The developer accepts the diff; a developer retest is needed
    only when the defect concerns feel or something the agent cannot observe, otherwise
    the developer accepts the agent evidence. A failed retest returns to step 1.
-   Standalone: then one scoped local commit (AGENTS.md Git); the same question asks
-   whether to publish, and with "yes" run [git-flow Publish](../git-flow/SKILL.md#publish). Embedded: return to the same
+   Standalone: one scoped local commit, staging only the bugfix's paths and related
+   records. Manual: after the developer accepts the diff and the verification and the
+   checks pass. Automatic: already made before this step, see [Modes](#modes). The same
+   question asks whether to publish, and with "yes" run
+   [git-flow Publish](../git-flow/SKILL.md#publish). Embedded: return to the same
    feature subtask under its gates; commits belong to the feature. A developer
    instruction to fix and continue already authorizes that return.
 
@@ -65,6 +68,6 @@ reports.
   [mandatory stops](../unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic)
   stops for the developer. After the fix: checks, independent review by
   `unity-code-reviewer` (fix P0–P2, at most 2 rounds; open P0–P2 after round 2 stops),
-  one scoped local commit, then **stop for the developer decision** (retest only as in
-  step 5). Remarks are recorded verbatim in `case.md` and handled by
+  one scoped local commit when no P0–P2 is open and the checks pass, then **stop for the
+  developer decision** (retest only as in step 5). Remarks are recorded verbatim in `case.md` and handled by
   [unity-feature-rework](../unity-feature-rework/SKILL.md).

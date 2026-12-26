@@ -35,24 +35,25 @@ subagents; call Notion; invoke `unity-bugfix`; create reports, journals or templ
 
 ## Response
 
-- Use the developer's language. Put the complete result in chat; a file link only
-  supplements it. Omit empty sections and tables.
-- The stage defines the items and their order; the project output style
-  [`trough-plain`](../../output-styles/trough-plain.md) defines their form (tables for
-  files, checks, subtasks, findings and cases; lists for steps).
-- Planned checks are described as planned, never as passed; proposed entities and
-  pseudocode are labeled as proposed. No routine summaries of successful checks, raw
-  logs or reminders about later stages.
-- End with the one decision requested from the developer.
-- Length by task class; in Automatic mode every stage before `manual_check` answers
-  with only its *(S)* items, whatever the class (documents stay complete; the developer
-  reads the detail at `manual_check` or on request):
+Every stage answers the same way; its Response Standard names only its own content.
 
-| Class | Response |
+1. **Result** in one or two sentences.
+2. **The stage's items**, in their order. "Full answer adds" marks the items of the long form.
+3. **Open:** blocking questions, risks, what is not done or not verified; only if any.
+4. **Decision:** the one decision requested from the developer, usually to accept the shown
+   result. In Automatic there is none before `manual_check`, unless the stage stops.
+
+| When | Length |
 | --- | --- |
-| S | Only the items the stage marks for S, a few lines each; a table only for three or more rows |
-| M | The stage's full standard, short entries |
-| L, XL | The stage's full standard |
+| Class S; Automatic before `manual_check`, any class | without the "Full answer adds" items, a few lines each |
+| Manual, and Automatic from `manual_check` on: class M | the full answer, short entries |
+| Manual, and Automatic from `manual_check` on: class L, XL | the full answer |
+
+- The complete result is in chat; a file link only supplements it. Documents stay complete
+  whatever the length of the answer. Omit empty sections and tables.
+- Planned checks are described as planned, never as passed; proposed entities and
+  pseudocode are labeled as proposed. No reminders about later stages.
+- Language and form follow the output style [`trough-plain`](../../output-styles/trough-plain.md).
 
 ## Statuses and Acceptance
 

@@ -4,6 +4,7 @@
 
 Use the authoritative document for the task; do not duplicate its rules here:
 
+- [Project overview](docs/project-overview.md): technology, contexts, reusable features.
 - [Architecture](docs/ARCHITECTURE_RULES.md): contexts, features, ownership, DI and initialization.
 - [Conventions](docs/CONVENTIONS.md): folders, naming, resources and code style.
 - [Scene hierarchy](docs/SCENE_HIERARCHY_STANDARD.md): authored scene objects.
@@ -19,69 +20,35 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
 - Respond in the developer's language. Write agent-instruction Markdown in English;
   actual project content follows its agreed language.
 - Preserve accepted scope and prior authorization. Silence is not approval; do not
-  ask again for an unchanged authorized action. Follow the selected skill's gates.
+  ask again for an unchanged authorized action.
 - Create only requested documents or files prescribed by the active skill.
   Keep root README short; details belong to their owning documentation.
-- Delegate only to the authorized roles below; other subagent work requires
-  developer authorization.
-- "Developer-invoked only" means a skill starts only on the developer's direct request
-  (its slash command or an explicit instruction), never on the agent's own initiative.
-
-## Workflow Modes
-
-Feature and bugfix workflows run in one of two modes, chosen by the developer at
-task start, recorded in the workflow state and changed only by developer command.
-The coordinator skill owns stage routing, task classes (S/M/L/XL), models and stop rules.
-
-- **Manual**: stop for developer acceptance after every stage.
-- **Automatic**: proceed without "continue?" questions up to the developer manual
-  check; stop only on the coordinator's
-  [mandatory stop list](.claude/skills/unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic).
-
-## Authorized Subagents
-
-Selecting a feature or bugfix workflow authorizes only the roles defined in
-`.claude/agents/`: `unity-planner`, `unity-code-reviewer`, `unity-playtester`,
-`unity-implementer` (subtasks the coordinator delegates),
-`unity-acceptance`, `unity-pr-reviewer` (pull request review), and
-`notion-requirements`/`notion-finalizer` (the feature workflow's Notion callers). Each follows
-the skill it is given by path; the coordinator decides when each is used. A spike may
-use only `unity-playtester` ([unity-spike](.claude/skills/unity-spike/SKILL.md));
-`/unity-pr-review` dispatches `unity-pr-reviewer`; `/notion-gd` dispatches `notion-gd`,
-which may delete and move pages after the GD's confirmation.
-
-Reviewer inputs and independence: [Review Standard](docs/ai-workflow/review-standard.md#independence).
 
 ## Skill Selection
 
-- New feature workflow: [unity-feature-development-v2](.claude/skills/unity-feature-development-v2/SKILL.md),
-  only on a direct developer request to use it. Continue that feature through its
-  flow; do not create workflow state for ordinary edits or tooling work.
-- [unity-bugfix](.claude/skills/unity-bugfix/SKILL.md) is developer-invoked only. Defects during
-  feature/UI work remain corrections in the active subtask, without automatic invocation.
-- [unity-spike](.claude/skills/unity-spike/SKILL.md) is developer-invoked only and standalone: a
-  lightweight answer to one question on a `spike/*` branch that never enters `main`.
-  Feature and bugfix workflows never start it.
-- [unity-refactoring](.claude/skills/unity-refactoring/SKILL.md) is developer-invoked only.
-  Code smells, review findings and developer plans do not trigger it automatically;
-  feature/UI/bugfix workflows must not load it without a direct developer request.
-- [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) may be selected for relevant
-  runtime UI work; it cannot start a feature or bugfix workflow.
-- [unity-networking](.claude/skills/unity-networking/SKILL.md) is used for any work that adds
-  or changes Fusion network code; it cannot start a feature or bugfix workflow.
-- Feature-workflow Notion calls are limited to [requirements intake](.claude/skills/notion-feature-requirements/SKILL.md),
-  one read-only [Source Recheck](.claude/skills/unity-feature-acceptance-v2/SKILL.md#source-recheck)
-  of the same sources before the final developer playtest, and [whole-feature finalization](.claude/skills/notion-feature-finalization/SKILL.md).
-  Use the Notion subagents; during the feature workflow the main agent does not call
-  Notion MCP. In `/notion-gd` work it may. Follow
-  [Notion rules](docs/notion/README.md); do not publish process history
-  or invoke Notion for intermediate changes.
-- [notion-gd](.claude/skills/notion-gd/SKILL.md) is developer-invoked only: game-design
-  documentation work in Notion with the GD. Creative and content decisions stay with
-  the GD; feature and bugfix workflows never start it.
-
-Preserve existing feature/bug records; do not silently migrate or restart them.
-Skill-owned state, templates, response formats and stage transitions stay in the skills.
+- **Developer-invoked only** (a slash command or an explicit instruction):
+  [feature workflow](.claude/skills/unity-feature-development-v2/SKILL.md),
+  [bugfix](.claude/skills/unity-bugfix/SKILL.md), [spike](.claude/skills/unity-spike/SKILL.md),
+  [refactoring](.claude/skills/unity-refactoring/SKILL.md) and
+  [notion-gd](.claude/skills/notion-gd/SKILL.md). A bug report, code smell, developer plan,
+  review finding or failed check is not a request, and none of these skills starts another.
+  A defect found during feature or UI work is a correction in the active subtask.
+- [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) for runtime UI work and
+  [unity-networking](.claude/skills/unity-networking/SKILL.md) for any work that adds or changes
+  Fusion network code. They add guidance to the current work and start no workflow.
+- Ordinary edits and tooling work get no workflow state. Preserve existing feature and bug
+  records; do not silently migrate or restart them.
+- **Mode.** The feature and bugfix workflows run in Manual (a stop after every stage) or
+  Automatic (stops only on the coordinator's
+  [mandatory stop list](.claude/skills/unity-feature-development-v2/SKILL.md#mandatory-stops-in-automatic)
+  and at the developer manual check). The developer chooses it at the start; it changes only
+  by developer command.
+- **Subagents.** Starting a workflow or skill authorizes only the roles from `.claude/agents/`
+  that it names, as it describes. Any other subagent work needs developer authorization.
+- **Notion.** The feature workflow reaches Notion only at the points and through the
+  subagents listed in the [Notion rules](docs/notion/README.md); the main agent does not call
+  Notion MCP during it. Notion changes there need a "yes" to the listed changes. Process
+  history is never published.
 
 ## Unity and Checks
 
@@ -119,25 +86,9 @@ record `not_run`.
 
 - Preserve user work and unrelated staged changes. Never revert them without instruction.
 - Preserve Unity GUIDs and keep `.meta` files with their assets during moves/renames.
-- One scoped local commit per feature subtask or standalone bugfix, staging only its
-  paths and related records:
-  - Feature subtask, Manual: after developer diff acceptance and passing light checks.
-    Automatic: after passing light checks. Independent review and agent playtest run
-    once per milestone; its fixes are committed separately.
-  - Standalone bugfix: Manual after developer diff acceptance, accepted verification and
-    passing checks; Automatic after independent review with no open P0–P2 findings and
-    passing checks.
-- At feature completion, one final local commit of the feature's workflow records
-  (`.ai/features/<feature>/` only) without a separate request. After git-flow publish,
-  one more records commit (PR URL and PR review result) is made and pushed under the
-  same publish "yes".
-- Branches and publication follow [git-flow](.claude/skills/git-flow/SKILL.md): a
-  feature or standalone bugfix starts on its own branch from `origin/main`.
-- Push and PR: the agent runs them through git-flow only after the developer manual
-  check and the developer's explicit "yes" to publish (it may be asked together with the
-  whole-feature acceptance question); never to `main`, never forced. Merge, rebase and
-  release stay with the developer. Notion writes: in the feature workflow only its
-  finalization subagent after a "yes" to the listed changes; `/notion-gd` work follows that skill's gates.
-  Tooling commits also need separate developer authorization.
-- A spike commits freely on its own `spike/*` branch and is pushed only after its
-  report is accepted; it never gets a PR ([unity-spike](.claude/skills/unity-spike/SKILL.md)).
+- Commits are local and scoped to one task. The feature workflow, bugfix and spike commit as
+  their skills say; tooling and other commits need developer authorization.
+- Branches, push and PR follow [git-flow](.claude/skills/git-flow/SKILL.md): a task starts on its
+  own branch from `origin/main`. Push and PR only after the developer's explicit "yes" to
+  publish, for a feature or bugfix after the developer has checked the result. Never push to
+  `main`, never force. Merge, rebase and release stay with the developer.

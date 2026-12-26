@@ -50,15 +50,15 @@ If Notion cannot be read, report the recheck as `unavailable` and continue.
 
 ## Response Standard
 
-1. **Feature result:** what was delivered and how the parts work together. *(S)*
+1. **Feature result:** what was delivered and how the parts work together.
 2. **Requirements coverage:** a table of `RQ/AC`, delivered behavior, supporting
-   subtask or case; group related criteria; make missing results visible. *(S)*
+   subtask or case; group related criteria; make missing results visible.
 3. **Gaps or agreed limitations:** remaining behavior, impact and needed decision,
-   required work separated from deferred items. *(S)*
+   required work separated from deferred items.
 4. **Developer decision:** accept the whole feature or name behavior to correct; with
    gaps, ask only for the missing result or scope decision. In the same message ask
    whether to publish the branch (push, PR into `main`, PR review) and, with Notion
-   targets, whether to write the listed changes to Notion. *(S)*
+   targets, whether to write the listed changes to Notion.
 
 ## Independent Coverage and Modes
 
