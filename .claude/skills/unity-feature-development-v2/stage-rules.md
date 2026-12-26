@@ -46,8 +46,8 @@ Every stage answers the same way; its Response Standard names only its own conte
 | When | Length |
 | --- | --- |
 | Class S; Automatic before `manual_check`, any class | without the "Full answer adds" items, a few lines each |
-| Manual, class M | the full answer, short entries |
-| Manual, class L, XL | the full answer |
+| Manual, and Automatic from `manual_check` on: class M | the full answer, short entries |
+| Manual, and Automatic from `manual_check` on: class L, XL | the full answer |
 
 - The complete result is in chat; a file link only supplements it. Documents stay complete
   whatever the length of the answer. Omit empty sections and tables.

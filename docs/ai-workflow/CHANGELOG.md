@@ -6,7 +6,8 @@
   longer repeated there. The commit rule of feature subtasks moved to the coordinator skill, the one of a bugfix to its
   skill. The checks section did not change.
 - Stage answers share one format in `stage-rules.md`: result, the stage's items, open points, one decision. A stage names
-  only its items; "Full answer adds" replaces the *(S)* marks and is used in Manual for classes M to XL.
+  only its items; "Full answer adds" replaces the *(S)* marks and is used for classes M to XL
+  in Manual and, in Automatic, from `manual_check` on.
 - Output style `trough-plain`: 104 to 52 lines, the same principles without the list of table types.
 - `docs/project-map.md` and `docs/project-overview.md` are one page, `project-overview.md`, corrected against the code
   (`Match` and `NetworkSession` were missing). The startup order is only in `ARCHITECTURE_RULES.md`.

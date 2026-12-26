@@ -48,7 +48,8 @@ The full order: [Initialization Flow](ARCHITECTURE_RULES.md#initialization-flow)
 Before adding a new implementation check the Template features: AppTime, Cheat,
 CommandLine, DebugConsole, DebugTools, DebugVisualization, LoadingScreen, LocalConfig,
 LocalSave, Logging, ObjectFactory, Popup, SceneFlow, SceneLoadingScreenBridge and
-ScreenNavigation. Their guides are in [the documentation index](README.md#capability-guides).
+ScreenNavigation. Guides, where they exist, are in
+[the documentation index](README.md#capability-guides).
 `ObjectFactoryFeature` installs the context-local `IClassFactory`; objects created at
 runtime with injected dependencies use the factory of their context.
 
