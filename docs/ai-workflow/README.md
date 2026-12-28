@@ -17,6 +17,7 @@ statuses); stage skills own only their specific outputs and response formats.
 | Fusion network code specialization | [unity-networking](../../.claude/skills/unity-networking/SKILL.md) |
 | Notion requirements/finalization, GD documentation | [Notion and TroughGame](../notion/README.md) |
 | Branch, push and PR | [git-flow](../../.claude/skills/git-flow/SKILL.md) (`/git-flow start`, `/git-flow publish`; also run by the coordinator and bugfix) |
+| Independent review of these processes | [process-review](../../.claude/skills/process-review/SKILL.md) (`/process-review` or its weekly scheduled task) |
 | Pull request review | [unity-pr-review](../../.claude/skills/unity-pr-review/SKILL.md) (`unity-pr-reviewer`; review criteria in the [Review Standard](review-standard.md)) |
 
 ## Start
@@ -80,7 +81,7 @@ denies push to `main`, branch deletion, force and `reset --hard` as a fallback f
 
 Hooks are a safety net, not a sandbox: code run through `node -e`, `python -c` or the
 Unity CLI is not inspected. Run `node .claude/hooks/test/run-tests.mjs` after changing them.
-`node ./Tools/AI/Run-Report.mjs --feature <name>` prints tokens by session, model and agent,
+`node ./Tools/AI/Run-Report.mjs --feature <name>` (or `--branch <name>`: only work on that branch) prints tokens by session, model and agent,
 wall and active time; `run-card.md` is written only on developer request.
 `node ./Tools/AI/Close-Milestone.mjs <feature> <MS-ID>` moves a finished milestone's details from
 `state.yaml` to `state-closed.yaml`.

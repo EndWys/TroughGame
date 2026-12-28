@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## Independent Process Review — 2026-12-28
+
+- New skill `process-review`, started weekly by a scheduled task or by `/process-review`. It stops at once when nothing was
+  merged since the last review; its own commits do not count.
+- It first examines the latest features by session logs and records, then whether earlier process changes helped, and once
+  a week looks for current practices. At most three proposals; accepted ones go through a PR of their own.
+- It does not follow the feature, review or Notion rules, it examines them. `journal.md` keeps changes, their expected
+  effect and declined proposals.
+- `Run-Report.mjs --branch` counts only the work done on one branch.
+- Reason: 15 of the last 20 pull requests changed the process, each after a separate discussion, and their effect was not
+  checked in one place. To be watched: the share of process PRs should fall.
+
 ## Repeated Mistakes Are Removed at Their Cause — 2026-12-26
 
 - `review-standard.md` has the section "Repeated Mistakes": a change of design first, then a behavior check, then a

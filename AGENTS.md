@@ -29,9 +29,11 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
 - **Developer-invoked only** (a slash command or an explicit instruction):
   [feature workflow](.claude/skills/unity-feature-development-v2/SKILL.md),
   [bugfix](.claude/skills/unity-bugfix/SKILL.md), [spike](.claude/skills/unity-spike/SKILL.md),
-  [refactoring](.claude/skills/unity-refactoring/SKILL.md) and
-  [notion-gd](.claude/skills/notion-gd/SKILL.md). A bug report, code smell, developer plan,
-  review finding or failed check is not a request, and none of these skills starts another.
+  [refactoring](.claude/skills/unity-refactoring/SKILL.md),
+  [notion-gd](.claude/skills/notion-gd/SKILL.md) and
+  [process review](.claude/skills/process-review/SKILL.md) (also by its scheduled task).
+  A bug report, code smell, developer plan, review finding or failed check is not a request,
+  and none of these skills starts another.
   A defect found during feature or UI work is a correction in the active subtask.
 - [unity-ui-toolkit](.claude/skills/unity-ui-toolkit/SKILL.md) for runtime UI work and
   [unity-networking](.claude/skills/unity-networking/SKILL.md) for any work that adds or changes
@@ -44,7 +46,8 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
   and at the developer manual check). The developer chooses it at the start; it changes only
   by developer command.
 - **Subagents.** Starting a workflow or skill authorizes only the roles from `.claude/agents/`
-  that it names, as it describes. Any other subagent work needs developer authorization.
+  that it names, as it describes; the process review may also use the built-in `web-fetch`.
+  Any other subagent work needs developer authorization.
 - **Notion.** The feature workflow reaches Notion only at the points and through the
   subagents listed in the [Notion rules](docs/notion/README.md); the main agent does not call
   Notion MCP during it. Notion changes there need a "yes" to the listed changes. Process
