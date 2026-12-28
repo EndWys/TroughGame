@@ -54,9 +54,10 @@ for unrelated cleanup.
 names. `VIEW001`/`VIEW002` retain their original IDs but check `Scripts/Components`.
 Other individual diagnostic messages describe the failed check.
 
-`MEMBER001` names the first misplaced member of a file. `Strict` checks only files
-changed against `origin/main`, because older files deviate; `Report`, and any run where
-Git cannot tell the changed files, checks all of them.
+`MEMBER001` names the first misplaced member of a file. `Strict` reports it only when that
+member, or the one it must be above, is on a line added against `origin/main`, because
+older files deviate; `Report`, and any run where Git cannot tell the changes, checks
+everything.
 
 ## Analysis Limits
 
@@ -68,7 +69,7 @@ Git cannot tell the changed files, checks all of them.
   need contextual review rather than automatic code changes.
 - The member order check reads one top-level class or struct per file by its indentation.
   It skips members without an explicit modifier, `internal` methods, non-public
-  properties and events, and public methods named like Unity callbacks.
+  properties and events, non-public `Reset`, and public methods named like Unity callbacks.
 - Naming/category checks do not prove semantic responsibility or architecture quality.
   ViewModel/Presenter suffixes do not establish MVVM/MVP correctness or per-view lifetime.
 - Resource checks cover project-owned resources; Plugins/ThirdParty are excluded.

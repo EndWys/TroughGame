@@ -557,7 +557,7 @@ session lifetime. They supplement the ownership, DI and initialization rules her
 Use Strict validation for local verification and CI. It returns a nonzero
 exit code for Error diagnostics; heuristic Warnings require review.
 The current baseline under Strict has zero errors and warnings; member order is
-checked there only in changed files.
+checked there only on changed lines.
 
 Commands, diagnostic families, regression fixtures, and analysis limits are
 maintained in [the validator README](../Tools/Architecture/README.md).

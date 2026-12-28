@@ -14,7 +14,8 @@ including `process-history.md`.
 
 `.ai/features/<feature>/process-history.md` (primary source, written by the
 coordinator), `state.yaml` and, when present, `state-closed.yaml` (what review and agent
-playtest caught, repeated stages) and `run-card.md`, explicit developer feedback and the
+playtest caught, repeated stages) and `run-card.md`, the same two state files of the two
+latest earlier features (only for repeated mistakes), explicit developer feedback and the
 sources the history references. The subject is the process, not the game code.
 
 ## Task
@@ -44,9 +45,10 @@ sources the history references. The subject is the process, not the game code.
    finish the workflow. Accepting a proposal does not implement it.
 
 Class S, and class M without process events: no separate stage, but still a short check
-before the one line in the final report. From `state.yaml` and the conversation check
-for repeated mistakes (step 1), repeated stages or scenario runs, review rounds and developer interventions, and
-that the final report has no question the developer still had to raise. Name each gap
+before the one line in the final report. From the state files of step 1 and the
+conversation check for repeated mistakes, repeated stages or scenario runs, review rounds
+and developer interventions, and that the final report has no question the developer
+still had to raise. Name each gap
 as a one-line `RET-*` proposal with its target file, or write "none".
 Automatic mode: no separate stop; append the proposals (or "none") to the final
 feature report. An approved change is separate authorized work, never a self-edit here.

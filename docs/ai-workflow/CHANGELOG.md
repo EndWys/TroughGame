@@ -9,8 +9,9 @@
   cannot fail.
 - `Validate-Architecture` says what it expected, how to remove the cause and which section of the standard owns the rule.
   The JSON report has `Fix` and `Standard`.
-- New Warning `MEMBER001`: order of members in a class. `Strict` checks only files changed against `origin/main`; 48 older
-  files deviate and are not reordered. The reviewer no longer checks the order.
+- New Warning `MEMBER001`: order of members in a class. `Strict` reports it only for members on lines added against
+  `origin/main`; older deviations stay and are listed by `Report`. The reviewer no longer checks the order, the author
+  corrects it (`AGENTS.md`). Unity callbacks such as `OnValidate` belong to the lifecycle group.
 - Reason: reviews of tg-22 and tg-34 found four tests that could not fail, and the same member order finding came back in
   three reviews of tg-22. To be watched on the next feature: repeated findings, and false `MEMBER001` warnings.
 

@@ -43,8 +43,7 @@ and actual check results; no implementation document.
 
 ## Technical Checks
 
-Run the AGENTS checks: strict architecture validation, whose `MEMBER001` warnings you
-correct for members you added or edited, and `git diff --check`;
+Run the AGENTS checks: strict architecture validation and `git diff --check`;
 `dotnet build` only as the AGENTS fallback when the Editor is unavailable. After
 runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the

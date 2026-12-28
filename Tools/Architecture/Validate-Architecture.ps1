@@ -888,8 +888,9 @@ function Test-ContextTestPath {
     return $true
 }
 
-function Get-ChangedPath {
-    # Files changed against origin/main, or $null when Git cannot tell.
+function Get-ChangedLine {
+    # Path -> set of lines added against origin/main ($null: a new file, every line).
+    # Returns $null when Git cannot tell.
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
@@ -899,11 +900,27 @@ function Get-ChangedPath {
             [IO.Path]::GetFullPath($top).TrimEnd('\') -ne $script:ProjectRoot.TrimEnd('\')) { return $null }
         $base = & git @git merge-base origin/main HEAD 2>$null
         if ($LASTEXITCODE -ne 0) { return $null }
-        $changed = @(& git @git diff --name-only $base -- '*.cs' 2>$null) +
-            @(& git @git ls-files --others --exclude-standard -- '*.cs' 2>$null)
-        $set = @{}
-        foreach ($path in $changed) { $set[$path] = $true }
-        return $set
+        $changed = @{}
+        $path = $null
+        foreach ($line in @(& git @git diff -U0 -M --no-color --no-ext-diff `
+                --src-prefix=a/ --dst-prefix=b/ $base -- '*.cs' 2>$null)) {
+            if ($line -match '^\+\+\+ (?:b/(?<path>.+?)|/dev/null)\t?$') {
+                $path = $Matches['path']
+                if ($null -ne $path) { $changed[$path] = @{} }
+            } elseif ($null -ne $path -and
+                $line -match '^@@ -\S+ \+(?<start>\d+)(?:,(?<count>\d+))? @@') {
+                $start = [int]$Matches['start']
+                $count = if ($null -ne $Matches['count']) { [int]$Matches['count'] } else { 1 }
+                for ($number = $start; $number -lt $start + $count; $number++) {
+                    $changed[$path][$number] = $true
+                }
+            }
+        }
+        if ($LASTEXITCODE -ne 0) { return $null }
+        foreach ($path in @(& git @git ls-files --others --exclude-standard -- '*.cs' 2>$null)) {
+            $changed[$path] = $null
+        }
+        return $changed
     } catch {
         return $null
     } finally {
@@ -917,6 +934,9 @@ $memberOrderNames = @{
     5 = 'Unity lifecycle method'; 6 = 'public method'; 7 = 'protected method'
     8 = 'private method'; 9 = 'nested type'
 }
+$unityCallbackPattern = '^(?:Awake|Start|Update|FixedUpdate|LateUpdate|' +
+    'On(?:Enable|Disable|Destroy|Validate|GUI|BecameVisible|BecameInvisible)|' +
+    'On(?:Application|Trigger|Collision|Mouse|DrawGizmos|Animator|Particle)\w*)$'
 $memberPattern = [regex]('^(?<mods>(?:(?:public|private|protected|internal|static|readonly|const|abstract|' +
     'sealed|override|virtual|async|new|extern|partial|unsafe|volatile|event)\s+)+)(?<rest>.*)$')
 
@@ -939,13 +959,14 @@ function Get-MemberOrderRank {
     if ($method.Success) {
         $name = $method.Groups['name'].Value
         if ($name -eq $TypeName -or $Injected) { return 3, $name }
-        if ($name -in @('Awake', 'OnEnable', 'Start', 'Update', 'FixedUpdate', 'LateUpdate',
-                'OnDisable', 'OnDestroy')) {
+        if ($name -match $script:unityCallbackPattern) {
             # A public method with such a name may be an ordinary operation.
             if ('public' -in $mods) { return 0, '' }
             return 5, $name
         }
         if ('public' -in $mods) { return 6, $name }
+        # A Unity callback or an ordinary method: the name does not tell.
+        if ($name -eq 'Reset') { return 0, '' }
         if ('protected' -in $mods) { return 7, $name }
         if ('private' -in $mods) { return 8, $name }
         return 0, ''
@@ -961,9 +982,10 @@ function Get-MemberOrderRank {
 }
 
 function Test-MemberOrder {
-    # Reports the first misplaced member. Relies on the project's indentation: members
-    # are one level (four spaces) deeper than their type.
-    param([pscustomobject]$FileRecord)
+    # Reports the first misplaced member; with $AddedLines, the first one where the member
+    # or the one it must be above is on an added line. Relies on the project's indentation:
+    # members are one level (four spaces) deeper than their type.
+    param([pscustomobject]$FileRecord, [hashtable]$AddedLines)
 
     $primary = $FileRecord.TypeInfo.PrimaryType
     if ($null -eq $primary -or $primary.Kind -notmatch '^(class|struct)') { return }
@@ -971,8 +993,8 @@ function Test-MemberOrder {
     $lines = $FileRecord.Text -split "`r?`n"
     $indent = [regex]::Match($lines[$primary.Line - 1], '^ *').Value + '    '
     $closing = $indent.Substring(4) + '}'
-    $highest = 0
-    $highestName = ''
+    $highest = $null
+    $highestAdded = $null
     $injected = $false
 
     for ($index = $primary.Line; $index -lt $lines.Count; $index++) {
@@ -999,14 +1021,20 @@ function Test-MemberOrder {
             -TypeName $primary.Name -Injected $injected
         $injected = $false
         if ($rank -eq 0) { continue }
-        if ($rank -lt $highest) {
+        $member = @{ Rank = $rank; Name = $name }
+        $added = $null -eq $AddedLines -or $AddedLines.ContainsKey($index + 1)
+        $above = if ($added) { $highest } else { $highestAdded }
+        if ($null -ne $above -and $rank -lt $above.Rank) {
             Add-Diagnostic -Severity 'Warning' -Rule 'MEMBER001' `
                 -Path $FileRecord.RelativePath -Line ($index + 1) `
                 -Message ("'{0}' ({1}) must be above '{2}' ({3})." -f $name,
-                    $script:memberOrderNames[$rank], $highestName, $script:memberOrderNames[$highest])
+                    $script:memberOrderNames[$rank], $above.Name, $script:memberOrderNames[$above.Rank])
             return
         }
-        if ($rank -gt $highest) { $highest = $rank; $highestName = $name }
+        if ($null -eq $highest -or $rank -gt $highest.Rank) { $highest = $member }
+        if ($added -and ($null -eq $highestAdded -or $rank -gt $highestAdded.Rank)) {
+            $highestAdded = $member
+        }
     }
 }
 
@@ -1064,14 +1092,16 @@ $knownTypos = [ordered]@{
     Paloads = 'Payloads'
 }
 
-# Old files keep their order until a change edits them; Report lists them all.
-$changedPaths = if ($Mode -eq 'Strict') { Get-ChangedPath } else { $null }
+# Old deviations stay until a change edits those members; Report lists them all.
+$changedLines = if ($Mode -eq 'Strict') { Get-ChangedLine } else { $null }
 
 foreach ($record in $fileRecords) {
     $typeInfo = $record.TypeInfo
 
-    if ($null -eq $changedPaths -or $changedPaths.ContainsKey($record.RelativePath)) {
+    if ($null -eq $changedLines) {
         Test-MemberOrder -FileRecord $record
+    } elseif ($changedLines.ContainsKey($record.RelativePath)) {
+        Test-MemberOrder -FileRecord $record -AddedLines $changedLines[$record.RelativePath]
     }
 
     foreach ($typo in $knownTypos.Keys) {

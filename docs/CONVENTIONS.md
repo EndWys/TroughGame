@@ -454,7 +454,8 @@ Use this order inside classes, structs, and interfaces:
 2. Instance fields (serialized fields first, then private fields).
 3. Constructors and Zenject injection methods.
 4. Public properties and events.
-5. Unity lifecycle methods (`Awake`, `OnEnable`, `Start`, `Update`, `OnDestroy`).
+5. Unity lifecycle methods (`Awake`, `OnEnable`, `Start`, `Update`, `OnDestroy`) and other
+   Unity callbacks (`OnValidate`, `OnTriggerEnter`, `OnApplicationFocus`).
 6. Public methods.
 7. Protected methods.
 8. Private methods.

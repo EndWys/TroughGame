@@ -113,8 +113,16 @@ $cases = @(
        Body = "        private readonly List<(int Id, int Count)> _items = new();`n        private int _count;`n`n        public IReadOnlyList<(int Id, int Count)> Items => _items;`n`n        public void Run()`n        {`n        }" }
     @{ Name = 'GenericMethodService'; Expected = 'GetItems'
        Body = "        private void Apply()`n        {`n        }`n`n        public IReadOnlyList<T> GetItems<T>() where T : class`n        {`n            return null;`n        }" }
+    @{ Name = 'UnityCallbackService'; Expected = ''
+       Body = "        private void Awake()`n        {`n        }`n`n        private void OnValidate()`n        {`n        }`n`n        private void OnTriggerEnter(Collider other)`n        {`n        }`n`n        public void Run()`n        {`n        }" }
+    @{ Name = 'LateCallbackService'; Expected = 'OnApplicationFocus'
+       Body = "        public void Run()`n        {`n        }`n`n        private void OnApplicationFocus(bool focused)`n        {`n        }" }
+    @{ Name = 'OldDeviationService'; Expected = 'OldRun'
+       Body = "        private void OldApply()`n        {`n        }`n`n        public void OldRun()`n        {`n        }" }
+    @{ Name = 'OldNeighborService'; Expected = 'OldRun'
+       Body = "        private void OldApply()`n        {`n        }`n`n        public void OldRun()`n        {`n        }" }
     @{ Name = 'UnplacedMembersService'; Expected = ''
-       Body = "        public void Run()`n        {`n        }`n`n        internal void Trace()`n        {`n        }`n`n        private int Hidden => 1;`n`n        void IFixture.Handle()`n        {`n        }" }
+       Body = "        private void Reset()`n        {`n        }`n`n        public void Run()`n        {`n        }`n`n        internal void Trace()`n        {`n        }`n`n        private int Hidden => 1;`n`n        void IFixture.Handle()`n        {`n        }" }
 )
 
 try {
@@ -142,18 +150,40 @@ try {
     Assert-True ($asset.Count -eq 1 -and $asset[0].Message.Contains('_<Owner>_<Purpose>') -and
         $asset[0].Fix -and $asset[0].Standard) 'A resource name diagnostic states the expected name and the fix'
 
-    # Strict reports member order only for files changed against origin/main.
+    # Strict reports member order only when the change against origin/main touches it.
     Invoke-FixtureGit init -q
     Invoke-FixtureGit add -A
     Invoke-FixtureGit commit -q -m base
     Invoke-FixtureGit update-ref refs/remotes/origin/main HEAD
-    Add-Content -LiteralPath (Join-Path $project ($folder + '/LateFieldService.cs')) -Value '// changed'
-    Copy-Item -LiteralPath (Join-Path $project ($folder + '/LatePublicService.cs')) `
-        -Destination (Join-Path $project ($folder + '/NewFileService.cs'))
+    $services = Join-Path $project $folder
+    Add-Content -LiteralPath (Join-Path $services 'LateFieldService.cs') -Value '// changed'
+    Copy-Item -LiteralPath (Join-Path $services 'LatePublicService.cs') `
+        -Destination (Join-Path $services 'NewFileService.cs')
+    $other = Join-Path $project 'Assets/ProjectCore/Contexts/Template/Features/Moved/Scripts/Managers/Services'
+    New-Item -ItemType Directory -Path $other -Force | Out-Null
+    Move-Item -LiteralPath (Join-Path $services 'LateConstructorService.cs') -Destination $other
+    Invoke-FixtureGit add -A
+    Invoke-FixtureGit commit -q -m change
+    # A new misplaced member below, and a new member above, an old deviation.
+    $edits = @(
+        @{ File = 'OldDeviationService.cs'; Old = "(?s)(public void OldRun\(\).*?\n        \})"
+           New = "`$1`n`n        private int _added;" }
+        @{ File = 'OldNeighborService.cs'; Old = "(        public void OldRun)"
+           New = "        private void Added()`n        {`n        }`n`n`$1" }
+    )
+    foreach ($edit in $edits) {
+        $path = Join-Path $services $edit.File
+        $text = (Get-Content -LiteralPath $path -Raw) -replace $edit.Old, $edit.New
+        Set-Content -LiteralPath $path -Value $text -Encoding UTF8
+    }
     $strict = @((Invoke-Validator -Mode 'Strict').Diagnostics | Where-Object Rule -eq 'MEMBER001' |
-        ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Path) } | Sort-Object)
-    Assert-True (($strict -join ',') -ceq 'LateFieldService,NewFileService') `
-        ('Strict checks changed and new files only: ' + ($strict -join ', '))
+        ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Path) + ': ' + $_.Message } | Sort-Object)
+    Assert-True ($strict.Count -eq 3) ('Strict skips untouched deviations and moved files: ' + $strict.Count)
+    Assert-True ($strict[0] -like "NewFileService: 'Run'*") 'Strict checks a new file as a whole'
+    Assert-True ($strict[1] -like "OldDeviationService: '_added'*'OldApply'*") `
+        'Strict names a new misplaced member after an old deviation'
+    Assert-True ($strict[2] -like "OldNeighborService: 'OldRun'*'Added'*") `
+        'Strict names a new member placed too high'
     Write-Output ("Diagnostic regression checks: {0} passed." -f $passed)
 } finally {
     if (Test-Path -LiteralPath $fixtureRoot) {
