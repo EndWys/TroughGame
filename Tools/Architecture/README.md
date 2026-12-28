@@ -33,8 +33,9 @@ An alternate checkout or fixture can be selected with `-ProjectRoot`.
 
 ## Diagnostic Families
 
-Use the reported rule, file, line and message to locate the issue. Consult the
-owning project standard before changing code; a diagnostic is not authorization
+The message says what was found and what was expected. After the list, "How to fix"
+gives each reported rule its cause fix and the section of the standard that owns it;
+the JSON report has them as `Fix` and `Standard`. A diagnostic is not authorization
 for unrelated cleanup.
 
 | Prefix | Area |
@@ -46,11 +47,17 @@ for unrelated cleanup.
 | `MANAGER`, `VIEW`, `DI` | Managed types, components and DI placement |
 | `INIT` | Initialization callbacks and async startup |
 | `TEST` | Editor/Play test placement |
+| `MEMBER` | Order of members in a class (Warning) |
 | `ASSET` | Resource naming, ownership, placement and metadata |
 
 `TYPE004` indicates ambiguous base-type resolution; inspect imports and qualified
 names. `VIEW001`/`VIEW002` retain their original IDs but check `Scripts/Components`.
 Other individual diagnostic messages describe the failed check.
+
+`MEMBER001` names the first misplaced member of a file. `Strict` reports it only when that
+member, or the one it must be above, is on a line added against `origin/main`, because
+older files deviate; `Report`, and any run where Git cannot tell the changes, checks
+everything.
 
 ## Analysis Limits
 
@@ -60,6 +67,9 @@ Other individual diagnostic messages describe the failed check.
   VisualElement roots, namespaces, imports, aliases and generic arity.
 - DI binding discovery and initialization callback checks are heuristic; warnings
   need contextual review rather than automatic code changes.
+- The member order check reads one top-level class or struct per file by its indentation.
+  It skips members without an explicit modifier, `internal` methods, non-public
+  properties and events, non-public `Reset`, and public methods named like Unity callbacks.
 - Naming/category checks do not prove semantic responsibility or architecture quality.
   ViewModel/Presenter suffixes do not establish MVVM/MVP correctness or per-view lifetime.
 - Resource checks cover project-owned resources; Plugins/ThirdParty are excluded.
@@ -70,6 +80,10 @@ Other individual diagnostic messages describe the failed check.
 
 ## Validator Maintenance
 
+Add a rule only as [Repeated Mistakes](../../docs/ai-workflow/review-standard.md#repeated-mistakes)
+allows. Its message states the found and the expected value, and `$ruleGuidance` gets an
+entry that removes the cause; the validator stops on a rule without one.
+
 Run the relevant regression runner when changing validator behavior or its fixtures,
 not during ordinary feature development:
 
@@ -77,10 +91,11 @@ not during ordinary feature development:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Architecture\Test-TypeResolution.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Architecture\Test-NamingValidation.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Architecture\Test-ResourceValidation.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Architecture\Test-Diagnostics.ps1
 ```
 
-These cover type/inheritance resolution, naming rules and resource validation,
-including negative cases and expected diagnostics/exit codes. Generated fixtures
+These cover type/inheritance resolution, naming rules, resource validation, member
+order and the guidance of every rule, including negative cases and expected diagnostics/exit codes. Generated fixtures
 are temporary. The checked-in positive fixture can also be run directly:
 
 ```powershell

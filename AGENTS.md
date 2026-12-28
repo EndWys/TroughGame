@@ -64,6 +64,9 @@ it in the background or poll it. It prints a short result; the full one is in
 `ProjectSettings/` is reported as reused; pass `-Force` only when something outside them
 changed (not available to `unity-playtester`, which accepts the reused result).
 
+Strict architecture validation passes with warnings: correct its `MEMBER001` (member
+order) for the members you added or edited; review does not check the order.
+
 Run when relevant (forward slashes work in both PowerShell and Git Bash):
 
 ```powershell

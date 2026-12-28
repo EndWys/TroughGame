@@ -21,6 +21,98 @@ if ([string]::IsNullOrWhiteSpace($ProjectRoot)) {
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $diagnostics = New-Object System.Collections.ArrayList
 
+# What removes the cause of each diagnostic, and the section that owns the rule.
+$ruleGuidance = @{
+    PATH001 = @('Move the type to Assets/ProjectCore/Shared when it uses only .NET, or to a Template feature when it needs Unity.',
+        'docs/ARCHITECTURE_RULES.md#shared')
+    PATH002 = @('Decide which context or feature owns the type and move it there; use Shared only for .NET-only primitives.',
+        'docs/CONVENTIONS.md#source-layout')
+    NS001 = @('Use the flat context namespace. If the expected one looks wrong, the file is in the wrong context: move the file.',
+        'docs/ARCHITECTURE_RULES.md#namespace-convention')
+    SHARED001 = @('Move the type that needs this dependency to its context, or keep a .NET-only contract in Shared and implement it in the context.',
+        'docs/ARCHITECTURE_RULES.md#shared')
+    SHARED002 = @('Move the type that needs this API to its context, or keep a .NET-only contract in Shared and implement it in the context.',
+        'docs/ARCHITECTURE_RULES.md#shared')
+    FEATURE001 = @('Place the feature directly under Features/<Feature> and sort its scripts by category, not by role folder.',
+        'docs/CONVENTIONS.md#feature-layout')
+    SCRIPT001 = @('Choose the category by what the type does, then move the file with its .meta to <Feature>/Scripts/<Category>.',
+        'docs/CONVENTIONS.md#script-categories-and-suffixes')
+    SCRIPT002 = @('Choose the listed category that matches what the type does; do not add a new category for one type.',
+        'docs/CONVENTIONS.md#script-categories-and-suffixes')
+    SCRIPT003 = @('Move the file into the subfolder of its role; the subfolder also defines the type suffix.',
+        'docs/CONVENTIONS.md#script-categories-and-suffixes')
+    SCRIPT004 = @('Choose the listed subfolder that matches the role of the type and give the type its suffix.',
+        'docs/CONVENTIONS.md#script-categories-and-suffixes')
+    CONTEXT001 = @('Move the file into a category folder, or into a feature when only that feature uses it.',
+        'docs/ARCHITECTURE_RULES.md#context-owned-shared-scripts')
+    CONTEXT002 = @('Choose a listed folder by the role of the type, or move the type into the feature that owns it.',
+        'docs/ARCHITECTURE_RULES.md#context-owned-shared-scripts')
+    CONTEXT003 = @('Move the injected type into the feature that owns it, or pass what it needs from the caller; context-shared scripts stay free of DI.',
+        'docs/ARCHITECTURE_RULES.md#context-owned-shared-scripts')
+    SUFFIX001 = @('Check the role first: rename the type and file when the folder is right, move the file when the name is right. Do not rename only to pass.',
+        'docs/CONVENTIONS.md#script-categories-and-suffixes')
+    NAME001 = @('Correct the spelling in the type, file and folder names; keep the .meta file.',
+        'docs/CONVENTIONS.md#naming')
+    NAME002 = @('Rename the interface to I<Role>.',
+        'docs/CONVENTIONS.md#naming')
+    NAME003 = @('Rename the class to Base<Role>, or make it concrete and sealed when nothing derives from it.',
+        'docs/CONVENTIONS.md#abstract')
+    NAME004 = @('Rename the contract to <Name>Mutator.',
+        'docs/CONVENTIONS.md#naming')
+    ABSTRACT001 = @('Move the concrete type to the category of its role and leave only its contract in Abstract.',
+        'docs/CONVENTIONS.md#abstract')
+    ABSTRACT002 = @('Move the concrete type to the category of its role and leave only its contract in Abstract.',
+        'docs/CONVENTIONS.md#abstract')
+    ENUM001 = @('Move the type to the category of its role; Enums holds one enum per file.',
+        'docs/CONVENTIONS.md#enums')
+    ENUM002 = @('Move the type to the category of its role; Enums holds one enum per file.',
+        'docs/CONVENTIONS.md#enums')
+    STATIC001 = @('Make the type a static class when it has no state; otherwise move it to Managers or Other by its role.',
+        'docs/CONVENTIONS.md#static')
+    STATIC002 = @('Make the type a static class when it has no state; otherwise move it to a feature category by its role.',
+        'docs/CONVENTIONS.md#static')
+    TYPE001 = @('Declare one top-level type in the file, or delete the file with its .meta when it is empty.',
+        'docs/CONVENTIONS.md#naming')
+    TYPE002 = @('Rename the file with its .meta to the type name, or the type when the file name is right.',
+        'docs/CONVENTIONS.md#naming')
+    TYPE003 = @('Move every further top-level type to its own file in the folder of its role.',
+        'docs/CONVENTIONS.md#naming')
+    TYPE004 = @('Qualify the base type with its namespace or add a using alias.',
+        'docs/CONVENTIONS.md#naming')
+    MANAGER001 = @('Move the logic to a plain class bound by DI and leave the Unity part in a Component that calls it.',
+        'docs/CONVENTIONS.md#managers')
+    VIEW001 = @('Move a plain class to Managers or Other by its role; keep only MonoBehaviour and VisualElement types in Components.',
+        'docs/CONVENTIONS.md#components')
+    VIEW002 = @('Move a plain class to Managers or Other by its role; keep only MonoBehaviour and VisualElement types in Components.',
+        'docs/CONVENTIONS.md#components')
+    DI001 = @('Bind the type in the installer of its feature with the intended lifetime. When a factory creates it on purpose, name that factory in the result.',
+        'docs/ARCHITECTURE_RULES.md#dependency-injection')
+    INIT001 = @('Move the startup work to the feature initializer run by FeatureInitializationFlow; keep only local component setup in the callback.',
+        'docs/ARCHITECTURE_RULES.md#initialization-flow')
+    INIT002 = @('Return UniTask and await it from the owning flow; observe a fire-and-forget call at its root with error handling.',
+        'docs/ARCHITECTURE_RULES.md#initialization-flow')
+    INIT003 = @('Register the feature in its installer with AddFeatureFromComponent<TFeature>() or through a serialized group reference.',
+        'docs/ARCHITECTURE_RULES.md#feature-groups')
+    TEST001 = @('Move the fixture to Tests/Editor or Tests/Play of the context that owns the tested code.',
+        'docs/CONVENTIONS.md#tests')
+    MEMBER001 = @('Move the members this change added or edited; leave the rest of an old file as it is.',
+        'docs/CONVENTIONS.md#member-order')
+    ASSET001 = @('Let the Editor import the resource and commit the .meta it creates; never write a .meta by hand.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET002 = @('Move the resource in the Editor to the Assets folder of the feature or context that owns it.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET003 = @('Rename the resource in the Editor so that its references stay valid.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET004 = @('Move the resource in the Editor to the expected folder of the same owner; a SceneDefinition stays beside its scene.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET005 = @('Rename the config when it is in the right context, or move it to the context named in it.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET006 = @('Delete the empty folder with its .meta, unless this change is about to fill it.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+    ASSET007 = @('Change the first part of menuName after SO/ to the expected context.',
+        'docs/CONVENTIONS.md#unity-resource-naming')
+}
+
 function Add-Diagnostic {
     param(
         [string]$Severity,
@@ -30,12 +122,17 @@ function Add-Diagnostic {
         [string]$Message
     )
 
+    $guidance = $script:ruleGuidance[$Rule]
+    if ($null -eq $guidance) { throw "Rule '$Rule' has no entry in ruleGuidance." }
+
     [void]$script:diagnostics.Add([pscustomobject][ordered]@{
         Severity = $Severity
         Rule = $Rule
         Path = $Path
         Line = $Line
         Message = $Message
+        Fix = $guidance[0]
+        Standard = $guidance[1]
     })
 }
 
@@ -348,7 +445,8 @@ function Test-ComponentScriptPath {
     if ($Segments.Count -gt 2) {
         if (-not $roles.ContainsKey($Segments[1])) {
             Add-Diagnostic -Severity 'Error' -Rule 'SCRIPT004' -Path $FileRecord.RelativePath -Line 1 `
-                -Message ('Unsupported Components subfolder: ' + $Segments[1])
+                -Message ("Unsupported Components subfolder '{0}'; allowed: {1}." -f `
+                    $Segments[1], (@($roles.Keys | Sort-Object) -join ', '))
             return
         }
         $suffixes = $roles[$Segments[1]]
@@ -406,7 +504,8 @@ function Test-FeatureScriptPath {
     if ($category -notin $allowedRoots) {
         Add-Diagnostic -Severity 'Error' -Rule 'SCRIPT002' `
             -Path $FileRecord.RelativePath -Line 1 `
-            -Message ("Unsupported Scripts category '{0}'." -f $category)
+            -Message ("Unsupported Scripts category '{0}'; allowed: {1}." -f `
+                $category, ($allowedRoots -join ', '))
         return $true
     }
 
@@ -519,9 +618,15 @@ function Test-FeatureScriptPath {
 
     if (-not $suffixMaps.ContainsKey($category) -or
         -not $suffixMaps[$category].ContainsKey($subfolder)) {
+        $allowedSubfolders = if ($suffixMaps.ContainsKey($category)) {
+            @($suffixMaps[$category].Keys | Sort-Object) -join ', '
+        } else {
+            'none'
+        }
         Add-Diagnostic -Severity 'Error' -Rule 'SCRIPT004' `
             -Path $FileRecord.RelativePath -Line 1 `
-            -Message ("Unsupported {0} subfolder '{1}'." -f $category, $subfolder)
+            -Message ("Unsupported {0} subfolder '{1}'; allowed: {2}." -f `
+                $category, $subfolder, $allowedSubfolders)
         return $true
     }
 
@@ -631,7 +736,7 @@ function Test-ContextSharedScriptPath {
         } else {
             Add-Diagnostic -Severity 'Error' -Rule 'CONTEXT002' `
                 -Path $FileRecord.RelativePath -Line 1 `
-                -Message ("Unsupported Context Scripts/Initialization subfolder '{0}'." -f $subfolder)
+                -Message ("Unsupported Context Scripts/Initialization subfolder '{0}'; allowed: Abstract, Init, Managers/Flows, Other/Adapters." -f $subfolder)
         }
 
         return $true
@@ -736,7 +841,8 @@ function Test-ContextSharedScriptPath {
         } elseif (-not $contextSuffixMaps[$category].ContainsKey($subfolder)) {
             Add-Diagnostic -Severity 'Error' -Rule 'CONTEXT002' `
                 -Path $FileRecord.RelativePath -Line 1 `
-                -Message ("Unsupported Context Scripts/{0} subfolder '{1}'." -f $category, $subfolder)
+                -Message ("Unsupported Context Scripts/{0} subfolder '{1}'; allowed: {2}." -f `
+                    $category, $subfolder, (@($contextSuffixMaps[$category].Keys | Sort-Object) -join ', '))
         } else {
             Add-SuffixDiagnostic -FileRecord $FileRecord `
                 -Suffixes $contextSuffixMaps[$category][$subfolder] `
@@ -746,7 +852,7 @@ function Test-ContextSharedScriptPath {
     } else {
         Add-Diagnostic -Severity 'Error' -Rule 'CONTEXT002' `
             -Path $FileRecord.RelativePath -Line 1 `
-            -Message ("Unsupported Context Scripts category '{0}'." -f $category)
+            -Message ("Unsupported Context Scripts category '{0}'; allowed: Abstract, Components, Constants, DataHolders, Enums, Errors, Extensions, Init, Initialization, Navigation, Other, Utilities, Validation." -f $category)
         return $true
     }
 
@@ -780,6 +886,159 @@ function Test-ContextTestPath {
 
     Add-SuffixDiagnostic -FileRecord $FileRecord -Suffixes @('Tests') -Folder 'Context/Tests'
     return $true
+}
+
+function Get-ChangedLine {
+    # Path -> set of lines added against origin/main ($null: a new file, every line).
+    # Returns $null when Git cannot tell.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $git = @('-c', 'safe.directory=*', '-c', 'core.quotepath=off', '-C', $script:ProjectRoot)
+        $top = & git @git rev-parse --show-toplevel 2>$null
+        if ($LASTEXITCODE -ne 0 -or
+            [IO.Path]::GetFullPath($top).TrimEnd('\') -ne $script:ProjectRoot.TrimEnd('\')) { return $null }
+        $base = & git @git merge-base origin/main HEAD 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $changed = @{}
+        $path = $null
+        foreach ($line in @(& git @git diff -U0 -M --no-color --no-ext-diff `
+                --src-prefix=a/ --dst-prefix=b/ $base -- '*.cs' 2>$null)) {
+            if ($line -match '^\+\+\+ (?:b/(?<path>.+?)|/dev/null)\t?$') {
+                $path = $Matches['path']
+                if ($null -ne $path) { $changed[$path] = @{} }
+            } elseif ($null -ne $path -and
+                $line -match '^@@ -\S+ \+(?<start>\d+)(?:,(?<count>\d+))? @@') {
+                $start = [int]$Matches['start']
+                $count = if ($null -ne $Matches['count']) { [int]$Matches['count'] } else { 1 }
+                for ($number = $start; $number -lt $start + $count; $number++) {
+                    $changed[$path][$number] = $true
+                }
+            }
+        }
+        if ($LASTEXITCODE -ne 0) { return $null }
+        foreach ($path in @(& git @git ls-files --others --exclude-standard -- '*.cs' 2>$null)) {
+            $changed[$path] = $null
+        }
+        return $changed
+    } catch {
+        return $null
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+$memberOrderNames = @{
+    1 = 'constant or static field'; 2 = 'instance field'
+    3 = 'constructor or injection method'; 4 = 'public property or event'
+    5 = 'Unity lifecycle method'; 6 = 'public method'; 7 = 'protected method'
+    8 = 'private method'; 9 = 'nested type'
+}
+# Exact names: an ordinary handler may start like a Unity callback.
+$unityCallbackPattern = '^(?:Awake|Start|Update|FixedUpdate|LateUpdate|' +
+    'On(?:Enable|Disable|Destroy|Validate|GUI|BecameVisible|BecameInvisible|' +
+    'Application(?:Focus|Pause|Quit)|(?:Trigger|Collision)(?:Enter|Stay|Exit)(?:2D)?|' +
+    'Mouse(?:Down|Up|UpAsButton|Enter|Exit|Over|Drag)|DrawGizmos(?:Selected)?|' +
+    'Animator(?:Move|IK)|Particle(?:Collision|Trigger|SystemStopped)))$'
+$memberPattern = [regex]('^(?<mods>(?:(?:public|private|protected|internal|static|readonly|const|abstract|' +
+    'sealed|override|virtual|async|new|extern|partial|unsafe|volatile|event)\s+)+)(?<rest>.*)$')
+
+function Get-MemberOrderRank {
+    # 0 means that the documented order does not place this member.
+    param([string]$Declaration, [string]$TypeName, [bool]$Injected)
+
+    $match = $script:memberPattern.Match($Declaration)
+    if (-not $match.Success) { return 0, '' }
+    $mods = @($match.Groups['mods'].Value.Trim() -split '\s+')
+    $rest = $match.Groups['rest'].Value
+
+    $nested = [regex]::Match($rest, '^(?:class|struct|enum|interface|record)\s+(?<name>\w+)')
+    if ($nested.Success) { return 9, $nested.Groups['name'].Value }
+    if ($rest -match '^(?:delegate|implicit|explicit)\s' -or $rest -match '\boperator\b') { return 0, '' }
+
+    # The head ends where the body, value or accessor list starts.
+    $head = ($rest -split '=>|[={;]', 2)[0].Trim()
+    $method = [regex]::Match($head, '(?<name>\w+)\s*(?:<[^()<>]*>)?\s*\(')
+    if ($method.Success) {
+        $name = $method.Groups['name'].Value
+        if ($name -eq $TypeName -or $Injected) { return 3, $name }
+        if ($name -cmatch $script:unityCallbackPattern) {
+            # A public method with such a name may be an ordinary operation.
+            if ('public' -in $mods) { return 0, '' }
+            return 5, $name
+        }
+        if ('public' -in $mods) { return 6, $name }
+        # A Unity callback or an ordinary method: the name does not tell.
+        if ($name -eq 'Reset') { return 0, '' }
+        if ('protected' -in $mods) { return 7, $name }
+        if ('private' -in $mods) { return 8, $name }
+        return 0, ''
+    }
+
+    $name = ($head -split '\s+')[-1]
+    if ('event' -in $mods -or $rest -match '^[^=;]*(?:\{|=>)') {
+        if ('public' -in $mods) { return 4, $name }
+        return 0, ''
+    }
+    if ('const' -in $mods -or 'static' -in $mods) { return 1, $name }
+    return 2, $name
+}
+
+function Test-MemberOrder {
+    # Reports the first misplaced member; with $AddedLines, the first one where the member
+    # or the one it must be above is on an added line. Relies on the project's indentation:
+    # members are one level (four spaces) deeper than their type.
+    param([pscustomobject]$FileRecord, [hashtable]$AddedLines)
+
+    $primary = $FileRecord.TypeInfo.PrimaryType
+    if ($null -eq $primary -or $primary.Kind -notmatch '^(class|struct)') { return }
+
+    $lines = $FileRecord.Text -split "`r?`n"
+    $indent = [regex]::Match($lines[$primary.Line - 1], '^ *').Value + '    '
+    $closing = $indent.Substring(4) + '}'
+    $highest = $null
+    $highestAdded = $null
+    $injected = $false
+
+    for ($index = $primary.Line; $index -lt $lines.Count; $index++) {
+        $line = $lines[$index]
+        if ($line.StartsWith($closing, [StringComparison]::Ordinal)) { break }
+        if ($line.Length -le $indent.Length -or
+            -not $line.StartsWith($indent, [StringComparison]::Ordinal)) { continue }
+        $text = $line.Substring($indent.Length)
+        if (-not ([char]::IsLetter($text[0]) -or $text[0] -eq '[')) { continue }
+
+        if ($text[0] -eq '[') {
+            if ($text -match '^\[[^\]]*\bInject\b') { $injected = $true }
+            $text = $text -replace '^(?:\[(?:[^\[\]]|\[[^\]]*\])*\]\s*)+', ''
+            if ($text -eq '' -or $text[0] -eq '[') { continue }
+        }
+
+        $declaration = $text -replace '\s*//.*$', ''
+        for ($next = $index + 1; $declaration -notmatch '[;{]|=>|=' -and
+            $next -lt $lines.Count -and $next -lt $index + 20; $next++) {
+            $declaration += ' ' + ($lines[$next].Trim() -replace '\s*//.*$', '')
+        }
+
+        $rank, $name = Get-MemberOrderRank -Declaration $declaration `
+            -TypeName $primary.Name -Injected $injected
+        $injected = $false
+        if ($rank -eq 0) { continue }
+        $member = @{ Rank = $rank; Name = $name }
+        $added = $null -eq $AddedLines -or $AddedLines.ContainsKey($index + 1)
+        $above = if ($added) { $highest } else { $highestAdded }
+        if ($null -ne $above -and $rank -lt $above.Rank) {
+            Add-Diagnostic -Severity 'Warning' -Rule 'MEMBER001' `
+                -Path $FileRecord.RelativePath -Line ($index + 1) `
+                -Message ("'{0}' ({1}) must be above '{2}' ({3})." -f $name,
+                    $script:memberOrderNames[$rank], $above.Name, $script:memberOrderNames[$above.Rank])
+            return
+        }
+        if ($null -eq $highest -or $rank -gt $highest.Rank) { $highest = $member }
+        if ($added -and ($null -eq $highestAdded -or $rank -gt $highestAdded.Rank)) {
+            $highestAdded = $member
+        }
+    }
 }
 
 $sourceRoots = New-Object System.Collections.ArrayList
@@ -836,8 +1095,17 @@ $knownTypos = [ordered]@{
     Paloads = 'Payloads'
 }
 
+# Old deviations stay until a change edits those members; Report lists them all.
+$changedLines = if ($Mode -eq 'Strict') { Get-ChangedLine } else { $null }
+
 foreach ($record in $fileRecords) {
     $typeInfo = $record.TypeInfo
+
+    if ($null -eq $changedLines) {
+        Test-MemberOrder -FileRecord $record
+    } elseif ($changedLines.ContainsKey($record.RelativePath)) {
+        Test-MemberOrder -FileRecord $record -AddedLines $changedLines[$record.RelativePath]
+    }
 
     foreach ($typo in $knownTypos.Keys) {
         $pathMatch = [regex]::Match($record.RelativePath, [regex]::Escape($typo), 'IgnoreCase')
@@ -1093,7 +1361,22 @@ if (Test-Path -LiteralPath $assetRoot) {
             default { $null }
         }
         if ($null -ne $pattern -and $asset.BaseName -notmatch $pattern) {
-            Add-Diagnostic 'Error' 'ASSET003' $path 1 'Resource name does not match its type prefix and naming convention.'
+            $expectedName = switch ($asset.Extension.ToLowerInvariant()) {
+                '.unity' { 'Scene_<Context>[_<Detail>]' }
+                '.prefab' { 'Prefab_<Feature>_<Purpose>' }
+                '.asset' { 'Config_<OwnerContext>_<FeatureOrRole>_<Detail>' }
+                '.inputactions' { 'InputActions_<OwnerContext>[_<Purpose>]' }
+                '.controller' { 'AnimatorController_<Feature>_<Purpose>' }
+                '.anim' { 'Animation_<Feature>_<Action>[_<Direction>]' }
+                '.mat' { 'Material_<Purpose>' }
+                '.png' { 'Sprite_<FeatureOrRole>_<Purpose> or Reference_<Context>_<Purpose>' }
+                '.ttf' { 'Font_<FeatureOrRole>_<Purpose>' }
+                '.otf' { 'Font_<FeatureOrRole>_<Purpose>' }
+                '.tss' { 'Theme_<Owner>_<Purpose>' }
+                default { '<Document|Screen|Popup|Widget|LoadingScreen>_<Owner>_<Purpose>' }
+            }
+            Add-Diagnostic 'Error' 'ASSET003' $path 1 `
+                ("Resource name '{0}' does not match {1}." -f $asset.BaseName, $expectedName)
         }
         $location = switch ($asset.Extension.ToLowerInvariant()) {
             '.unity' { '/Assets/Scenes/' }
@@ -1123,12 +1406,14 @@ if (Test-Path -LiteralPath $assetRoot) {
             $sceneDefinition = Test-Path -LiteralPath (Join-Path $asset.DirectoryName $sceneName)
         }
         if ($null -ne $location -and $path -notmatch $location -and -not $sceneDefinition) {
-            Add-Diagnostic 'Error' 'ASSET004' $path 1 'Resource is outside the semantic folder for its type; SceneDefinition must be beside its scene.'
+            Add-Diagnostic 'Error' 'ASSET004' $path 1 `
+                ('Resource is outside the folder for its type; expected: {0}.' -f ($location -replace '\|', ' or '))
         }
         if ($asset.Extension -eq '.asset' -and $path -match '/Contexts/([^/]+)/') {
             $owner = $Matches[1]
             if ($asset.BaseName -notmatch ('^Config_' + [regex]::Escape($owner) + '_')) {
-                Add-Diagnostic 'Error' 'ASSET005' $path 1 'Config owner in the name must match its containing context.'
+                Add-Diagnostic 'Error' 'ASSET005' $path 1 `
+                    ("Config name must start with 'Config_{0}_', the context that contains it." -f $owner)
             }
         }
     }
@@ -1147,7 +1432,8 @@ foreach ($record in $fileRecords) {
         foreach ($menu in [regex]::Matches($record.Text, 'menuName\s*=\s*"SO/([^/]+)/')) {
             if ($menu.Groups[1].Value -cne $context) {
                 Add-Diagnostic 'Error' 'ASSET007' $record.RelativePath (Get-LineNumber $record.Text $menu.Index) `
-                    'CreateAssetMenu context must match the script context spelling.'
+                    ("CreateAssetMenu menuName must start with 'SO/{0}/', found 'SO/{1}/'." -f `
+                        $context, $menu.Groups[1].Value)
             }
         }
     }
@@ -1168,6 +1454,14 @@ if (-not $SummaryOnly) {
             $diagnostic.Path,
             $diagnostic.Line,
             $diagnostic.Message)
+    }
+
+    if ($orderedDiagnostics.Count -gt 0) {
+        Write-Output ''
+        Write-Output 'How to fix (remove the cause, not the message):'
+        foreach ($group in @($orderedDiagnostics | Group-Object Rule | Sort-Object Name)) {
+            Write-Output ("  {0}: {1} See {2}" -f $group.Name, $group.Group[0].Fix, $group.Group[0].Standard)
+        }
     }
 }
 

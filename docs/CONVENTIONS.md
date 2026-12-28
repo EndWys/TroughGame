@@ -439,8 +439,8 @@ unambiguous context-level name and place it in its actual role category.
 ### Enforcement
 
 The architecture validator checks objective structure rules, including
-file/type correspondence, category suffixes, interface prefixes, and
-top-level abstract base prefixes with documented exceptions. It does not
+file/type correspondence, category suffixes, interface prefixes, member
+order, and top-level abstract base prefixes with documented exceptions. It does not
 infer a contract's responsibility from its name. Contract role selection,
 word order, generic parameter meaning, injection method naming, and the
 `Empty`/`Default`/`NoOp` distinction are reviewed against this document.
@@ -454,13 +454,16 @@ Use this order inside classes, structs, and interfaces:
 2. Instance fields (serialized fields first, then private fields).
 3. Constructors and Zenject injection methods.
 4. Public properties and events.
-5. Unity lifecycle methods (`Awake`, `OnEnable`, `Start`, `Update`, `OnDestroy`).
+5. Unity lifecycle methods (`Awake`, `OnEnable`, `Start`, `Update`, `OnDestroy`) and other
+   Unity callbacks (`OnValidate`, `OnTriggerEnter`, `OnApplicationFocus`).
 6. Public methods.
 7. Protected methods.
 8. Private methods.
 9. Nested types.
 
 Keep related overloads together. Do not use regions to hide unrelated members.
+`Validate-Architecture` reports deviations as `MEMBER001`. Existing files that deviate are
+reordered only within a change that already edits those members.
 
 ## Access Modifiers and API Surface
 

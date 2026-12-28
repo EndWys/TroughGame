@@ -53,7 +53,11 @@ changes behavior an existing one covers, run those tests by `-Filter`. These are
 light checks of a subtask: the full PlayMode set and agent playtests run once, at
 milestone verification.
 Add regression tests, PlayMode ones included, where they meaningfully protect the
-change. Keep actual outcomes for the coordinator's state; automated tests do not
+change. See each new regression test fail once without the behavior it protects: run it
+before the implementation, or disable that behavior temporarily, for several tests in one
+run where possible; then restore the code and see the test pass. A compilation error or a
+failed setup is not that failure. When this is not practical, name the test and the reason
+in the result. Keep actual outcomes for the coordinator's state; automated tests do not
 replace the developer's playtest.
 
 ## Response Standard
