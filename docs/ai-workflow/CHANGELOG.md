@@ -1,5 +1,19 @@
 # Workflow Version History
 
+## Repeated Mistakes Are Removed at Their Cause — 2026-12-26
+
+- `review-standard.md` has the section "Repeated Mistakes": a change of design first, then a behavior check, then a
+  validator rule for a whole class of mistakes, instruction text last. Review and retrospective use it. The retrospective
+  compares its findings with the two latest earlier features.
+- A new regression test must be seen failing once without the behavior it protects. The reviewer reports tests that
+  cannot fail.
+- `Validate-Architecture` says what it expected, how to remove the cause and which section of the standard owns the rule.
+  The JSON report has `Fix` and `Standard`.
+- New Warning `MEMBER001`: order of members in a class. `Strict` checks only files changed against `origin/main`; 48 older
+  files deviate and are not reordered. The reviewer no longer checks the order.
+- Reason: reviews of tg-22 and tg-34 found four tests that could not fail, and the same member order finding came back in
+  three reviews of tg-22. To be watched on the next feature: repeated findings, and false `MEMBER001` warnings.
+
 ## Shorter Always-Loaded Instructions, One Response Format — 2026-12-25
 
 - `AGENTS.md`: 143 to 94 lines. Skill descriptions, the list of subagents and the commit rules of single workflows are no

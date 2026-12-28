@@ -29,9 +29,10 @@ index, branch or asset changes, no GitHub writes.
    [UI_TOOLKIT_STANDARD](../UI_TOOLKIT_STANDARD.md). Check every new or changed type and
    asset against CONVENTIONS: Script Categories and Suffixes (folder and suffix match the
    role; `Validate*` only in static `*Validation` classes; stateless helpers as
-   specifically named `*Utility`), Naming, Member Order, Access Modifiers, Unity Resource
-   Naming. `Validate-Architecture` does not cover all of these; a deviation is a finding
-   even when the architecture document proposed it.
+   specifically named `*Utility`), Naming, Access Modifiers, Unity Resource Naming.
+   `Validate-Architecture` does not cover all of these; a deviation is a finding even
+   when the architecture document proposed it. Member order is the validator's
+   (`MEMBER001`), not a finding.
 5. **Network** (Fusion changes), against [NETWORK_STANDARD.md](../NETWORK_STANDARD.md):
    authority and peer roles, simulation in the tick vs render, state that does not
    survive resimulation, unguarded side effects, input handling, RPCs and their
@@ -40,7 +41,8 @@ index, branch or asset changes, no GitHub writes.
 6. **Performance.** Allocations and algorithmic cost against call frequency, from
    concrete code, never from invented measurements.
 7. **Evidence.** Check results and test coverage: missing required evidence is a gap;
-   compilation alone does not prove correctness. Live asset inspection is read-only.
+   compilation alone does not prove correctness. A test whose assertions still hold
+   without the behavior it names is a finding. Live asset inspection is read-only.
 
 ## Findings
 
@@ -52,6 +54,8 @@ index, branch or asset changes, no GitHub writes.
   `Object/Class.Method()` where it changes, a short code change or labeled pseudocode
   (or asset values), and why it resolves the finding. A fix that needs a developer
   decision names the exact question.
+- The same mistake in two or more places is one finding; its solution follows
+  [Repeated Mistakes](#repeated-mistakes).
 - IDs stay stable across rounds and are never reused. On re-review inspect the
   correction and the affected interactions; keep unresolved findings open.
 
@@ -63,3 +67,21 @@ index, branch or asset changes, no GitHub writes.
 | `P3` | low: minor issue |
 
 Justify severity by impact; severity alone authorizes nothing.
+
+## Repeated Mistakes
+
+A mistake that came back after it was corrected needs a change that removes its cause.
+Take the first option that works and say why the earlier ones do not:
+
+1. **Design:** change the API, base type or ownership so that the wrong code cannot be
+   written or has no reason to be.
+2. **Behavior check:** a test or playtest scenario that fails on the wrong result,
+   however the code is written.
+3. **Validator rule:** only for a whole class of mistakes with a clear right form, seen at
+   least twice. No bans on single calls or techniques: such a list grows without end and
+   does not show that the result is right.
+4. **Instruction text:** only for a judgment that none of the above can check. Prefer
+   correcting or removing an existing line to adding one.
+
+An accepted change replaces the instruction it makes unnecessary. It is separate
+authorized work, outside the feature that showed the mistake.

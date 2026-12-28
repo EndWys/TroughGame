@@ -41,7 +41,7 @@ reports.
    returns to step 1; do not silently redesign the feature.
 4. **Verify.** Run the applicable project checks from AGENTS.md, repeat the original
    case and check affected adjacent behavior; add a regression test only when it
-   meaningfully protects behavior. When the defect is observable in Play Mode, the
+   meaningfully protects behavior, and see it fail once without the fix. When the defect is observable in Play Mode, the
    `unity-playtester` subagent reproduces the original case as a scenario in
    `.ai/bugs/<bug-id>/playtest/` (embedded: the host feature's `playtest/`), following
    the Agent Playtest and Case Owners sections of
