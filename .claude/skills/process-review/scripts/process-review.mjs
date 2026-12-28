@@ -21,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PRACTICES_DAYS = 7;
+const PRACTICES_DAYS = 6; // less than a week: the search is recorded at the end of a run, the next run may start earlier in the day
 const ACTIVE_GAP_MS = 10 * 60 * 1000; // longer pauses are not work, as in Run-Report.mjs
 const SLOW_MS = 3 * 60 * 1000;
 const args = process.argv.slice(2);

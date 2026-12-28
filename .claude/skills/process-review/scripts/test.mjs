@@ -69,8 +69,11 @@ try {
   check('a recorded review leaves nothing to do', after.code === 3 && after.out.practicesDue === false);
   const stateFile = path.join(repo, '.ai', 'evidence', 'process-review', 'state.json');
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  fs.writeFileSync(stateFile, JSON.stringify({ ...state, practicesAt: new Date(Date.now() - 8 * 86400000).toISOString() }));
-  check('practices are due after a week', run('scope').out.practicesDue === true);
+  const searched = (days) => fs.writeFileSync(stateFile, JSON.stringify({ ...state, practicesAt: new Date(Date.now() - days * 86400000).toISOString() }));
+  searched(5);
+  check('practices are not due within the week', run('scope').out.practicesDue === false);
+  searched(6.9); // the weekly run starts earlier in the day than the last search ended
+  check('practices are due at the next weekly run', run('scope').out.practicesDue === true);
   run('record', '--head', 'origin/main');
   check('record without --practices keeps the search date', run('scope').out.practicesDue === true);
 
