@@ -4,11 +4,12 @@
 // Usage:
 //   node ./Tools/AI/Run-Report.mjs --feature <name>        all sessions whose transcript mentions .ai/features/<name>/
 //   node ./Tools/AI/Run-Report.mjs --bug <id>              all sessions that mention .ai/bugs/<id>/
+//   node ./Tools/AI/Run-Report.mjs --branch <name>         only messages written while this Git branch was checked out
 //   node ./Tools/AI/Run-Report.mjs --session <id> [--session <id> ...]
 //   node ./Tools/AI/Run-Report.mjs --latest | --transcript <file.jsonl>
 //   Options: --since <ISO> --until <ISO> (keep only messages in the window), --project <dir>, --json.
 // --feature/--bug match any session that mentions the folder, including sessions that only discussed it:
-// check the session list and narrow with --session or --since/--until when needed.
+// check the session list and narrow with --branch, --session or --since/--until when needed.
 //
 // Transcript layout (Claude Code, checked 2026-12-04):
 //   ~/.claude/projects/<project-slug>/<sessionId>.jsonl                          main conversation
@@ -32,6 +33,8 @@ const projectsRoot = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.hom
 const projectDir = opt('--project') || path.join(projectsRoot, repo.replace(/[^A-Za-z0-9]/g, '-'));
 const since = opt('--since') ? Date.parse(opt('--since')) : -Infinity;
 const until = opt('--until') ? Date.parse(opt('--until')) : Infinity;
+const branch = opt('--branch');
+const onBranch = (j) => !branch || j.gitBranch === branch;
 const inWindow = (ts) => { const t = Date.parse(ts); return Number.isNaN(t) || (t >= since && t <= until); };
 
 function readLines(file) {
@@ -61,7 +64,8 @@ function selectTranscripts() {
   const all = mainTranscripts();
   if (flag('--latest')) return [all.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0]].filter(Boolean);
   const name = opt('--feature') || opt('--bug');
-  if (!name) throw new Error('Pass --feature <name>, --bug <id>, --session <id>, --transcript <file> or --latest');
+  if (!name && branch) return all.filter((f) => fs.readFileSync(f, 'utf8').includes(`"gitBranch":${JSON.stringify(branch)}`));
+  if (!name) throw new Error('Pass --feature <name>, --bug <id>, --branch <name>, --session <id>, --transcript <file> or --latest');
   const needle = `${opt('--feature') ? '.ai/features/' : '.ai/bugs/'}${name}/`;
   const alt = needle.replace(/\//g, '\\\\');
   return all.filter((f) => { const t = fs.readFileSync(f, 'utf8'); return t.includes(needle) || t.includes(alt); });
@@ -78,13 +82,13 @@ function add(acc, u) {
 function usage(lines) {
   const byId = new Map();
   for (const j of lines) {
-    if (j.type !== 'assistant' || !j.message?.usage || j.message.model === '<synthetic>' || !inWindow(j.timestamp)) continue;
+    if (j.type !== 'assistant' || !j.message?.usage || j.message.model === '<synthetic>' || !inWindow(j.timestamp) || !onBranch(j)) continue;
     byId.set(j.message.id || j.requestId || j.uuid, { model: j.message.model || 'unknown', u: j.message.usage, ts: j.timestamp });
   }
   return [...byId.values()];
 }
 // Turns typed by a person: not tool results, hook or system injections.
-const isHumanTurn = (j) => j.type === 'user' && !j.isMeta && !j.toolUseResult && !j.isCompactSummary && inWindow(j.timestamp)
+const isHumanTurn = (j) => j.type === 'user' && !j.isMeta && !j.toolUseResult && !j.isCompactSummary && inWindow(j.timestamp) && onBranch(j)
   && (typeof j.message?.content === 'string' || (Array.isArray(j.message?.content) && j.message.content.some((c) => c.type === 'text')));
 
 function summarize(files) {
@@ -104,8 +108,8 @@ function summarize(files) {
       }
     }
     for (const j of lines) {
-      if (j.gitBranch && inWindow(j.timestamp)) sess.branches.add(j.gitBranch);
-      if (j.timestamp && inWindow(j.timestamp) && (j.type === 'user' || j.type === 'assistant')) stamps.push(Date.parse(j.timestamp));
+      if (j.gitBranch && inWindow(j.timestamp) && onBranch(j)) sess.branches.add(j.gitBranch);
+      if (j.timestamp && inWindow(j.timestamp) && onBranch(j) && (j.type === 'user' || j.type === 'assistant')) stamps.push(Date.parse(j.timestamp));
     }
     for (const s of sources) {
       const rows = usage(s.lines);
