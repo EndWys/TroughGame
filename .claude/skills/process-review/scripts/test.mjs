@@ -60,12 +60,12 @@ try {
   check('work merged during the review is not lost', late.code === 0 && late.out.work.length === 1);
   const row = (id, status) => `| ${id} | change | effect | ${status} | |\n`;
   const journal = '.claude/skills/process-review/journal.md';
-  write(journal, row('PRO-1', 'proposed') + row('PRO-2', 'declined') + row('PRO-3', 'watching'), 'journal', 'Process-Review: d');
+  write(journal, row('PRO-1', 'proposed') + row('PRO-2', 'declined') + row('PRO-3', 'watching') + row('PRO-5', 'proposed'), 'journal', 'Process-Review: d');
   run('record', '--head', 'origin/main');
   const evidenceDir = path.join(repo, '.ai', 'evidence', 'process-review');
-  fs.writeFileSync(path.join(evidenceDir, 'pending-journal.md'), row('PRO-2', 'proposed') + row('PRO-4', 'proposed'));
+  fs.writeFileSync(path.join(evidenceDir, 'pending-journal.md'), row('PRO-2', 'proposed') + row('PRO-4', 'proposed') + row('PRO-5', 'declined'));
   const after = run('scope');
-  check('open proposals are named without new work, the journal wins', after.code === 3 && after.out.open.map((x) => x.id).join() === 'PRO-1,PRO-4', JSON.stringify(after.out?.open));
+  check('open proposals are named without new work, an answer in either file closes one', after.code === 3 && after.out.open.map((x) => x.id).join() === 'PRO-1,PRO-4', JSON.stringify(after.out?.open));
   check('a recorded review leaves nothing to do', after.code === 3 && after.out.practicesDue === false);
   const stateFile = path.join(repo, '.ai', 'evidence', 'process-review', 'state.json');
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));

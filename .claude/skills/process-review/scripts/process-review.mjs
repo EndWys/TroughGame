@@ -69,14 +69,15 @@ function scope() {
 // Records come from the reviewed commit: another branch may be checked out.
 function show(head, file) { try { return git('show', `${head}:${file}`); } catch { return ''; } }
 function branches(head, file, pattern) { return [...new Set([...show(head, file).matchAll(pattern)].map((m) => m[1]))]; }
-// Journal rows: | ID | change | effect | status | evidence |. The merged journal wins over local pending lines.
+// Journal rows: | ID | change | effect | status | evidence |. An answer in either file closes a
+// proposal; between two answers the merged journal wins.
 function openProposals(head) {
   const pending = path.join(path.dirname(stateFile), 'pending-journal.md');
   const rows = new Map();
   for (const text of [fs.existsSync(pending) ? fs.readFileSync(pending, 'utf8') : '', show(head, '.claude/skills/process-review/journal.md')]) {
     for (const line of text.split('\n')) {
       const cells = line.split('|').map((c) => c.trim());
-      if (/^PRO-/.test(cells[1] || '')) rows.set(cells[1], { id: cells[1], change: cells[2], status: cells[4] });
+      if (/^PRO-/.test(cells[1] || '') && (cells[4] !== 'proposed' || !rows.has(cells[1]))) rows.set(cells[1], { id: cells[1], change: cells[2], status: cells[4] });
     }
   }
   return [...rows.values()].filter((x) => x.status === 'proposed').sort((a, b) => a.id.localeCompare(b.id));

@@ -124,7 +124,7 @@ its review. It does not authorize a merge.
 3. In `pending-journal.md` set the answer: accepted proposals become `watching` with the
    expected effect, declined ones `declined` with the developer's reason. Copy its lines
    into the journal on the branch. Remove a line from the pending file only when the
-   journal on `origin/main` has it. Add a short CHANGELOG entry for accepted proposals.
+   journal on `origin/main` has it with the same status. Add a short CHANGELOG entry for accepted proposals.
    When all are declined there is no PR; the lines wait in the pending file for the next one.
 4. Check: a changed script has a test that failed before the change; run the checks from
    `.github/workflows/workflow-checks.yml` locally, independent ones in parallel; check
