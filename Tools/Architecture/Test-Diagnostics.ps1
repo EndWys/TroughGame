@@ -115,6 +115,8 @@ $cases = @(
        Body = "        private void Apply()`n        {`n        }`n`n        public IReadOnlyList<T> GetItems<T>() where T : class`n        {`n            return null;`n        }" }
     @{ Name = 'UnityCallbackService'; Expected = ''
        Body = "        private void Awake()`n        {`n        }`n`n        private void OnValidate()`n        {`n        }`n`n        private void OnTriggerEnter(Collider other)`n        {`n        }`n`n        public void Run()`n        {`n        }" }
+    @{ Name = 'OrdinaryHandlerService'; Expected = ''
+       Body = "        public void Run()`n        {`n        }`n`n        private void OnMouseSensitivityChanged(float value)`n        {`n        }`n`n        private void OnTriggerReleased()`n        {`n        }" }
     @{ Name = 'LateCallbackService'; Expected = 'OnApplicationFocus'
        Body = "        public void Run()`n        {`n        }`n`n        private void OnApplicationFocus(bool focused)`n        {`n        }" }
     @{ Name = 'OldDeviationService'; Expected = 'OldRun'

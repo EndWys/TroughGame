@@ -934,9 +934,12 @@ $memberOrderNames = @{
     5 = 'Unity lifecycle method'; 6 = 'public method'; 7 = 'protected method'
     8 = 'private method'; 9 = 'nested type'
 }
+# Exact names: an ordinary handler may start like a Unity callback.
 $unityCallbackPattern = '^(?:Awake|Start|Update|FixedUpdate|LateUpdate|' +
-    'On(?:Enable|Disable|Destroy|Validate|GUI|BecameVisible|BecameInvisible)|' +
-    'On(?:Application|Trigger|Collision|Mouse|DrawGizmos|Animator|Particle)\w*)$'
+    'On(?:Enable|Disable|Destroy|Validate|GUI|BecameVisible|BecameInvisible|' +
+    'Application(?:Focus|Pause|Quit)|(?:Trigger|Collision)(?:Enter|Stay|Exit)(?:2D)?|' +
+    'Mouse(?:Down|Up|UpAsButton|Enter|Exit|Over|Drag)|DrawGizmos(?:Selected)?|' +
+    'Animator(?:Move|IK)|Particle(?:Collision|Trigger|SystemStopped)))$'
 $memberPattern = [regex]('^(?<mods>(?:(?:public|private|protected|internal|static|readonly|const|abstract|' +
     'sealed|override|virtual|async|new|extern|partial|unsafe|volatile|event)\s+)+)(?<rest>.*)$')
 
@@ -959,7 +962,7 @@ function Get-MemberOrderRank {
     if ($method.Success) {
         $name = $method.Groups['name'].Value
         if ($name -eq $TypeName -or $Injected) { return 3, $name }
-        if ($name -match $script:unityCallbackPattern) {
+        if ($name -cmatch $script:unityCallbackPattern) {
             # A public method with such a name may be an ordinary operation.
             if ('public' -in $mods) { return 0, '' }
             return 5, $name
