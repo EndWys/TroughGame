@@ -2,19 +2,19 @@
 // Facts for the process review: is there work to review, and where did agents lose time.
 //
 //   node .claude/skills/process-review/scripts/process-review.mjs scope [--since <commit>] [--json]
-//       Work merged into origin/main after the last review. Commits with the trailer "Process-Review:" are the
-//       review's own changes and do not count. Exit 0: work found, 3: nothing to review, 2: error.
+//       Work merged into origin/main after the last review and proposals without an answer. Commits with a line
+//       "Process-Review:" are the review's own changes and do not count. Exit 0: work, 3: no new work, 2: error.
 //   ... friction --branch <name> [--json]
 //       Session logs of one branch: failed, repeated and slow tool calls, subagent runs, compactions.
 //   ... runs --branch <name> [--json]
 //       Unity test runs and playtests made while the branch was worked on: seconds, status, failed tests.
 //   ... turns --branch <name> [--json]
 //       The developer's own messages and answers to questions, without service text.
-//   ... record [--practices]
-//       Marks origin/main as reviewed; --practices also marks the search for practices as done.
+//   ... record --head <commit printed by scope> [--practices]
+//       Marks that commit as reviewed; --practices also marks the search for practices as done.
 //
 // Options: --repo <dir>, --project <transcripts dir>. State: .ai/evidence/process-review/state.json (local, ignored).
-// Reads local files only. Fetch origin before "scope" and "record".
+// Reads local files only. Fetch origin before "scope".
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,12 +47,12 @@ function scope() {
   const since = opt('--since') || state.reviewed;
   if (!since) throw new Error('No previous review is recorded. Pass --since <commit>.');
   const head = git('rev-parse', 'origin/main').trim();
-  const log = git('log', '--no-merges', '--name-only', '--format=%x1e%h%x1f%cs%x1f%s%x1f%(trailers:key=Process-Review,valueonly)%x1f',
+  const log = git('log', '--no-merges', '--name-only', '--format=%x1e%h%x1f%cs%x1f%s%x1f%B%x1f',
     `${since}..${head}`);
   const work = []; const own = []; const features = new Set(); const bugs = new Set();
   for (const entry of log.split('\x1e').slice(1)) {
-    const [hash, date, subject, trailer, names] = entry.split('\x1f');
-    if (trailer.trim()) { own.push({ hash, subject }); continue; }
+    const [hash, date, subject, message, names] = entry.split('\x1f');
+    if (/^Process-Review:[ \t]*\S/m.test(message)) { own.push({ hash, subject }); continue; }
     const files = names.split('\n').map((f) => f.trim()).filter(Boolean);
     for (const f of files) {
       const m = /^\.ai\/(features|bugs)\/([^/]+)\//.exec(f);
@@ -62,12 +62,24 @@ function scope() {
   }
   const age = state.practicesAt ? (Date.now() - Date.parse(state.practicesAt)) / 86400000 : Infinity;
   return { since, head, lastReview: state.reviewedAt || null, practicesDue: !(age < PRACTICES_DAYS),
-    features: [...features].map((id) => ({ id, branch: featureBranch(id) })), bugs: [...bugs], work, own };
+    features: [...features].map((id) => ({ id, branches: branches(head, `.ai/features/${id}/state.yaml`, /^\s*branch:\s*['"]?([^\s'"#]+)/gm) })),
+    bugs: [...bugs].map((id) => ({ id, branches: branches(head, `.ai/bugs/${id}/case.md`, /`((?:feature|bugfix|tooling)\/[\w.-]+)`/g) })),
+    open: openProposals(head), work, own };
 }
-function featureBranch(id) {
-  const f = path.join(repo, '.ai', 'features', id, 'state.yaml');
-  if (!fs.existsSync(f)) return null;
-  return /^\s+branch:\s*['"]?([^\s'"#]+)/m.exec(fs.readFileSync(f, 'utf8'))?.[1] || null;
+// Records come from the reviewed commit: another branch may be checked out.
+function show(head, file) { try { return git('show', `${head}:${file}`); } catch { return ''; } }
+function branches(head, file, pattern) { return [...new Set([...show(head, file).matchAll(pattern)].map((m) => m[1]))]; }
+// Journal rows: | ID | change | effect | status | evidence |. The merged journal wins over local pending lines.
+function openProposals(head) {
+  const pending = path.join(path.dirname(stateFile), 'pending-journal.md');
+  const rows = new Map();
+  for (const text of [fs.existsSync(pending) ? fs.readFileSync(pending, 'utf8') : '', show(head, '.claude/skills/process-review/journal.md')]) {
+    for (const line of text.split('\n')) {
+      const cells = line.split('|').map((c) => c.trim());
+      if (/^PRO-/.test(cells[1] || '')) rows.set(cells[1], { id: cells[1], change: cells[2], status: cells[4] });
+    }
+  }
+  return [...rows.values()].filter((x) => x.status === 'proposed').sort((a, b) => a.id.localeCompare(b.id));
 }
 
 function readLines(file, needle) {
@@ -200,9 +212,11 @@ function turns() {
 }
 
 function record() {
+  if (!opt('--head')) throw new Error('Pass --head <commit printed by scope>.');
+  const reviewed = git('rev-parse', '--verify', `${opt('--head')}^{commit}`).trim();
   const state = readState();
   const now = new Date().toISOString();
-  const next = { ...state, reviewed: git('rev-parse', 'origin/main').trim(), reviewedAt: now, ...(flag('--practices') ? { practicesAt: now } : {}) };
+  const next = { ...state, reviewed, reviewedAt: now, ...(flag('--practices') ? { practicesAt: now } : {}) };
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
   fs.writeFileSync(stateFile, `${JSON.stringify(next, null, 2)}\n`);
   return next;
@@ -211,8 +225,10 @@ function record() {
 const print = {
   scope: (s) => [
     `${s.work.length} commit(s) to review since ${s.since.slice(0, 8)} (last review: ${s.lastReview || 'none'}); ${s.own.length} own commit(s) skipped.`,
+    `Reviewed commit for "record --head": ${s.head}`,
     `Search for practices: ${s.practicesDue ? 'due' : 'not due'}.`,
-    ...s.features.map((f) => `Feature ${f.id}, branch ${f.branch || 'unknown'}`), ...s.bugs.map((b) => `Bug ${b}`),
+    ...s.open.map((o) => `Proposal without an answer: ${o.id} ${o.change}`),
+    ...s.features.map((f) => `Feature ${f.id}, branches: ${f.branches.join(', ') || 'unknown'}`), ...s.bugs.map((b) => `Bug ${b.id}, branches: ${b.branches.join(', ') || 'unknown'}`),
     ...s.work.map((w) => `${w.date} ${w.hash} [${w.process ? 'process' : 'project'}] ${w.subject}`)],
   friction: (f) => [
     `${f.branch}: ${f.sessions.length} session(s), ${f.calls} tool calls, ${f.errors.length} failed, ${f.compactions} compaction(s).`,
@@ -227,7 +243,7 @@ const print = {
 };
 try {
   const command = { scope, friction, runs, turns, record }[args[0]];
-  if (!command) throw new Error('Use: scope | friction, runs or turns --branch <name> | record');
+  if (!command) throw new Error('Use: scope | friction, runs or turns --branch <name> | record --head <commit>');
   const result = command();
   console.log(flag('--json') ? JSON.stringify(result, null, 2) : print[args[0]](result).join('\n'));
   if (args[0] === 'scope' && !result.work.length) process.exitCode = 3;

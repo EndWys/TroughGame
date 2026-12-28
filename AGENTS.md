@@ -46,7 +46,8 @@ Do not add `.asmdef` files or move `Assets/ProjectCore/Resources/ProjectContext.
   and at the developer manual check). The developer chooses it at the start; it changes only
   by developer command.
 - **Subagents.** Starting a workflow or skill authorizes only the roles from `.claude/agents/`
-  that it names, as it describes. Any other subagent work needs developer authorization.
+  that it names, as it describes; the process review may also use the built-in `web-fetch`.
+  Any other subagent work needs developer authorization.
 - **Notion.** The feature workflow reaches Notion only at the points and through the
   subagents listed in the [Notion rules](docs/notion/README.md); the main agent does not call
   Notion MCP during it. Notion changes there need a "yes" to the listed changes. Process

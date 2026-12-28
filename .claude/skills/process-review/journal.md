@@ -4,7 +4,7 @@ Memory of the [process review](SKILL.md): what was changed, what it should achie
 was declined. Newest first; one row per proposal. Older audit decisions are in
 [harness-audit-candidates.md](../../../docs/ai-workflow/harness-audit-candidates.md).
 
-Status: `watching`, `helped`, `no effect`, `harmful`, `declined`, `removed`.
+Status: `proposed` (no answer yet), `watching`, `helped`, `no effect`, `harmful`, `declined`, `removed`.
 
 ## Reviews
 
@@ -16,6 +16,9 @@ Status: `watching`, `helped`, `no effect`, `harmful`, `declined`, `removed`.
 
 | ID | Change | Expected effect | Status | Evidence |
 | --- | --- | --- | --- | --- |
+| PRO-2026-12-28-1 | Correct simple `P3` findings (tests, unused code, a local check) before the playtest instead of deferring them | The pull request review of the next feature repeats no finding of the milestone review | proposed | tg-31 and tg-34: 11 and 13 minutes of fixes after the PR review |
+| PRO-2026-12-28-2 | After a subtask run only the PlayMode tests it added or changed | At most three PlayMode runs per subtask in the next L feature when nothing fails | proposed | tg-34: 16 runs, 15 minutes, no failure |
+| PRO-2026-12-28-3 | Repair three PlayMode tests that fail now and then without a defect | Five full PlayMode runs in a row pass on the same code | proposed | tg-34: 2 of 4 full runs failed, one test each |
 | tg-37 | Repeated mistakes are removed at their cause; new regression tests must fail once; member order checked by `MEMBER001` | No repeated finding of one kind across milestones; no review finding about a test that cannot fail | watching | |
 | tg-36 | Shorter `AGENTS.md`, one response format, shorter output style | No loss of a rule that was followed before; no answer the developer has to ask about again | watching | |
 | tg-35 | Playtest: covered cases closed by tests, setup helpers, Sonnet playtester | More scenarios pass on the first run than 0 of 9 in tg-34; fewer cases without a verdict than 8 of 11 | watching | |
