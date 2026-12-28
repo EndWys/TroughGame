@@ -41,19 +41,6 @@ namespace ProjectCore.TechnicalPrototype
         private ForwardTickDriver _tickDriver;
         private UnityEngine.Events.UnityAction _frameCapture;
 
-        private struct Sample
-        {
-            public PlayerEntityState State;
-            public string AnimatorState;
-            public string VisualSprite;
-            public bool TrailEnabled;
-            public string TrailSprite;
-            public ActionPhase Phase;
-            public bool Held;
-            public uint ExecutionId;
-            public float RenderTick;
-        }
-
         [UnityTearDown]
         public IEnumerator TearDown()
         {
@@ -103,6 +90,9 @@ namespace ProjectCore.TechnicalPrototype
                     int selected = slot;
                     int attackTicks = 0;
 
+                    // Sampled from the press on, so a hitch at the start of the attack is seen too.
+                    StartFrameCapture(() => samples.Add(Capture(player, animator, clock, visual, trail)));
+
                     yield return RunTickSequence(() =>
                     {
                         enemy.ChangeState(EnemyBehaviourStateType.Disabled);
@@ -130,21 +120,15 @@ namespace ProjectCore.TechnicalPrototype
 
                         finished |= player.CurrentState != PlayerEntityState.Attack;
                         if (!finished) attackTicks++;
-                    }, () =>
-                    {
-                        // Sampled from the press on, so a hitch at the start of the attack is seen too.
-                        samples.Add(Capture(player, animator, clock, visual, trail));
-                        return finished;
-                    });
+                    }, () => finished);
 
                     // One more render closes the gap after the last tick of the attack.
                     yield return null;
-                    samples.Add(Capture(player, animator, clock, visual, trail));
+                    StopFrameCapture();
 
                     Assert.That(attackTicks, Is.EqualTo(AttackTicks[slot]), action + " length without a hit");
                     List<Sample> attackSamples = samples.Where(s => s.State == PlayerEntityState.Attack).ToList();
-                    bool hitch = samples.Zip(samples.Skip(1), (before, after) => after.RenderTick - before.RenderTick)
-                        .Any(gap => gap >= ShortestFrameTicks);
+                    bool hitch = HasRenderHitch(samples);
 
                     var frameNumbers = new List<int>();
                     foreach (Sample sample in attackSamples.Where(s => s.AnimatorState == action))
@@ -289,52 +273,20 @@ namespace ProjectCore.TechnicalPrototype
             var clock = player.GetComponent<CombatAnimationClockComponent>();
             SpriteRenderer visual = animator.GetComponent<SpriteRenderer>();
             SpriteRenderer trail = animator.transform.Find("Trail").GetComponent<SpriteRenderer>();
-            EnemyNetworkEntityComponent enemy = SpawnEnemy();
             ScriptedPlayerInputReader input = UseScriptedInput();
-            input.Move = Vector2.right;
-            input.AimPoint = (Vector2)player.transform.position + Vector2.right * 5f;
-            input.Attack = true;
             var samples = new List<Sample>();
-            bool placed = false;
-            bool attacked = false;
-            bool finished = false;
-            int attackTicks = 0;
 
-            // Captured right before drawing: coroutines and ticks run before the animator applies the clip time of
-            // the same frame, so a sample taken there pairs the new clock values with the previous sprite.
-            StartFrameCapture(() =>
+            // The hold lasts less than 5 ticks, so an Editor hitch can hide it or move its pose. The poses are judged
+            // on an evenly rendered attack; the last attempt is judged in any case.
+            for (int attempt = 1; attempt == 1 || (HasRenderHitch(samples) && attempt <= MaxAttackAttempts); attempt++)
             {
-                if (attacked && !finished)
-                {
-                    samples.Add(Capture(player, animator, clock, visual, trail));
-                }
-            });
+                samples.Clear();
+                Object.FindFirstObjectByType<EnemySpawnComponent>().DespawnEnemies();
+                yield return AttackEnemyInReach(player, input, samples,
+                    () => Capture(player, animator, clock, visual, trail));
+            }
 
-            yield return RunTickSequence(() =>
-            {
-                enemy.ChangeState(EnemyBehaviourStateType.Disabled);
-
-                if (!placed)
-                {
-                    enemy.transform.position = player.transform.position + new Vector3(0.5f, 0f, 0f);
-                    Physics2D.SyncTransforms();
-                    placed = true;
-                }
-
-                if (player.CurrentState == PlayerEntityState.Attack)
-                {
-                    attacked = true;
-                    attackTicks++;
-                    input.Attack = false;
-                }
-                else if (attacked)
-                {
-                    finished = true;
-                }
-            }, () => finished);
-
-            StopFrameCapture();
-
+            samples.RemoveAll(s => s.State != PlayerEntityState.Attack);
             List<Sample> held = samples.Where(s => s.Held).ToList();
             string trace = string.Join(" ", samples.Select(s =>
                 $"{s.VisualSprite.Substring(s.VisualSprite.Length - 3)}@{s.RenderTick:F1}{(s.Held ? "H" : "")}"));
@@ -348,8 +300,6 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(held.Select(s => s.TrailSprite).Distinct().Count(), Is.EqualTo(1), "Trail frame changed during hitstop: " + trace);
             Assert.That(samples.Skip(samples.FindLastIndex(s => s.Held) + 1).Any(s => s.VisualSprite != held[0].VisualSprite),
                 Is.True, "The clip must continue after hitstop: " + trace);
-
-            Assert.That(attackTicks, Is.EqualTo(36), "Hitstop is presentation only: the attack keeps its length (front attack: 36).");
         }
 
         [UnityTest]
@@ -466,6 +416,54 @@ namespace ProjectCore.TechnicalPrototype
                 .Single(enemy => !known.Contains(enemy.EntityId));
         }
 
+        /// <summary>One front attack that hits a frozen fresh enemy, sampled per rendered frame from the press on.</summary>
+        private IEnumerator AttackEnemyInReach(
+            PlayerNetworkEntityComponent player,
+            ScriptedPlayerInputReader input,
+            List<Sample> samples,
+            Func<Sample> capture)
+        {
+            EnemyNetworkEntityComponent enemy = SpawnEnemy();
+            input.Move = Vector2.right;
+            input.AimPoint = (Vector2)player.transform.position + Vector2.right * 5f;
+            input.Attack = true;
+            bool placed = false;
+            bool attacked = false;
+            bool finished = false;
+            int attackTicks = 0;
+
+            // Sampled from the press on, so an attack that passes inside one long frame counts as a hitch.
+            StartFrameCapture(() => samples.Add(capture()));
+
+            yield return RunTickSequence(() =>
+            {
+                enemy.ChangeState(EnemyBehaviourStateType.Disabled);
+
+                if (!placed)
+                {
+                    enemy.transform.position = player.transform.position + new Vector3(0.5f, 0f, 0f);
+                    Physics2D.SyncTransforms();
+                    placed = true;
+                }
+
+                if (player.CurrentState == PlayerEntityState.Attack)
+                {
+                    attacked = true;
+                    attackTicks++;
+                    input.Attack = false;
+                }
+                else if (attacked)
+                {
+                    finished = true;
+                }
+            }, () => finished);
+
+            // One more render closes the gap after the last tick of the attack.
+            yield return null;
+            StopFrameCapture();
+            Assert.That(attackTicks, Is.EqualTo(AttackTicks[0]), "Hitstop is presentation only: the attack keeps its length.");
+        }
+
         private IEnumerator RunTickSequence(Action work, Func<bool> complete, float timeoutSeconds = 6f)
         {
             Assert.That(_tickDriver, Is.Null);
@@ -490,6 +488,16 @@ namespace ProjectCore.TechnicalPrototype
             StopTickDriver();
         }
 
+        private static bool HasRenderHitch(List<Sample> samples)
+        {
+            return samples.Zip(samples.Skip(1), (before, after) => after.RenderTick - before.RenderTick)
+                .Any(gap => gap >= ShortestFrameTicks);
+        }
+
+        /// <summary>
+        /// Captures right before drawing: coroutines and ticks run before the animator applies the clip time of the
+        /// same frame, so a sample taken there pairs the new clock values with the previous sprite.
+        /// </summary>
         private void StartFrameCapture(Action capture)
         {
             StopFrameCapture();
@@ -591,6 +599,19 @@ namespace ProjectCore.TechnicalPrototype
             Assert.That(start.IsCompleted, Is.True);
             Assert.That(start.GetAwaiter().GetResult().Ok, Is.True);
             yield return null;
+        }
+
+        private struct Sample
+        {
+            public PlayerEntityState State;
+            public string AnimatorState;
+            public string VisualSprite;
+            public bool TrailEnabled;
+            public string TrailSprite;
+            public ActionPhase Phase;
+            public bool Held;
+            public uint ExecutionId;
+            public float RenderTick;
         }
     }
 }
