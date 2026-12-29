@@ -16,7 +16,7 @@ asset or instrumentation edits. Acceptance here concerns only the selected miles
 Feature ID, selected `MS-*` with its `FEAT-*`, accepted requirements, plan, the
 subtasks' architecture and the reviewed implementation. Technical checks from implementation and review are not
 repeated here, except PlayMode tests: implementation runs only those of its own change,
-this stage runs the milestone's set.
+this stage runs the full project set.
 
 ## Case Owners
 
@@ -99,12 +99,12 @@ comparison base. It never runs in the implementer's context.
 How to write scenarios and how the driver works:
 [playtest driver](references/playtest-driver.md).
 
-- **Scope by class.** S: the smoke scenario, plus a case scenario when the behavior is
-  observable and no test covers it; PlayMode tests that cover a case run too. M: smoke, one
-  case scenario per agent case that no test covers, and the PlayMode tests that cover the
-  others. L/XL: as M, plus the PlayMode regression tests for key `AC-*` that the
-  architectures planned. PlayMode tests run only as `Tools/AI/validate-unity.ps1 -Mode
-  PlayMode [-Filter <name>]`. Before and after those tests record `git status --porcelain
+- **Scope.** S: the smoke scenario, plus a case scenario when the behavior is observable and
+  no test covers it. M/L/XL: smoke and one case scenario per agent case that no test
+  covers. Every class, when code or assets changed: the full project PlayMode set once, as
+  `Tools/AI/validate-unity.ps1 -Mode PlayMode -Filter ProjectCore`; it includes the tests
+  that cover cases, and a single test is repeated by its own `-Filter`. Before and after
+  those tests record `git status --porcelain
   --ignored -- Assets ProjectSettings Packages`; a difference stops verification as
   `project_changed` and the report names the files. A tracked file with an empty `git diff
   --ignore-cr-at-eol` is not a change.

@@ -26,7 +26,8 @@ ID series.
 
 Apply the [Review Standard](../../../docs/ai-workflow/review-standard.md) to the
 milestone's change set against its base: commits, staged and unstaged edits and
-untracked files since that base. Earlier milestones are not this diff.
+untracked files since that base. Earlier milestones are not this diff. The full PlayMode
+set runs at verification, so its absence is not a finding here.
 
 ## Response Standard
 
@@ -44,6 +45,8 @@ untracked files since that base. Earlier milestones are not this diff.
   developer's decision on findings and acceptance of the reviewed diff. Pending fixes
   or gaps keep it open; later material edits need their own review.
 - Automatic: return findings with severity without asking. The coordinator fixes
-  `P0`–`P2`, records `P3` as deferred and requests one re-review; at most 2 rounds,
+  `P0`–`P2` and every `P3` that concerns only tests, unused code or a local check; other
+  `P3` are recorded as deferred with the reason. Fixed `P0`–`P2` get one re-review, `P3`
+  alone do not; at most 2 rounds,
   any open `P0`–`P2` after round 2 is a mandatory stop. With no open `P0`–`P2` and passing
   checks the coordinator commits the fixes. Reviewer approval is `agent_passed`.

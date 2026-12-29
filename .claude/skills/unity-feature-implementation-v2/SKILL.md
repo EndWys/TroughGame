@@ -48,10 +48,9 @@ Run the AGENTS checks: strict architecture validation and `git diff --check`;
 runtime, source or asset changes run
 `Tools/AI/validate-unity.ps1` against the connected Editor for compilation and the
 relevant EditMode tests, filtered to the change (`-Filter` takes one test name or
-namespace prefix; run once per filter). When the subtask adds or changes PlayMode tests, or
-changes behavior an existing one covers, run those tests by `-Filter`. These are the
-light checks of a subtask: the full PlayMode set and agent playtests run once, at
-milestone verification.
+namespace prefix; run once per filter). Of the PlayMode tests run only those the subtask
+added or changed, by `-Filter`; a change in a shared base class does not add its other
+subclasses. The full PlayMode set and agent playtests run once, at milestone verification.
 Add regression tests, PlayMode ones included, where they meaningfully protect the
 change. See each new regression test fail once without the behavior it protects: run it
 before the implementation, or disable that behavior temporarily, for several tests in one

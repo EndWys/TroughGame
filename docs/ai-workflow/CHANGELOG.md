@@ -1,5 +1,17 @@
 # Workflow Version History
 
+## Simple P3 Before the Playtest, Fewer PlayMode Runs — 2026-12-28
+
+- Automatic: the coordinator corrects a `P3` that concerns only tests, unused code or a local check together with
+  `P0`–`P2`, without an extra re-review. Other `P3` are deferred with a reason.
+- A subtask runs only the PlayMode tests it added or changed. The full set runs once, at milestone verification; its
+  absence is not a review finding.
+- Unstable PlayMode tests are repaired: two animation tests judge an evenly rendered attack, the dash tests write
+  positions inside a tick.
+- Reason: first process review, `PRO-2026-12-28-1` to `-3`. In tg-31 and tg-34 deferred `P3` came back in the pull request
+  review (11 and 13 minutes), in tg-34 16 runs of unchanged tests found nothing, and 2 of 4 full runs failed without a
+  defect. Expected effects are in the [journal](../../.claude/skills/process-review/journal.md).
+
 ## Independent Process Review — 2026-12-28
 
 - New skill `process-review`, started weekly by a scheduled task or by `/process-review`. It stops at once when nothing was

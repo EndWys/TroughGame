@@ -204,19 +204,31 @@ namespace ProjectCore.TechnicalPrototype
 
         /// <summary>
         /// Puts the player at dash range from the enemy before the AI may act. The enemy is frozen and placed next
-        /// to the player's own spawn spot, so the arrangement does not depend on the enemy spawn points.
+        /// to the player's own spawn spot, so the arrangement does not depend on the enemy spawn points. Positions are
+        /// written inside a tick: Fusion may restore the networked position over a write made between ticks.
         /// </summary>
         private IEnumerator ArrangeDash(EnemyNetworkEntityComponent enemy)
         {
             var behaviour = enemy.GetComponent<IEnemyBehaviourStateMutator>();
-            behaviour.ChangeState(EnemyBehaviourStateType.Disabled);
-            enemy.transform.position = Resolve<NetworkEntityRegistry>().GetByType(PlayerNetworkEntityConstants.Player).Single()
-                .transform.position + new Vector3(0.05f, 0.09f, 0f);
-            Physics2D.SyncTransforms();
+            bool isEnemyPlaced = false;
+            bool isPlayerMoved = false;
+
+            yield return RunTickSequence(() =>
+            {
+                behaviour.ChangeState(EnemyBehaviourStateType.Disabled);
+                enemy.transform.position = Resolve<NetworkEntityRegistry>().GetByType(PlayerNetworkEntityConstants.Player).Single()
+                    .transform.position + new Vector3(0.05f, 0.09f, 0f);
+                Physics2D.SyncTransforms();
+                isEnemyPlaced = true;
+            }, () => isEnemyPlaced);
             yield return WaitSeconds(1.5f);
             Assert.That(enemy.CurrentEntityState, Is.Not.EqualTo(EnemyEntityState.Dash));
-            MovePlayerToFreeSpot(enemy, 3.4f);
-            behaviour.ChangeState(EnemyBehaviourStateType.TargetSelection);
+            yield return RunTickSequence(() =>
+            {
+                MovePlayerToFreeSpot(enemy, 3.4f);
+                behaviour.ChangeState(EnemyBehaviourStateType.TargetSelection);
+                isPlayerMoved = true;
+            }, () => isPlayerMoved);
         }
 
         private void MovePlayerToFreeSpot(EnemyNetworkEntityComponent enemy, float separation)
